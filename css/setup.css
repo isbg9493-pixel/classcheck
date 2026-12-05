@@ -1,0 +1,30 @@
+/* 설정 안내 페이지 (다른 선생님용) */
+.s-wrap{width:min(760px,100%);margin:0 auto;padding:0 16px 48px;display:flex;flex-direction:column;gap:18px}
+.s-head{padding:26px 4px 4px;display:flex;flex-direction:column;gap:12px;text-align:center;align-items:center}
+.s-logo{font-size:60px;line-height:1}
+.s-tag{margin:0;color:var(--sub);font-weight:800}
+.s-head h1{font-size:clamp(34px,8vw,52px)}
+.s-head h1 span{font-size:.58em;color:var(--sub)}
+.s-lead{margin:0;line-height:1.75;word-break:keep-all;font-size:17px}
+.s-facts{list-style:none;padding:0;margin:0;display:grid;gap:8px;width:100%;text-align:left}
+.s-facts li{background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:baseline;box-shadow:var(--sh)}
+.s-facts b{white-space:nowrap;color:var(--pri)}
+.s-steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px}
+.s-steps .card{display:flex;flex-direction:column;gap:10px}
+.s-steps p{margin:0;line-height:1.7;word-break:keep-all}
+.s-steps h2{font-size:clamp(20px,4.4vw,24px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.s-steps h2 em{font-style:normal;width:1.6em;height:1.6em;border-radius:50%;background:var(--ink);color:#fff;display:inline-grid;place-items:center;font-size:.8em}
+.s-steps h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.s-steps a{font-weight:800}
+.s-steps code{background:var(--paper2);border-radius:6px;padding:1px 6px;font-size:.92em}
+.hint{color:var(--sub);font-size:15px}
+.s-tip{background:var(--warn-soft);border-left:4px solid var(--warn);border-radius:8px;padding:8px 12px;font-size:15px}
+.s-pre{background:#24262e;color:#e6e8f0;border-radius:12px;padding:12px;font-size:12px;overflow:auto;max-height:320px;margin:0;white-space:pre}
+.lbl{display:flex;flex-direction:column;gap:6px}
+.lbl textarea{font-family:ui-monospace,Menlo,monospace;font-size:13px;min-height:180px}
+.s-result{display:flex;flex-direction:column;gap:10px}
+.s-result .ok,.s-result .ng{border-radius:14px;padding:12px 14px;font-weight:700;line-height:1.6}
+.s-result .ok{background:var(--ok-soft);border:2px solid var(--ok)}
+.s-result .ng{background:var(--bad-soft);border:2px solid var(--bad)}
+.s-result .link{word-break:break-all;background:var(--paper2);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700}
+.s-foot{text-align:center;padding-top:8px}

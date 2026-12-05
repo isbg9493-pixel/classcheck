@@ -1,0 +1,127 @@
+/**
+ * 우리반 체크보드 — 교사 화면 뼈대
+ *
+ *  - 교사 비밀번호 로그인 (처음이면 비밀번호 정하기)
+ *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats → T.d
+ *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기
+ *  - 각 페이지 파일(t-boards.js …)은 T.pages[이름] = { render(el) } 만 만들면 된다.
+ *    데이터가 바뀌면 지금 보이는 페이지의 render가 다시 불린다.
+ *
+ * 교사 확인 방법: hosts/{내 uid}에 비밀번호를 적으면 규칙이 secret/pin과 비교해 교사로 인정한다.
+ * (secret/pin은 아무도 읽을 수 없다)
+ */
+(function () {
+  'use strict';
+  const T = window.T = {
+    FB: null, d: {}, M: monthKey(), page: store.get('tpage', 'boards'), pages: {},
+    /** 바뀐 데이터를 Firebase에 쓸 때 쓰는 도우미 (실패하면 알림) */
+    save(p, v, okMsg) {
+      return T.FB.set(p, v).then(() => { if (okMsg) toast(okMsg); }, (e) => { console.error(e); toast('저장하지 못했어요: ' + (e.code || e.message)); throw e; });
+    },
+    upd(p, v, okMsg) {
+      return T.FB.update(p, v).then(() => { if (okMsg) toast(okMsg); }, (e) => { console.error(e); toast('저장하지 못했어요: ' + (e.code || e.message)); throw e; });
+    },
+    /** 학생 목록 (번호순). all=true면 전학 간 학생도 */
+    students(all) {
+      const r = T.d.roster || {}, st = T.d.students || {};
+      return Object.keys(r).map((sid) => Object.assign({ sid, g: (st[sid] || {}).g || '' }, r[sid]))
+        .filter((x) => all || x.active !== false).sort((a, b) => a.no - b.no);
+    },
+    name(sid) { const r = (T.d.roster || {})[sid]; return r ? r.name : '?'; },
+    groups(m) { return (((T.d.months || {})[m || T.M] || {}).groups) || {}; },
+    /** 창 띄우기. 돌려받은 요소의 close()로 닫는다 */
+    modal(html, cls) {
+      const bg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>';
+      const m = bg.firstChild;
+      m.close = () => bg.remove();
+      bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); });
+      document.body.appendChild(bg);
+      return m;
+    },
+    render() {
+      if (T._raf) return;
+      T._raf = requestAnimationFrame(() => {
+        T._raf = 0;
+        const p = T.pages[T.page]; const el = $('p-' + T.page);
+        if (p && el && !T.hold) { try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; } }
+      });
+    }
+  };
+
+  /* ---------- 시작 ---------- */
+  window.fbReady.then(async (FB) => {
+    T.FB = FB;
+    document.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+    const ok = await FB.get('students').then(() => true, () => false);
+    if (ok) start(); else loginScreen();
+  }, (e) => {
+    $('login').classList.remove('hidden');
+    $('login').innerHTML = '<div class="card login-card"><h2>🔌 연결 정보가 없어요</h2><p class="muted">처음 쓰는 거라면 <a href="setup.html">연결 안내(setup)</a>를 먼저 해 주세요.<br>이미 했다면 setup이 알려 준 <b>선생님 주소</b>로 들어와 주세요.</p><p class="small muted">' + esc(e && (e.code || e.message)) + '</p></div>';
+  });
+
+  function loginScreen(first) {
+    const el = $('login'); el.classList.remove('hidden');
+    el.innerHTML = '<form class="card login-card" id="lf"><div class="logo-big">✅</div><h2 class="jua">우리반 체크보드</h2>' +
+      '<p class="muted">' + (first ? '앞으로 쓸 <b>교사 비밀번호</b>를 정해 주세요 (4자 이상).<br>학생 PIN과는 다른, 선생님만 아는 비밀번호예요.' : '선생님 비밀번호를 넣어 주세요.') + '</p>' +
+      '<input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password" required minlength="4" maxlength="30">' +
+      (first ? '<input type="password" id="pw2" placeholder="한 번 더" required minlength="4" maxlength="30">' : '') +
+      '<button class="btn primary big" type="submit">' + (first ? '비밀번호 정하고 시작' : '들어가기') + '</button>' +
+      '<button class="btn ghost sm" type="button" id="sw">' + (first ? '← 이미 비밀번호가 있어요' : '처음이에요 (비밀번호 정하기)') + '</button><p class="err" id="err"></p></form>';
+    $('sw').onclick = () => loginScreen(!first);
+    $('pw').focus();
+    $('lf').onsubmit = async (e) => {
+      e.preventDefault();
+      const pw = $('pw').value.trim();
+      if (pw.length < 4) return ($('err').textContent = '4자 이상으로 정해 주세요.');
+      if (first && pw !== $('pw2').value.trim()) return ($('err').textContent = '두 번 넣은 비밀번호가 달라요.');
+      $('err').textContent = '확인하는 중…';
+      try {
+        await T.FB.set('hosts/' + T.FB.uid, pw);
+        if (first) {
+          try { await T.FB.set('secret/pin', pw); }
+          catch (er) { $('err').textContent = '이미 비밀번호가 정해져 있어요. "이미 비밀번호가 있어요"를 눌러 로그인해 주세요.'; return; }
+        }
+        const ok = await T.FB.get('students').then(() => true, () => false);
+        if (!ok) { await T.FB.remove('hosts/' + T.FB.uid).catch(() => {}); $('err').textContent = '비밀번호가 달라요.'; $('pw').select(); return; }
+        el.classList.add('hidden'); start();
+      } catch (er) { $('err').textContent = '연결 문제: ' + (er.code || er.message); }
+    };
+  }
+  T.logout = async () => {
+    if (!(await ask('이 기기에서 로그아웃할까요?', '로그아웃'))) return;
+    await T.FB.remove('hosts/' + T.FB.uid).catch(() => {});
+    location.reload();
+  };
+
+  function start() {
+    $('shell').classList.remove('hidden');
+    ['meta', 'roster', 'students', 'pins', 'boards', 'checks', 'months', 'pub', 'seats'].forEach((k) => {
+      T.FB.on(k, (v) => {
+        T.d[k] = v || {};
+        if (k === 'meta') {
+          $('className').textContent = T.d.meta.name || '우리반 체크보드';
+          document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';
+          if (T.d.meta.month && !T._monthSet) { T.M = T.d.meta.month; $('month').value = T.M; }
+          T._monthSet = true;
+        }
+        T.render();
+      }, (e) => toast('읽기 권한이 없어요. 다시 로그인해 주세요.'));
+    });
+    $('month').value = T.M;
+    $('month').onchange = () => {
+      const v = $('month').value; if (!/^\d{4}-\d{2}$/.test(v)) return;
+      T.M = v; T.FB.set('meta/month', v).catch(() => {});
+      T.render();
+    };
+    $('nav').querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.p); });
+    go(T.pages[T.page] ? T.page : 'boards');
+  }
+  function go(p) {
+    T.page = p; store.set('tpage', p);
+    $('nav').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+    document.querySelectorAll('.page').forEach((s) => s.classList.toggle('hidden', s.id !== 'p-' + p));
+    T.render();
+  }
+  T.go = go;
+})();

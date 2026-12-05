@@ -1,0 +1,227 @@
+/**
+ * 우리반 체크보드 — 공통 도구 (교사·학생·설정 화면이 함께 쓴다)
+ *
+ *  - 화면 도구: $, esc, toast, store, setConn
+ *  - 데이터 도구: arr, monthKey, monthLabel, todayStr, pad2, sidOf
+ *  - 명단 읽기: parseRoster(글) → [{no, name, g, grp}]
+ *  - 모둠 점수: calcScores(...) → 모둠별 달성률 (교사 기기가 계산해서 공개할 때만 pub에 올린다)
+ *  - 효과: SFX(딩동), FX.confetti()
+ *
+ * 계산 함수(parseRoster, calcScores 등)는 node 시험(tools/test.js)에서도 불러 쓰므로 DOM을 쓰지 않는다.
+ */
+(function (root) {
+  'use strict';
+
+  /* ---------- 데이터 도구 ---------- */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  /** 번호 → 학생 ID (s01, s02 …). 번호가 같으면 같은 학생으로 본다 */
+  const sidOf = (no) => 's' + pad2(Number(no));
+  /** Firebase는 배열을 객체로 돌려주거나 빈 배열을 지운다 → 항상 배열로 바꿔 쓴다 */
+  const arr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : v && typeof v === 'object' ? Object.values(v) : []);
+  const todayStr = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+  const monthKey = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+  const monthLabel = (m) => { const p = String(m || '').split('-'); return p.length === 2 ? Number(p[0]) + '년 ' + Number(p[1]) + '월' : m; };
+  /** 'YYYY-MM' 에 n달 더하기 */
+  const addMonth = (m, n) => {
+    const p = m.split('-').map(Number); const d = new Date(p[0], p[1] - 1 + n, 1);
+    return monthKey(d);
+  };
+  const genderLabel = (g) => (g === 'M' ? '남' : g === 'F' ? '여' : '-');
+
+  /** 성별 글자 → 'M' | 'F' | '' */
+  function normGender(s) {
+    s = String(s || '').trim().toLowerCase();
+    if (/^(남|남자|남학생|m|male|boy|1)$/.test(s)) return 'M';
+    if (/^(여|여자|여학생|f|female|girl|2)$/.test(s)) return 'F';
+    return '';
+  }
+
+  /** 한 줄을 칸으로 나누기 (탭 → 쉼표 순서, 따옴표 처리) */
+  function splitLine(line) {
+    if (line.indexOf('\t') >= 0) return line.split('\t').map((c) => c.trim());
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+      else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  const HEAD = {
+    no: /^(번호|출석번호|no|num|번)$/i,
+    name: /^(이름|성명|학생|학생이름|name)$/i,
+    g: /^(성별|남녀|gender|sex)$/i,
+    grp: /^(모둠|모둠번호|조|팀|group|모둠명)$/i
+  };
+
+  /**
+   * 명단 글 읽기. 엑셀에서 복사한 표(탭) / CSV(쉼표) 모두 된다.
+   * 머리글이 있으면 이름으로 열을 찾고(순서 자유), 없으면 번호,이름,성별,모둠 순서로 본다.
+   * @returns {{rows:Array<{no:number,name:string,g:string,grp:string}>, errors:string[]}}
+   */
+  function parseRoster(text) {
+    const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim());
+    const errors = [], rows = [];
+    if (!lines.length) return { rows, errors: ['내용이 비어 있어요.'] };
+    let col = { no: 0, name: 1, g: 2, grp: 3 }, start = 0;
+    const first = splitLine(lines[0]);
+    if (first.some((c) => HEAD.name.test(c) || HEAD.no.test(c))) {
+      col = { no: -1, name: -1, g: -1, grp: -1 };
+      first.forEach((c, i) => { Object.keys(HEAD).forEach((k) => { if (col[k] < 0 && HEAD[k].test(c)) col[k] = i; }); });
+      if (col.name < 0) return { rows, errors: ['머리글에서 "이름" 열을 찾지 못했어요.'] };
+      start = 1;
+    }
+    const seen = {};
+    for (let i = start; i < lines.length; i++) {
+      const c = splitLine(lines[i]);
+      const name = (col.name >= 0 ? c[col.name] : '') || '';
+      let no = col.no >= 0 ? parseInt(c[col.no], 10) : NaN;
+      if (!name && isNaN(no)) continue;
+      if (isNaN(no)) no = rows.length + 1;   // 번호 열이 없으면 순서대로
+      if (!name) { errors.push((i + 1) + '번째 줄: 이름이 비어 있어요.'); continue; }
+      if (no < 1 || no > 999) { errors.push((i + 1) + '번째 줄: 번호(' + no + ')가 이상해요.'); continue; }
+      if (seen[no]) { errors.push((i + 1) + '번째 줄: ' + no + '번이 두 번 나와요.'); continue; }
+      if (name.length > 20) { errors.push((i + 1) + '번째 줄: 이름이 너무 길어요.'); continue; }
+      seen[no] = 1;
+      const g = col.g >= 0 ? normGender(c[col.g]) : '';
+      const grp = col.grp >= 0 ? String(c[col.grp] || '').trim() : '';
+      rows.push({ no, name: name.trim(), g, grp });
+    }
+    rows.sort((a, b) => a.no - b.no);
+    if (!rows.length && !errors.length) errors.push('학생을 한 명도 찾지 못했어요.');
+    return { rows, errors };
+  }
+
+  /* ---------- 체크 계산 ---------- */
+  /** 보드 하나에서 학생 한 명이 받을 수 있는 칸 수 / 채운 칸 수 */
+  function boardItems(board) { return board && board.kind === 'notice' ? Object.keys(board.items || {}) : null; }
+  function cellScore(board, chk) {
+    const items = boardItems(board);
+    if (items) {
+      const i = (chk && chk.i) || {};
+      return { got: items.filter((k) => i[k] === true).length, max: items.length };
+    }
+    return { got: chk && chk.d === true ? 1 : 0, max: 1 };
+  }
+
+  /**
+   * 모둠 점수 계산 (교사 기기에서만 한다 — 학생은 남의 체크를 못 읽는다)
+   * @param {object} boards   boards/{bid}
+   * @param {object} checks   checks/{bid}/{sid}
+   * @param {object} groups   months/{m}/groups/{gid} = {name, members:{sid:true}}
+   * @param {object} roster   roster/{sid} (active가 false인 학생은 빼고 계산)
+   * @param {string} month    'YYYY-MM'
+   * @returns {Array<{gid,name,members:string[],got,max,rate}>}  rate(0~100) 높은 순
+   */
+  function calcScores(boards, checks, groups, roster, month) {
+    const bids = Object.keys(boards || {}).filter((b) => boards[b] && boards[b].month === month);
+    const rows = Object.keys(groups || {}).map((gid) => {
+      const g = groups[gid] || {};
+      const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
+      let got = 0, max = 0;
+      sids.forEach((s) => bids.forEach((b) => {
+        const c = cellScore(boards[b], ((checks || {})[b] || {})[s]);
+        got += c.got; max += c.max;
+      }));
+      return {
+        gid, name: g.name || gid,
+        members: sids.map((s) => roster[s].name),
+        got, max, rate: max ? Math.round((got / max) * 1000) / 10 : 0
+      };
+    });
+    rows.sort((a, b) => b.rate - a.rate || b.got - a.got || String(a.name).localeCompare(String(b.name), 'ko'));
+    // 같은 달성률이면 같은 등수
+    rows.forEach((r, i) => { r.rank = i && rows[i - 1].rate === r.rate ? rows[i - 1].rank : i + 1; });
+    return rows;
+  }
+
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, calcScores };
+
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+  Object.assign(root, api);
+
+  /* ---------- 화면 도구 (브라우저만) ---------- */
+  root.$ = (id) => document.getElementById(id);
+  root.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let toastT = 0;
+  root.toast = (msg, ms) => {
+    let t = document.querySelector('.toast');
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600);
+  };
+  root.store = {
+    get: (k, d) => { try { const v = localStorage.getItem('cc_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem('cc_' + k, JSON.stringify(v)); } catch (e) {} },
+    del: (k) => { try { localStorage.removeItem('cc_' + k); } catch (e) {} }
+  };
+  root.setConn = (ok) => {
+    const el = document.getElementById('conn'); if (!el) return;
+    el.textContent = '인터넷 연결이 끊겼어요. 다시 연결되면 자동으로 저장돼요.';
+    el.classList.toggle('bad', !ok);
+  };
+  /** 확인 창 (브라우저 confirm 대신 — 아이패드에서도 보기 좋게) */
+  root.ask = (msg, okText, danger) => new Promise((res) => {
+    const d = document.createElement('div'); d.className = 'modal-bg';
+    d.innerHTML = '<div class="modal small"><p class="ask-msg"></p><div class="row end"><button class="btn ghost" data-v="0">취소</button><button class="btn ' + (danger ? 'red' : 'primary') + '" data-v="1"></button></div></div>';
+    d.querySelector('.ask-msg').textContent = msg;
+    d.querySelector('[data-v="1"]').textContent = okText || '확인';
+    d.addEventListener('click', (e) => { const v = e.target.getAttribute('data-v'); if (v != null || e.target === d) { d.remove(); res(v === '1'); } });
+    document.body.appendChild(d);
+  });
+  /** 파일 내려받기 */
+  root.download = (name, text, type) => {
+    const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  /** 표 → CSV (엑셀에서 한글 깨지지 않게 BOM을 붙인다) */
+  root.toCSV = (rows) => '﻿' + rows.map((r) => r.map((c) => {
+    c = c == null ? '' : String(c);
+    return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+  }).join(',')).join('\r\n');
+
+  /* ---------- 효과음: 파일 없이 WebAudio로 '딩동' ---------- */
+  let ac = null;
+  const tone = (f, t0, dur, vol) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, ac.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(vol, ac.currentTime + t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t0 + dur);
+    o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t0); o.stop(ac.currentTime + t0 + dur + 0.05);
+  };
+  root.SFX = {
+    on: store.get('sfx', true),
+    unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} },
+    ding() { if (!this.on) return; this.unlock(); if (!ac) return; tone(988, 0, 0.25, 0.25); tone(1319, 0.12, 0.4, 0.22); },
+    undo() { if (!this.on) return; this.unlock(); if (!ac) return; tone(440, 0, 0.18, 0.15); },
+    fanfare() { if (!this.on) return; this.unlock(); if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.5, 0.2)); },
+    drum() { if (!this.on) return; this.unlock(); if (!ac) return; for (let i = 0; i < 10; i++) tone(180 + (i % 2) * 40, i * 0.09, 0.08, 0.12); }
+  };
+
+  /* ---------- 꽃가루 ---------- */
+  root.FX = {
+    confetti(n) {
+      let cv = document.getElementById('fxCanvas');
+      if (!cv) { cv = document.createElement('canvas'); cv.id = 'fxCanvas'; document.body.appendChild(cv); }
+      const ctx = cv.getContext && cv.getContext('2d'); if (!ctx) return;   // 그림판을 못 쓰는 환경이면 꽃가루만 건너뛴다
+      const W = cv.width = innerWidth, H = cv.height = innerHeight;
+      const cols = ['#ff6b6b', '#ffd93d', '#6bcB77', '#4d96ff', '#b983ff', '#ff9f45'];
+      const ps = Array.from({ length: n || 120 }, () => ({
+        x: W / 2 + (Math.random() - 0.5) * W * 0.4, y: H * 0.35, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 15 - 4,
+        r: Math.random() * 6 + 4, c: cols[(Math.random() * cols.length) | 0], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4
+      }));
+      let f = 0;
+      (function step() {
+        ctx.clearRect(0, 0, W, H);
+        ps.forEach((p) => { p.vy += 0.38; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.a += p.va;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.6); ctx.restore(); });
+        if (++f < 200) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+      })();
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

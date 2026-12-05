@@ -1,0 +1,111 @@
+# CLAUDE.md — 우리반 체크보드 (Firebase + GitHub Pages)
+
+학생이 **자기 기기에서 스스로** 과제·가정통신문을 체크하고, 달마다 **모둠 점수**가 자동 계산되며(공개는 교사가 할 때만),
+**짝 자리 배치**를 조건에 맞게 자동으로 해 주는 학급 관리 웹앱. 술술체크(sulsul.pe.kr/sulsulcheck)를 모티브로 2026-12에 만들었다.
+
+## 1. 한눈에 보기
+
+| 파일 | 하는 일 |
+|---|---|
+| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN 4자리 → 보드 탭 / 우리 모둠) |
+| `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
+| `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
+| `js/t-boards.js` | ① 체크보드 탭·학생 칸 대리 체크·마감·보관·수정·삭제·안 한 학생 크게 |
+| `js/t-score.js` | ② 모둠 점수 계산·공개(pub)·큰 화면 발표·CSV |
+| `js/t-roster.js` | ③ 명단 올리기(붙여넣기·CSV·xlsx)·PIN·전학·월별 모둠 |
+| `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·저장·기록표·자리로 모둠) |
+| `js/t-settings.js` | ⑤ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
+| `js/seating.js` | 짝 배치 알고리즘 (화면 없음, node 시험 가능) |
+| `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores` (node 시험 가능) |
+| `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 |
+| `js/config.js` | `DEFAULT_FB` 연결 코드 (비밀 아님) |
+| `setup.html` + `js/setup.js` + `css/setup.css` | 다른 선생님용 Firebase 연결 안내 |
+| `database.rules.json` | 보안 규칙 — setup.html이 이 파일을 그대로 복사해 준다 |
+| `tools/test.js` | 계산 시험 (배치 12달 연속·명단 읽기·점수) |
+| `tools/sim.test.js` | jsdom 화면 시뮬레이션 (교사 1 + 학생 2, 가짜 FB가 규칙 핵심 흉내) |
+
+빌드 도구 없음. 파일을 고치고 푸시하면 GitHub Pages에 그대로 올라간다.
+**GitHub Pages는 파일을 최대 10분 캐시한다** → js/css를 고치면 세 html의 `?v=날짜+글자`를 모두 함께 올린다(예 `20261205a` → `20261205b`).
+
+## 2. 상태 흐름
+
+```
+학생:  boot ─▶ bind/{uid} 있고 PIN 유효? ─예─▶ main(보드 탭들 + 🏆우리 모둠)
+                                      └아니오─▶ pick(이름) ─▶ pin(4자리) ─▶ main
+       PIN이 바뀌거나 전학 처리되면 → pick 으로 돌아감
+
+교사:  boot ─▶ students 읽힘? ─예─▶ shell(5개 메뉴)
+                           └아니오─▶ login (처음이면 비밀번호 정하기)
+
+모둠 점수:  비공개(계산만, 교사 화면) ─[학생에게 공개]─▶ pub/{달} 저장 + months/{달}/reveal=true
+            공개 뒤 점수 변동 → [다시 공개] 버튼 / [공개 취소] → pub 삭제 + reveal=false
+자리:       (없음) ─[자동 배치|번호순]─▶ 초안(drafts, 저장 안 됨) ─[자리 바꾸기]…─[저장]─▶ seats/{달}
+```
+
+## 3. Firebase 데이터 구조
+
+```
+secret/pin                 교사 비밀번호 (아무도 못 읽음)
+hosts/{uid}                이 기기가 입력한 비밀번호 → 규칙이 secret/pin과 비교해 '교사'로 인정
+meta                       {name: 반 이름, month: 기준 달 'YYYY-MM'}            누구나 읽기
+roster/{sid}               {no, name, active}  sid = 's' + 두 자리 번호           누구나 읽기 (이름 고르기용)
+students/{sid}             {g: 'M'|'F'|''}                                       교사만
+pins/{sid}                 '1234'                                                교사만
+bind/{uid}                 {s: sid, p: pin}  ← 학생이 씀. 규칙이 pins/{s}와 같을 때만 허락
+boards/{bid}               {title, kind:'hw'|'notice', items:{i1..i5}, memo, date, month, emoji, closed, archived, created}
+checks/{bid}/{sid}         {d:true} | {i:{i1:true}} + at + by('s'|'t')
+                           학생: bind가 유효할 때 '자기 것만' 읽기/쓰기, 마감 보드는 쓰기 금지
+months/{달}/groups/{gid}   {name, members:{sid:true}}                           누구나 읽기
+months/{달}/reveal         true면 학생에게 점수 공개
+pub/{달}                   {at, rows:[{gid,name,rate,got,max,rank,members}]}     누구나 읽기 (교사가 공개할 때만 씀)
+seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                  교사만
+```
+- 학생은 남의 체크를 못 읽는다 → 모둠 점수는 **교사 기기가 계산해서 pub에 올려야만** 학생이 볼 수 있다(개발자도구로도 못 봄).
+- 자리 `pairs`는 글자 `'a|b'`로 저장한다 (Firebase가 배열 속 null을 지워서).
+- 통신문 항목 키(i1~i5)는 고쳐도 유지된다. 지운 항목의 체크는 저장할 때 함께 지운다(규칙이 없는 항목 체크를 거절하므로).
+- Firebase는 배열을 객체로 돌려주기도 한다 → 읽을 때 `arr()`.
+
+### 점수
+- 칸 = 과제 1칸, 통신문은 항목 수만큼. 모둠 달성률 = 모둠원이 채운 칸 ÷ 채워야 할 칸 (모둠 인원이 달라도 공정).
+- 보드 `month`(=날짜의 달)가 기준 달인 보드만 센다. 보관한 보드도 센다(지우면 빠짐). 전학(active=false) 학생은 뺀다.
+
+### 자리 배치 조건 (`js/seating.js`)
+1. 동성 짝: 기준 달 **이전** 기록에서 한 번이라도 짝이었으면 금지
+2. 이성 짝: **바로 전** 기록과 같은 짝이면 금지 (두 달 뒤엔 가능)
+3. 홀수: 한 명 혼자 — 바로 전에 혼자였던 학생은 제외
+4. 남녀 짝 우선(선택): 동성 짝 수를 최소로 (이론상 최소 = 남녀 차이의 절반)
+- 방법: 후보가 가장 적은 학생부터 짝을 정하는 백트래킹을 무작위 순서로 여러 번 → 가장 좋은 것. 불가능하면 '가장 적게 어긴' 배치 + 어긴 짝 빨강 표시.
+- 성별을 모르는 학생('')은 동성 조건에서 빠진다(연달아 조건만 적용).
+
+## 4. 고칠 때 지킬 것
+- 코드 응답은 **전체 파일**로. 주석은 한국어로 "무엇을, 왜".
+- 화면 문구는 존댓말, 초등 5학년이 읽을 수 있게.
+- 새 Firebase 경로를 만들면 `database.rules.json`과 `tools/sim.test.js`의 가짜 규칙(canRead/canWrite)도 함께 고친다.
+- Firebase SDK가 거부하는 것: `undefined` 값, 한 `update` 안에서 겹치는 경로, 키에 `. # $ [ ] /`. 가짜 FB도 똑같이 거부한다.
+- 학생 화면에서 PIN·성별·다른 학생 체크를 읽으려 하지 않는다 (규칙이 막음).
+- PIN은 교사 명단 표에서 기본으로 가린다(교실 TV 노출 방지).
+
+### 검증 (푸시 전)
+1. `node --check js/*.js` + `node tools/test.js` (배치 12달·명단·점수·규칙 JSON)
+2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음)
+
+## 5. 엣지케이스 (처리됨)
+- 틀린 PIN → 거절·흔들림 / PIN 다시 만들기 → 그 학생 예전 기기 자동 로그아웃
+- 전학 처리 → 학생 화면에서 사라지고 그 기기 로그아웃, 기록·점수 계산에서 제외(기록은 남음)
+- 같은 번호로 다시 올리면 같은 학생(체크 기록 유지), 이름만 바뀐 번호는 미리보기에서 경고
+- 마감 보드 → 학생 쓰기 규칙 거절, 교사는 계속 고칠 수 있음
+- 공개 뒤 점수 변동 → "다시 공개" 안내 / 모둠 없는 학생 → 경고 문구
+- 자리 저장 뒤 새 학생 → "빈자리에 넣기", 전학 간 학생 자리는 빈자리로
+- 성별 없는 명단 → 미리보기에서 안내 / 홀수 인원 → 혼자 앉는 자리(맨 뒤)
+- 옛 엑셀 CSV(EUC-KR) 자동 인식, xlsx는 SheetJS를 필요할 때만 불러옴
+
+## 6. 알려진 한계
+- 학생 PIN 4자리는 여러 번 시도해 볼 수 있다(속도 제한 없음). 초등 교실용으로 감수.
+- 교사 비밀번호도 마찬가지 → 4자리 숫자보다 긴 비밀번호 권장.
+- 같은 기기를 여러 학생이 쓰면 쓸 때마다 로그아웃해야 한다.
+- 글꼴(Pretendard·Jua), QR·엑셀 도구는 CDN에서 불러온다 — 인터넷 필요.
+
+## 7. 배포
+GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
+주소: `https://isbg9493-pixel.github.io/classcheck/` (학생) · `…/teacher.html` (교사) · `…/setup.html` (연결 안내)
+내 Firebase 연결 코드를 `js/config.js`의 `DEFAULT_FB`에 넣어 두면 QR 주소가 짧아진다.

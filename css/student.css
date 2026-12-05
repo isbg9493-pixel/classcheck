@@ -1,0 +1,67 @@
+/* 우리반 체크보드 — 학생 화면 (아이패드 세로/가로, 휴대폰 모두) */
+#app{max-width:760px;margin:0 auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--pri);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-12px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+
+/* 이름 고르기 */
+.s-top{text-align:center;margin:18px 0 18px}
+.s-top h1{font-size:34px}
+.name-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.name-btn{background:#fff;box-shadow:var(--sh);min-height:64px;font-size:19px;display:flex;align-items:center;gap:10px;padding:10px 14px;text-align:left}
+.name-btn b{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:10px;background:var(--paper2);font-size:15px}
+
+/* PIN */
+.pin-wrap{text-align:center;max-width:340px;margin:10px auto}
+.pin-wrap .back{margin-bottom:16px}
+.pin-wrap h2{font-size:30px}
+.dots{display:flex;gap:14px;justify-content:center;margin:22px 0 6px}
+.dots i{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--ink);transition:background .15s}
+.dots i.on{background:var(--ink)}
+.pin-msg{color:var(--bad);font-weight:700;min-height:24px;margin:4px 0 10px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad button{height:72px;font-size:28px;background:#fff;box-shadow:var(--sh);border-radius:20px}
+
+/* 위 띠 */
+.s-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:8px;font-size:20px}
+.who .no{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:11px;background:var(--ink);color:#fff;font-weight:800;font-size:16px}
+
+/* 보드 */
+.b-card{padding:24px}
+.b-head{display:flex;gap:14px;align-items:center}
+.b-emoji{font-size:44px;line-height:1}
+.b-head h2{font-size:26px}
+.closed{color:var(--bad)}
+.b-memo{background:var(--paper);border-radius:12px;padding:12px 14px;margin:14px 0 0;white-space:pre-line}
+.big-check{width:100%;margin-top:20px;min-height:260px;border-radius:26px;background:var(--pri-soft);border:3px dashed #9db5f5;color:#1d45b8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.big-check b{font-size:34px;font-family:Jua,Pretendard,sans-serif;font-weight:400}
+.big-check small{font-size:15px;opacity:.75}
+.big-check .ring{width:74px;height:74px;border-radius:50%;border:5px solid currentColor;opacity:.6}
+.big-check.on{background:var(--ok-soft);border:3px solid var(--ok);color:#0d6b40}
+.stamp{font-family:Jua,Pretendard,sans-serif;font-size:40px;color:var(--bad);border:5px solid var(--bad);border-radius:50%;width:190px;height:190px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;transform:rotate(-12deg);padding:20px;background:rgba(255,255,255,.6)}
+.items{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.item{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;background:#fff;border:2px solid var(--line);border-radius:18px;font-size:19px;text-align:left}
+.item .box{width:34px;height:34px;border-radius:10px;border:2.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;flex:0 0 auto}
+.item .lbl{flex:1}
+.item .st{font-size:14px;color:var(--sub)}
+.item.on{border-color:var(--ok);background:var(--ok-soft)}
+.item.on .box{background:var(--ok);border-color:var(--ok)}
+.item.on .st{color:#0d6b40;font-weight:800}
+.b-foot{margin:16px 0 0;text-align:center;color:var(--sub)}
+.b-foot.ok{color:#0d6b40;font-weight:800}
+
+/* 우리 모둠 */
+.team-name{font-size:30px;margin-bottom:10px}
+.mates{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.mate{padding:8px 14px;border-radius:99px;background:var(--paper2);font-weight:700}
+.mate.me{background:var(--ink);color:#fff}
+.sec{margin:8px 0 10px;font-size:19px}
+.rank{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--paper)}
+.rank li.mine{background:var(--warn-soft);outline:2px solid var(--warn)}
+.rank .rk{min-width:44px;font-size:22px;text-align:center;font-weight:800}
+.rank .gn{min-width:80px;font-weight:800}
+.secret{text-align:center;padding:26px 10px;background:var(--paper);border-radius:16px}
+.secret>b{font-size:44px}

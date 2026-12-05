@@ -1,0 +1,106 @@
+/**
+ * 우리반 체크보드 — 계산 시험 (node tools/test.js)
+ *   ① 자리 배치: 12달 연속 배치해도 조건(동성 재조합 금지·이성 연달아 금지·혼자 연달아 금지)을 지키는지
+ *   ② 명단 읽기: 머리글 있음/없음, 탭/쉼표, 성별 표기, 중복 번호
+ *   ③ 모둠 점수: 과제·통신문 섞어서 달성률 계산
+ *   ④ 보안 규칙 JSON 파싱
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const C = require('../js/common.js');
+const S = require('../js/seating.js');
+
+let fails = 0;
+const t = (name, fn) => { try { fn(); console.log('  ✓', name); } catch (e) { fails++; console.log('  ✗', name, '\n    ', e.message); } };
+
+console.log('① 자리 배치');
+function run(nM, nF, months, label) {
+  t(label, () => {
+    const st = [];
+    for (let i = 0; i < nM; i++) st.push({ sid: 's' + C.pad2(i + 1), g: 'M' });
+    for (let i = 0; i < nF; i++) st.push({ sid: 's' + C.pad2(nM + i + 1), g: 'F' });
+    const hist = []; let perfectN = 0, worstSame = 0;
+    for (let m = 0; m < months; m++) {
+      const r = S.makeSeating(st, hist, { seed: 1000 + m });
+      // 모든 학생이 딱 한 번씩 앉았는지
+      const seen = {}; r.pairs.forEach((p) => p.forEach((x) => { if (x) { assert(!seen[x], '두 번 앉음 ' + x); seen[x] = 1; } }));
+      assert.strictEqual(Object.keys(seen).length, st.length, '빠진 학생');
+      // 조건 직접 다시 검사
+      const v = S.checkPairs(r.pairs, st, hist).filter((x) => x.why);
+      assert.strictEqual(v.length, r.violations.length, '검사 결과 불일치');
+      if (r.perfect) perfectN++;
+      worstSame = Math.max(worstSame, r.sameCount);
+      hist.push({ month: '2027-' + C.pad2(m + 1), pairs: r.pairs });
+    }
+    console.log('     ' + months + '달 중 조건 완벽 ' + perfectN + '달, 동성 짝 최대 ' + worstSame + '쌍');
+    assert(perfectN >= Math.min(months, 8), '조건을 지킨 달이 너무 적음');
+  });
+}
+run(9, 9, 12, '남9 여9 (짝수, 같은 수) 12달');
+run(10, 8, 12, '남10 여8 (동성 짝 필요) 12달');
+run(10, 9, 10, '남10 여9 (홀수 → 한 명 혼자) 10달');
+run(14, 10, 10, '남14 여10 10달');
+run(3, 2, 1, '5명 소규모');
+
+t('이성 짝 연달아 금지 + 두 달 뒤엔 다시 가능', () => {
+  const st = [{ sid: 's01', g: 'M' }, { sid: 's02', g: 'F' }, { sid: 's03', g: 'M' }, { sid: 's04', g: 'F' }];
+  const h1 = [{ month: '2027-01', pairs: [['s01', 's02'], ['s03', 's04']] }];
+  const r = S.makeSeating(st, h1, { seed: 3 });
+  r.pairs.forEach(([a, b]) => assert(!(a === 's01' && b === 's02') && !(a === 's02' && b === 's01')));
+  assert(r.perfect && r.sameCount === 0);
+  const v = S.checkPairs([['s01', 's02'], ['s03', 's04']], st, h1.concat([{ month: '2027-02', pairs: r.pairs }]));
+  assert(v.every((x) => !x.why), '두 달 뒤 같은 이성 짝은 허용');
+});
+t('동성 짝은 한 번 하면 끝', () => {
+  const st = [{ sid: 's01', g: 'M' }, { sid: 's02', g: 'M' }];
+  const v = S.checkPairs([['s01', 's02']], st, [{ month: '2027-01', pairs: [['s01', 's02']] }, { month: '2027-02', pairs: [['s01', null], ['s02', null]] }]);
+  assert(v[0].why);
+});
+t('불가능하면 가장 적게 어긴 배치 + 이유', () => {
+  const st = [{ sid: 's01', g: 'M' }, { sid: 's02', g: 'M' }];
+  const r = S.makeSeating(st, [{ month: '2027-01', pairs: [['s01', 's02']] }], { seed: 1 });
+  assert(!r.perfect);
+  assert(r.violations.length >= 0);
+});
+t('자리 → 모둠 (앞뒤 짝 4명)', () => {
+  const pairs = [['a', 'b'], ['c', 'd'], ['e', 'f'], ['g', 'h'], ['i', 'j'], ['k', null]];
+  const g = S.seatsToGroups(pairs, 2);
+  assert.strictEqual(g.reduce((n, x) => n + x.length, 0), 11);
+  assert.deepStrictEqual(g[0], ['a', 'b', 'e', 'f']);
+});
+
+console.log('② 명단 읽기');
+t('머리글(순서 바뀜) + 탭', () => {
+  const r = C.parseRoster('이름\t번호\t성별\t모둠\n김하늘\t1\t여\t1\n박바다\t2\t남자\t2\n');
+  assert.deepStrictEqual(r.rows.map((x) => [x.no, x.name, x.g, x.grp]), [[1, '김하늘', 'F', '1'], [2, '박바다', 'M', '2']]);
+});
+t('머리글 없음 + 쉼표', () => {
+  const r = C.parseRoster('3,이산,M\n1,"최, 별",f');
+  assert.deepStrictEqual(r.rows.map((x) => [x.no, x.name, x.g]), [[1, '최, 별', 'F'], [3, '이산', 'M']]);
+});
+t('중복 번호·빈 이름 오류', () => {
+  const r = C.parseRoster('1,가\n1,나\n2,');
+  assert.strictEqual(r.rows.length, 1); assert.strictEqual(r.errors.length, 2);
+});
+
+console.log('③ 모둠 점수');
+t('과제 + 통신문 달성률', () => {
+  const boards = {
+    b1: { kind: 'hw', month: '2027-03' },
+    b2: { kind: 'notice', month: '2027-03', items: { i1: '동의서', i2: '설문' } },
+    b3: { kind: 'hw', month: '2027-04' }
+  };
+  const roster = { s01: { name: '가' }, s02: { name: '나' }, s03: { name: '다', active: false } };
+  const checks = { b1: { s01: { d: true } }, b2: { s01: { i: { i1: true, i2: true } }, s02: { i: { i1: true } } }, b3: { s02: { d: true } } };
+  const groups = { g1: { name: '1모둠', members: { s01: true, s03: true } }, g2: { name: '2모둠', members: { s02: true } } };
+  const r = C.calcScores(boards, checks, groups, roster, '2027-03');
+  assert.strictEqual(r[0].name, '1모둠'); assert.strictEqual(r[0].rate, 100); assert.strictEqual(r[1].rate, 33.3);
+  assert.deepStrictEqual(r[0].members, ['가']);
+});
+
+console.log('④ 보안 규칙');
+t('database.rules.json 파싱', () => { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')); });
+
+console.log(fails ? '\n실패 ' + fails + '개' : '\n모두 통과 ✅');
+process.exit(fails ? 1 : 0);

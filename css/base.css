@@ -1,0 +1,87 @@
+/* 우리반 체크보드 — 디자인 시스템 (모든 화면 공통)
+   느낌: 교실 알림장 공책. 따뜻한 종이색 바탕 + 또렷한 색 버튼, 아이패드 손가락으로 누르기 쉬운 크기(최소 44px).
+   색을 바꿀 땐 :root 변수만 고친다. */
+:root{
+  --paper:#fbf7ef; --paper2:#f3ecdf; --card:#ffffff; --ink:#24262e; --sub:#6b6f7b; --line:#e6dfd2;
+  --pri:#3366ee; --pri-soft:#e7eeff; --ok:#17a865; --ok-soft:#e2f6ea; --warn:#f2a516; --warn-soft:#fff3d6;
+  --bad:#e5484d; --bad-soft:#fde8e8; --boy:#3d8bfd; --girl:#f0609e;
+  --r:18px; --r-sm:12px; --sh:0 2px 0 rgba(60,45,20,.06), 0 8px 24px rgba(60,45,20,.07);
+  --g1:#ff7a6b; --g2:#ffb84d; --g3:#5cc98a; --g4:#4da3ff; --g5:#a17bff; --g6:#ff7ac6; --g7:#33c3c3; --g8:#9aa35a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:var(--paper);
+  font-size:16px;line-height:1.5;touch-action:manipulation;min-height:100vh}
+h1,h2,h3{margin:0;line-height:1.25}
+.jua{font-family:Jua,Pretendard,sans-serif;font-weight:400}
+a{color:var(--pri)}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:var(--r-sm);font-weight:700;font-size:16px;transition:transform .08s,filter .15s,background .15s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn{min-height:44px;padding:10px 18px;background:var(--paper2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{filter:brightness(.97)}
+.btn.primary{background:var(--pri);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.red{background:var(--bad);color:#fff}
+.btn.warn{background:var(--warn);color:#3a2600}
+.btn.ghost{background:transparent;border:1.5px solid var(--line)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:14px}
+.btn.big{min-height:56px;font-size:19px;padding:14px 26px;border-radius:16px}
+input,select,textarea{font-family:inherit;font-size:16px;padding:10px 12px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;min-height:44px}
+input:focus,textarea:focus,select:focus{border-color:var(--pri)}
+textarea{min-height:120px;width:100%;resize:vertical;line-height:1.5}
+label{font-weight:700}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}
+.grow{flex:1}
+.muted{color:var(--sub)}
+.small{font-size:14px}
+.hidden{display:none!important}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;background:var(--paper2)}
+.chip.ok{background:var(--ok-soft);color:#0d6b40}
+.chip.warn{background:var(--warn-soft);color:#7a5200}
+.chip.bad{background:var(--bad-soft);color:#a01d22}
+.chip.pri{background:var(--pri-soft);color:#1d45b8}
+.g-M{color:var(--boy)} .g-F{color:var(--girl)}
+
+/* 탭 (보드 전환) — 가로로 밀어서 넘길 수 있게 */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:99px;background:#fff;border:1.5px solid var(--line);color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tab .cnt{font-size:12px;padding:1px 7px;border-radius:99px;background:var(--paper2);color:var(--sub)}
+.tab.on .cnt{background:rgba(255,255,255,.2);color:#fff}
+.tab.done{border-color:var(--ok)}
+.tab.done::after{content:'✓';color:var(--ok);font-weight:900}
+.tab.on.done::after{color:#8ff0bd}
+.tab.add{border-style:dashed;color:var(--pri)}
+
+/* 진행 막대 */
+.bar{height:10px;border-radius:99px;background:var(--paper2);overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#47d18e);border-radius:99px;transition:width .4s}
+
+/* 창(모달) */
+.modal-bg{position:fixed;inset:0;background:rgba(30,25,15,.45);display:flex;align-items:center;justify-content:center;z-index:1500;padding:16px;animation:fade .15s}
+.modal{background:#fff;border-radius:22px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal.small{width:min(400px,100%)}
+.modal.wide{width:min(900px,100%)}
+.modal h3{margin-bottom:12px}
+.ask-msg{white-space:pre-line;font-size:17px;margin:4px 0 18px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field>span{font-weight:700;font-size:14px;color:var(--sub)}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;background:#24262ee6;color:#fff;padding:12px 20px;border-radius:14px;font-size:16px;z-index:3000;max-width:90vw;white-space:pre-line;pointer-events:none;transition:all .25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.conn{position:fixed;left:0;right:0;top:0;z-index:2000;background:var(--bad);color:#fff;text-align:center;font-weight:800;padding:6px;font-size:14px;transform:translateY(-100%);transition:transform .3s}
+.conn.bad{transform:none}
+#fxCanvas{position:fixed;inset:0;pointer-events:none;z-index:2500}
+.fail{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.empty{text-align:center;color:var(--sub);padding:40px 10px}
+.empty b{display:block;font-size:40px;margin-bottom:6px}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.fadein{animation:fadein .35s ease both}
+@keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media print{.noprint{display:none!important}body{background:#fff}}
