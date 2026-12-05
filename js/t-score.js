@@ -15,28 +15,26 @@
   T.pages.score = {
     render(el) {
       const M = T.M, groups = T.groups(M);
-      const boards = Object.keys(T.d.boards || {}).filter((b) => T.d.boards[b].month === M);
+      // 이 달에 들어가는 보드: 날짜가 이 달인 보드 + 이 달에 체크 기록이 있는 매일 보드
+      const boards = Object.keys(T.d.boards || {}).filter((b) => T.d.boards[b].daily
+        ? Object.keys(((T.d.days || {})[b]) || {}).some((d) => d.slice(0, 7) === M) : T.d.boards[b].month === M);
       if (!Object.keys(groups).length) {
         el.innerHTML = '<div class="card empty"><b>🧩</b>' + esc(monthLabel(M)) + ' 모둠이 아직 없어요.<br><b>명단·모둠</b>에서 모둠을 정하거나, <b>자리 배치</b>에서 자리로 모둠을 만들 수 있어요.<br><br>' +
           '<button class="btn primary" id="goR">모둠 정하러 가기</button></div>';
         $('goR').onclick = () => T.go('roster'); return;
       }
-      const rows = calcScores(T.d.boards, T.d.checks, groups, T.d.roster, M);
+      const rows = calcScores(T.d.boards, T.d.checks, groups, T.d.roster, M, T.d.days);
       const reveal = ((T.d.months || {})[M] || {}).reveal === true;
       const pub = (T.d.pub || {})[M];
       const changed = reveal && pub && !same(pub.rows, pubRows(rows));
       // 학생 한 명씩
-      const stuRate = (sid) => {
-        let got = 0, max = 0;
-        boards.forEach((b) => { const c = cellScore(T.d.boards[b], ((T.d.checks || {})[b] || {})[sid]); got += c.got; max += c.max; });
-        return max ? Math.round(got / max * 100) : 0;
-      };
+      const stuRate = (sid) => studentRate(T.d.boards, T.d.checks, T.d.days, sid, M) || 0;
 
       el.innerHTML =
         '<div class="card">' +
         '<div class="row"><h2 class="grow">🏆 ' + esc(monthLabel(M)) + ' 모둠 점수</h2>' +
         (reveal ? '<span class="chip ok">📣 학생에게 공개 중</span>' : '<span class="chip">🔒 비공개 (선생님만 보여요)</span>') + '</div>' +
-        '<p class="muted small">이 달 보드 ' + boards.length + '개 기준 · 점수 = 모둠원이 체크를 다 한 비율' + (boards.length ? '' : ' — 아직 이 달 보드가 없어요') + '</p>' +
+        '<p class="muted small">이 달 보드 ' + boards.length + '개 기준 · 점수 = 모둠원이 체크를 다 한 비율 (매일 보드는 기록이 있는 날마다 1칸)' + (boards.length ? '' : ' — 아직 이 달 보드가 없어요') + '</p>' +
         '<div class="row tools noprint">' +
         (reveal ? (changed ? '<button class="btn warn" id="repub">🔄 바뀐 점수로 다시 공개</button>' : '') + '<button class="btn" id="hide">🔒 공개 취소</button>'
           : '<button class="btn primary" id="pubB">📣 학생에게 공개</button>') +
@@ -89,22 +87,26 @@
 
   /** 기준 달 체크표를 CSV로 (엑셀에서 열림) */
   function exportCSV(M) {
-    const bs = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k])).filter((b) => b.month === M)
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const all = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]));
+    const cols = [];   // {head, get(sid) → 'O'|''}
+    all.filter((b) => !b.daily && b.month === M).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((b) => {
+      const c = (sid) => ((T.d.checks || {})[b.bid] || {})[sid] || {};
+      const it = boardItems(b);
+      if (it) it.forEach((k) => cols.push({ head: b.date + ' ' + b.title + ' - ' + b.items[k], get: (sid) => ((c(sid).i || {})[k] ? 'O' : '') }));
+      else cols.push({ head: b.date + ' ' + b.title, get: (sid) => (c(sid).d ? 'O' : '') });
+      if (b.proof && b.proof !== 'none') cols.push({ head: b.title + ' 증빙', get: (sid) => { const p = ((T.d.proofs || {})[b.bid] || {})[sid]; return p ? [p.img ? '사진' : '', p.url || '', p.memo || ''].filter(Boolean).join(' / ') : ''; } });
+    });
+    all.filter((b) => b.daily).forEach((b) => {
+      Object.keys(((T.d.days || {})[b.bid]) || {}).filter((d) => d.slice(0, 7) === M).sort().forEach((d) => {
+        cols.push({ head: d + ' ' + b.title, get: (sid) => ((((T.d.days[b.bid] || {})[d] || {})[sid] || {}).d ? 'O' : '') });
+      });
+    });
     const groups = T.groups(M); const gOf = {};
     Object.keys(groups).forEach((g) => Object.keys(groups[g].members || {}).forEach((s) => { gOf[s] = groups[g].name || g; }));
-    const head = ['번호', '이름', '모둠'];
-    bs.forEach((b) => { const it = boardItems(b); if (it) it.forEach((k) => head.push(b.date + ' ' + b.title + ' - ' + b.items[k])); else head.push(b.date + ' ' + b.title); });
-    head.push('달성률(%)');
-    const rows = [head];
+    const rows = [['번호', '이름', '모둠'].concat(cols.map((c) => c.head), ['달성률(%)'])];
     T.students().forEach((s) => {
-      const r = [s.no, s.name, gOf[s.sid] || '']; let got = 0, max = 0;
-      bs.forEach((b) => {
-        const c = ((T.d.checks || {})[b.bid] || {})[s.sid] || {}; const it = boardItems(b);
-        if (it) it.forEach((k) => r.push((c.i || {})[k] ? 'O' : '')); else r.push(c.d ? 'O' : '');
-        const sc = cellScore(b, c); got += sc.got; max += sc.max;
-      });
-      r.push(max ? Math.round(got / max * 100) : ''); rows.push(r);
+      const r = studentRate(T.d.boards, T.d.checks, T.d.days, s.sid, M);
+      rows.push([s.no, s.name, gOf[s.sid] || ''].concat(cols.map((c) => c.get(s.sid)), [r == null ? '' : r]));
     });
     download((T.d.meta.name || '체크보드') + '_' + M + '.csv', toCSV(rows), 'text/csv;charset=utf-8');
   }

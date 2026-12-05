@@ -126,3 +126,26 @@ h3.sub{margin:18px 0 8px;font-size:16px}
   .card{box-shadow:none}
   .desk.bad{outline:none;background:#d9c9a8}.desk .why{display:none}
 }
+.desk-ctl b{min-width:28px;text-align:center;font-size:17px}
+
+/* 체크 아이콘·증빙 (학생 칸) */
+.stu .ico{margin-left:auto;font-size:26px;line-height:1;filter:grayscale(.7);opacity:.35}
+.stu .ico.on{filter:none;opacity:1;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.pf-badge{position:absolute;right:6px;top:-10px;min-height:0;padding:2px 7px;font-size:12px;border-radius:99px;background:var(--pri);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.board-head input[type=date]{min-height:32px;padding:2px 8px;font-size:14px}
+.pf-big{max-width:100%;max-height:60vh;border-radius:14px;display:block;margin:0 auto 10px}
+.pf-memo{font-size:18px;font-weight:700}
+.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.pf-cell{background:var(--paper);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:90px}
+.pf-cell.none{opacity:.5;cursor:default}
+.pf-cell a{font-size:13px;font-weight:700}
+.pf-thumb{height:110px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:28px}
+.pf-thumb img{width:100%;height:100%;object-fit:cover}
+
+/* 아이콘 고르기·종류 */
+.emo-in{width:70px;min-height:42px;font-size:20px;text-align:center;padding:4px}
+.type-chips .btn.on{background:var(--ink);color:#fff}
+.type-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}
+.type-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--paper)}
+.type-row .t-ico{font-size:24px;min-width:72px}
+.snd{min-height:40px}

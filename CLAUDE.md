@@ -7,16 +7,16 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN 4자리 → 보드 탭 / 우리 모둠) |
+| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 보드 탭 / 우리 모둠, 증빙 올리기) |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
-| `js/t-boards.js` | ① 체크보드 탭·학생 칸 대리 체크·마감·보관·수정·삭제·안 한 학생 크게 |
+| `js/t-boards.js` | ① 체크보드 탭·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
 | `js/t-score.js` | ② 모둠 점수 계산·공개(pub)·큰 화면 발표·CSV |
 | `js/t-roster.js` | ③ 명단 올리기(붙여넣기·CSV·xlsx)·PIN·전학·월별 모둠 |
-| `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·저장·기록표·자리로 모둠) |
+| `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·책상 수 −/＋·저장·기록표·자리로 모둠) |
 | `js/t-settings.js` | ⑤ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
 | `js/seating.js` | 짝 배치 알고리즘 (화면 없음, node 시험 가능) |
-| `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores` (node 시험 가능) |
+| `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores/studentRate` + 기본 체크 종류 `DEFAULT_TYPES` + 효과음 `SFX`(음메·냠냠·딩동·슥·뽁·빰빠밤, 파일 없이 WebAudio) + 사진 줄이기 `shrinkImage` |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 |
 | `js/config.js` | `DEFAULT_FB` 연결 코드 (비밀 아님) |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 선생님용 Firebase 연결 안내 |
@@ -31,8 +31,10 @@
 
 ```
 학생:  boot ─▶ bind/{uid} 있고 PIN 유효? ─예─▶ main(보드 탭들 + 🏆우리 모둠)
-                                      └아니오─▶ pick(이름) ─▶ pin(4자리) ─▶ main
-       PIN이 바뀌거나 전학 처리되면 → pick 으로 돌아감
+                                      └아니오─▶ pick(이름) ─▶ pinset 있음? ─예─▶ pin(4자리) ─▶ main
+                                                                   └아니오─▶ newPin(정하기→한 번 더) ─▶ main
+       PIN이 초기화되거나 전학 처리되면 → pick 으로 돌아감
+       증빙 필수 보드: [체크] → 증빙 창(사진·링크·메모) → 증빙+체크 함께 저장
 
 교사:  boot ─▶ students 읽힘? ─예─▶ shell(5개 메뉴)
                            └아니오─▶ login (처음이면 비밀번호 정하기)
@@ -48,13 +50,20 @@
 secret/pin                 교사 비밀번호 (아무도 못 읽음)
 hosts/{uid}                이 기기가 입력한 비밀번호 → 규칙이 secret/pin과 비교해 '교사'로 인정
 meta                       {name: 반 이름, month: 기준 달 'YYYY-MM'}            누구나 읽기
+types/{tid}                체크 종류 {name, icon(전), done(후), sound, kind, daily, proof, items[], order}   누구나 읽기
+                           처음 교사 화면을 열 때 비어 있으면 DEFAULT_TYPES(우유·잔반 통과·과제 제출·가정통신문)로 채움
 roster/{sid}               {no, name, active}  sid = 's' + 두 자리 번호           누구나 읽기 (이름 고르기용)
 students/{sid}             {g: 'M'|'F'|''}                                       교사만
-pins/{sid}                 '1234'                                                교사만
-bind/{uid}                 {s: sid, p: pin}  ← 학생이 씀. 규칙이 pins/{s}와 같을 때만 허락
-boards/{bid}               {title, kind:'hw'|'notice', items:{i1..i5}, memo, date, month, emoji, closed, archived, created}
-checks/{bid}/{sid}         {d:true} | {i:{i1:true}} + at + by('s'|'t')
-                           학생: bind가 유효할 때 '자기 것만' 읽기/쓰기, 마감 보드는 쓰기 금지
+pins/{sid}                 '1234'   교사만 읽기. 학생은 '아직 없을 때만' 한 번 쓸 수 있음(처음 PIN 정하기)
+pinset/{sid}               true     PIN을 정했는지 (학생도 읽음 → 정하기/입력 화면 고르기). pins와 함께 쓰고 함께 지운다
+bind/{uid}                 {s: sid, p: pin}  ← 학생이 씀. 규칙이 '쓴 뒤의' pins/{s}와 같을 때만 허락(newData.parent… — PIN 정하기와 한 번에 쓰려고)
+boards/{bid}               {title, kind:'hw'|'notice', items:{i1..i5}, memo, date, month, emoji(전), done(후), sound,
+                            daily, proof:'none'|'opt'|'req', type, closed, archived, created}
+checks/{bid}/{sid}         {d:true} | {i:{i1:true}} + at + by('s'|'t')   ← 보통 보드
+days/{bid}/{YYYY-MM-DD}/{sid}  {d, at, by}                                ← 매일 보드(daily). 학생은 기기 날짜의 '오늘' 칸에 쓴다
+proofs/{bid}/{sid}         {at, img:true?, url?, memo?}  증빙 정보(작음 — 교사 화면이 통째로 듣는다)
+proofImg/{bid}/{sid}       'data:image/jpeg…'  사진(긴 변 1024px로 줄임, 70만 자 이하). 볼 때만 따로 불러온다
+                           학생: bind가 유효할 때 '자기 것만' 읽기/쓰기(checks·days·proofs·proofImg), 마감 보드는 쓰기 금지
 months/{달}/groups/{gid}   {name, members:{sid:true}}                           누구나 읽기
 months/{달}/reveal         true면 학생에게 점수 공개
 pub/{달}                   {at, rows:[{gid,name,rate,got,max,rank,members}]}     누구나 읽기 (교사가 공개할 때만 씀)
@@ -66,7 +75,8 @@ seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                
 - Firebase는 배열을 객체로 돌려주기도 한다 → 읽을 때 `arr()`.
 
 ### 점수
-- 칸 = 과제 1칸, 통신문은 항목 수만큼. 모둠 달성률 = 모둠원이 채운 칸 ÷ 채워야 할 칸 (모둠 인원이 달라도 공정).
+- 칸 = 과제 1칸, 통신문은 항목 수만큼, **매일 보드는 그 달에 기록이 있는 날마다 1칸**(아무도 안 한 날 = 수업 없는 날로 보고 뺀다).
+  모둠 달성률 = 모둠원이 채운 칸 ÷ 채워야 할 칸 (모둠 인원이 달라도 공정). 증빙은 점수와 무관(체크만 셈).
 - 보드 `month`(=날짜의 달)가 기준 달인 보드만 센다. 보관한 보드도 센다(지우면 빠짐). 전학(active=false) 학생은 뺀다.
 
 ### 자리 배치 조건 (`js/seating.js`)
@@ -74,6 +84,7 @@ seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                
 2. 이성 짝: **바로 전** 기록과 같은 짝이면 금지 (두 달 뒤엔 가능)
 3. 홀수: 한 명 혼자 — 바로 전에 혼자였던 학생은 제외
 4. 남녀 짝 우선(선택): 동성 짝 수를 최소로 (이론상 최소 = 남녀 차이의 절반)
+- 책상 수: −/＋로 학생 수보다 여유 있게. 빈 책상은 뒤쪽에 생기고 `'|'`로 저장돼 교실 모양이 남는다. 빈자리로 옮겨 혼자 앉힐 수 있다(그 경우 '지난번에도 혼자' 검사만 적용).
 - 방법: 후보가 가장 적은 학생부터 짝을 정하는 백트래킹을 무작위 순서로 여러 번 → 가장 좋은 것. 불가능하면 '가장 적게 어긴' 배치 + 어긴 짝 빨강 표시.
 - 성별을 모르는 학생('')은 동성 조건에서 빠진다(연달아 조건만 적용).
 
@@ -90,7 +101,10 @@ seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                
 2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음)
 
 ## 5. 엣지케이스 (처리됨)
-- 틀린 PIN → 거절·흔들림 / PIN 다시 만들기 → 그 학생 예전 기기 자동 로그아웃
+- 처음 PIN: 1111·1234 같은 쉬운 숫자 거절, 두 번 확인. 이미 정한 학생의 PIN은 다른 기기가 못 덮어씀(규칙)
+- 틀린 PIN → 거절·흔들림 / 교사 PIN 초기화 → 예전 기기 자동 로그아웃 → 다음에 새로 정함
+- 매일 보드를 '매일 아님'으로 바꾸면(또는 반대로) 기존 체크 기록을 지운다고 묻고 지움
+- 증빙 필수 보드도 교사는 증빙 없이 대리 체크 가능 / 학생 사진은 자동으로 줄여서 저장
 - 전학 처리 → 학생 화면에서 사라지고 그 기기 로그아웃, 기록·점수 계산에서 제외(기록은 남음)
 - 같은 번호로 다시 올리면 같은 학생(체크 기록 유지), 이름만 바뀐 번호는 미리보기에서 경고
 - 마감 보드 → 학생 쓰기 규칙 거절, 교사는 계속 고칠 수 있음
@@ -101,6 +115,9 @@ seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                
 
 ## 6. 알려진 한계
 - 학생 PIN 4자리는 여러 번 시도해 볼 수 있다(속도 제한 없음). 초등 교실용으로 감수.
+- 아직 PIN을 안 정한 학생 이름으로 다른 아이가 먼저 PIN을 정할 수 있다 → 교사가 초기화하면 됨. 첫날 다 같이 정하게 안내.
+- 영상 파일 증빙은 못 올린다(무료 Firebase에 파일 저장소 없음) → 링크로. 사진은 RTDB에 저장(무료 1GB, 사진 1장 ≈ 100~300KB).
+- 매일 보드의 '오늘'은 학생 기기 날짜 기준.
 - 교사 비밀번호도 마찬가지 → 4자리 숫자보다 긴 비밀번호 권장.
 - 같은 기기를 여러 학생이 쓰면 쓸 때마다 로그아웃해야 한다.
 - 글꼴(Pretendard·Jua), QR·엑셀 도구는 CDN에서 불러온다 — 인터넷 필요.

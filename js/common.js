@@ -95,9 +95,25 @@
     return { rows, errors };
   }
 
+  /* ---------- 체크 종류 (교사가 추가·수정·삭제) ---------- */
+  /**
+   * 기본 체크 종류. 처음 교사 화면을 열 때 types가 비어 있으면 이것으로 채운다.
+   *  kind  'hw' = 한 번 체크 / 'notice' = 항목별(통신문, 최대 5개)
+   *  daily true = 매일 새로 체크 (우유·잔반처럼 한 번 만들어 두면 날마다 새 칸)
+   *  proof 'none' | 'opt'(선택) | 'req'(필수) — 사진·영상 링크·메모 증빙
+   *  icon 체크 전 아이콘 / done 체크 뒤 아이콘 / sound 체크할 때 소리
+   */
+  const DEFAULT_TYPES = {
+    milk: { name: '우유', icon: '🐄', done: '🥛', sound: 'moo', kind: 'hw', daily: true, proof: 'none', order: 1 },
+    lunch: { name: '잔반 통과', icon: '🍱', done: '😋', sound: 'yum', kind: 'hw', daily: true, proof: 'none', order: 2 },
+    hw: { name: '과제 제출', icon: '📝', done: '💯', sound: 'ding', kind: 'hw', daily: false, proof: 'req', order: 3 },
+    notice: { name: '가정통신문', icon: '📄', done: '📨', sound: 'paper', kind: 'notice', daily: false, proof: 'none', order: 4, items: ['동의서'] }
+  };
+  const SOUNDS = { moo: '🐄 음메~', yum: '😋 냠냠', ding: '🔔 딩동', paper: '📨 슥 (종이)', pop: '🫧 뽁', fanfare: '🎺 빰빠밤', none: '🔇 소리 없음' };
+
   /* ---------- 체크 계산 ---------- */
-  /** 보드 하나에서 학생 한 명이 받을 수 있는 칸 수 / 채운 칸 수 */
   function boardItems(board) { return board && board.kind === 'notice' ? Object.keys(board.items || {}) : null; }
+  /** 체크 하나(chk)가 몇 칸 중 몇 칸인지 */
   function cellScore(board, chk) {
     const items = boardItems(board);
     if (items) {
@@ -106,39 +122,50 @@
     }
     return { got: chk && chk.d === true ? 1 : 0, max: 1 };
   }
+  /**
+   * 학생 한 명이 한 보드에서 그 달에 받을 칸 / 채운 칸
+   *  - 보통 보드: 보드 날짜의 달이 month일 때만 1번
+   *  - 매일 보드: days/{bid}에 기록이 있는 '그 달의 날'마다 1칸 (아무도 체크 안 한 날 = 수업 없는 날로 보고 뺀다)
+   */
+  function boardMonthScore(bid, board, sid, checks, days, month) {
+    if (board.daily) {
+      let got = 0, max = 0;
+      const byDay = (days || {})[bid] || {};
+      Object.keys(byDay).forEach((day) => {
+        if (day.slice(0, 7) !== month) return;
+        max += 1; if ((byDay[day] || {})[sid] && byDay[day][sid].d === true) got += 1;
+      });
+      return { got, max };
+    }
+    if (board.month !== month) return { got: 0, max: 0 };
+    return cellScore(board, ((checks || {})[bid] || {})[sid]);
+  }
 
   /**
    * 모둠 점수 계산 (교사 기기에서만 한다 — 학생은 남의 체크를 못 읽는다)
-   * @param {object} boards   boards/{bid}
-   * @param {object} checks   checks/{bid}/{sid}
-   * @param {object} groups   months/{m}/groups/{gid} = {name, members:{sid:true}}
-   * @param {object} roster   roster/{sid} (active가 false인 학생은 빼고 계산)
-   * @param {string} month    'YYYY-MM'
-   * @returns {Array<{gid,name,members:string[],got,max,rate}>}  rate(0~100) 높은 순
+   * @returns {Array<{gid,name,members:string[],got,max,rate,rank}>}  rate(0~100) 높은 순
    */
-  function calcScores(boards, checks, groups, roster, month) {
-    const bids = Object.keys(boards || {}).filter((b) => boards[b] && boards[b].month === month);
+  function calcScores(boards, checks, groups, roster, month, days) {
+    const bids = Object.keys(boards || {}).filter((b) => boards[b]);
     const rows = Object.keys(groups || {}).map((gid) => {
       const g = groups[gid] || {};
       const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
       let got = 0, max = 0;
-      sids.forEach((s) => bids.forEach((b) => {
-        const c = cellScore(boards[b], ((checks || {})[b] || {})[s]);
-        got += c.got; max += c.max;
-      }));
-      return {
-        gid, name: g.name || gid,
-        members: sids.map((s) => roster[s].name),
-        got, max, rate: max ? Math.round((got / max) * 1000) / 10 : 0
-      };
+      sids.forEach((s) => bids.forEach((b) => { const c = boardMonthScore(b, boards[b], s, checks, days, month); got += c.got; max += c.max; }));
+      return { gid, name: g.name || gid, members: sids.map((s) => roster[s].name), got, max, rate: max ? Math.round((got / max) * 1000) / 10 : 0 };
     });
     rows.sort((a, b) => b.rate - a.rate || b.got - a.got || String(a.name).localeCompare(String(b.name), 'ko'));
-    // 같은 달성률이면 같은 등수
     rows.forEach((r, i) => { r.rank = i && rows[i - 1].rate === r.rate ? rows[i - 1].rank : i + 1; });
     return rows;
   }
+  /** 학생 한 명의 그 달 달성률(%) */
+  function studentRate(boards, checks, days, sid, month) {
+    let got = 0, max = 0;
+    Object.keys(boards || {}).forEach((b) => { const c = boardMonthScore(b, boards[b], sid, checks, days, month); got += c.got; max += c.max; });
+    return max ? Math.round(got / max * 100) : null;
+  }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, calcScores };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, DEFAULT_TYPES, SOUNDS };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);
@@ -194,14 +221,57 @@
     g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t0 + dur);
     o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t0); o.stop(ac.currentTime + t0 + dur + 0.05);
   };
+  /** 음메~: 톱니파 + 낮은 소리 거르기 + 음 높이를 '음↗메↘'로 움직여 소 울음처럼 */
+  function moo() {
+    const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(175, t + 0.25); o.frequency.linearRampToValueAtTime(120, t + 1.1);
+    lfo.frequency.value = 6; lg.gain.value = 4; lfo.connect(lg); lg.connect(o.frequency);   // 살짝 떨리는 목소리
+    f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1100, t + 0.3); f.frequency.linearRampToValueAtTime(400, t + 1.1); f.Q.value = 6;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.12); g.gain.setValueAtTime(0.35, t + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); lfo.start(t); o.stop(t + 1.25); lfo.stop(t + 1.25);
+  }
+  /** 슥: 짧은 바람 소리(잡음) */
+  function swish() {
+    const len = ac.sampleRate * 0.35, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = buf; f.type = 'bandpass'; f.frequency.setValueAtTime(1500, ac.currentTime); f.frequency.linearRampToValueAtTime(4000, ac.currentTime + 0.3);
+    g.gain.value = 0.5; s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+  }
   root.SFX = {
     on: store.get('sfx', true),
     unlock() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} },
-    ding() { if (!this.on) return; this.unlock(); if (!ac) return; tone(988, 0, 0.25, 0.25); tone(1319, 0.12, 0.4, 0.22); },
-    undo() { if (!this.on) return; this.unlock(); if (!ac) return; tone(440, 0, 0.18, 0.15); },
-    fanfare() { if (!this.on) return; this.unlock(); if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.5, 0.2)); },
-    drum() { if (!this.on) return; this.unlock(); if (!ac) return; for (let i = 0; i < 10; i++) tone(180 + (i % 2) * 40, i * 0.09, 0.08, 0.12); }
+    ok() { this.unlock(); return this.on && !!ac; },
+    ding() { if (!this.ok()) return; tone(988, 0, 0.25, 0.25); tone(1319, 0.12, 0.4, 0.22); },
+    undo() { if (!this.ok()) return; tone(440, 0, 0.18, 0.15); },
+    fanfare() { if (!this.ok()) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.5, 0.2)); },
+    drum() { if (!this.ok()) return; for (let i = 0; i < 10; i++) tone(180 + (i % 2) * 40, i * 0.09, 0.08, 0.12); },
+    moo() { if (!this.ok()) return; try { moo(); } catch (e) { this.ding(); } },
+    yum() { if (!this.ok()) return; [660, 880, 660, 990].forEach((f, i) => tone(f, i * 0.11, 0.12, 0.2)); },
+    paper() { if (!this.ok()) return; try { swish(); } catch (e) {} tone(1175, 0.25, 0.25, 0.15); },
+    pop() { if (!this.ok()) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(250, t + 0.12); g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2); },
+    /** 이름으로 소리 내기 (보드의 sound 값) */
+    play(name) { if (name === 'none') return; const f = SOUNDS[name] && this[name]; (typeof f === 'function' ? f : this.ding).call(this); }
   };
+
+  /** 사진을 작게 줄여서 data URL로 (긴 변 1024px, JPEG) — Firebase 무료 용량을 아끼려고 */
+  root.shrinkImage = (file, maxSide, quality) => new Promise((res, rej) => {
+    maxSide = maxSide || 1024; quality = quality || 0.7;
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = quality, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 650000 && q > 0.3) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      res(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열 수 없어요')); };
+    img.src = url;
+  });
+  /** 증빙 링크 고치기: 'youtu.be/..' 처럼 앞이 빠져도 https:// 붙이기 */
+  root.normUrl = (u) => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return u.slice(0, 500); };
 
   /* ---------- 꽃가루 ---------- */
   root.FX = {

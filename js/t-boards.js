@@ -1,21 +1,26 @@
 /**
  * 교사 화면 ① 체크보드
- *   - 보드를 탭으로 넘겨 보기 (과제 📘 / 가정통신문 📄 — 통신문은 세부 항목 최대 5개)
+ *   - 보드를 탭으로 넘겨 보기. 보드는 '체크 종류'(우유·잔반 통과·과제 제출·가정통신문 + 선생님이 만든 것)로 만든다
  *   - 학생 칸을 누르면 선생님이 대신 체크/취소 (학생이 스스로 한 것은 '스스로' 표시)
+ *   - 매일 보드(우유·잔반): 날짜를 골라 그날 체크를 본다 (기본 오늘)
+ *   - 증빙 보드: 📎 표시를 누르면 학생 증빙(사진·링크·메모), [증빙 모아보기]
  *   - '안 한 학생만' 보기, 큰 화면으로 안 한 학생 띄우기, 마감·보관·수정·삭제
- * 데이터: boards/{bid} = {title, kind:'hw'|'notice', items:{i1:'동의서'…}, memo, date, month, emoji, closed, archived, created}
- *         checks/{bid}/{sid} = {d:true} 또는 {i:{i1:true}}, at, by:'s'(학생)|'t'(교사)
+ *   - [체크 종류 관리]: 종류 추가·수정·삭제 (아이콘 전/후, 소리, 매일 여부, 증빙, 통신문 기본 항목)
+ * 데이터: types/{tid} · boards/{bid} = {title, kind, items, memo, date, month, emoji, done, sound, daily, proof, type, closed, archived, created}
+ *         checks/{bid}/{sid} (보통) · days/{bid}/{날짜}/{sid} (매일) · proofs/{bid}/{sid} + proofImg/{bid}/{sid}
  */
 (function () {
   'use strict';
-  const EMOJI = ['📘', '📄', '✏️', '📚', '🧮', '🎨', '🔬', '🎵', '⚽', '🥛', '🪥', '📝', '💌', '🗓️', '⭐'];
-  let sel = store.get('bsel', null), filter = 'all', showArch = false;
+  const ICONS = ['🐄', '🥛', '🍱', '😋', '🍽️', '✨', '📝', '💯', '📄', '📨', '📘', '📚', '✏️', '🧮', '🎨', '🔬', '🎵', '⚽', '🪥', '😁', '💌', '🗓️', '⭐', '🌟', '✅', '👍', '🏃', '📖', '🧹', '🌱', '💧', '🎒'];
+  let sel = store.get('bsel', null), filter = 'all', showArch = false, day = todayStr();
 
   const list = () => Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]))
     .filter((b) => showArch || !b.archived)
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
-  const chk = (bid, sid) => ((T.d.checks || {})[bid] || {})[sid] || null;
-  const doneOf = (b, sid) => { const c = cellScore(b, chk(b.bid, sid)); return c.max > 0 && c.got === c.max; };
+    .sort((a, b) => (b.daily ? 1 : 0) - (a.daily ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
+  const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
+  const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
+  const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid)); return c.max > 0 && c.got === c.max; };
+  const types = () => Object.keys(T.d.types || {}).map((k) => Object.assign({ tid: k }, T.d.types[k])).sort((a, b) => (a.order || 99) - (b.order || 99));
 
   T.pages.boards = {
     render(el) {
@@ -24,7 +29,7 @@
       const tabs = '<nav class="tabs">' + bs.map((b) => {
         const n = st.filter((s) => doneOf(b, s.sid)).length;
         return '<button class="tab' + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
-          '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + '</button>';
+          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + '</button>';
       }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button></nav>';
 
       if (!st.length) {
@@ -32,147 +37,246 @@
         $('goR').onclick = () => T.go('roster'); return;
       }
       if (!bs.length) {
-        el.innerHTML = tabs + '<div class="card empty"><b>📋</b>아직 체크보드가 없어요.<br>숙제·준비물은 <b>과제</b>, 동의서·회신서는 <b>가정통신문</b>으로 만들어요.<br><br>' +
-          '<div class="row" style="justify-content:center"><button class="btn primary" id="q1">📘 오늘 과제 만들기</button><button class="btn" id="q2">📄 가정통신문 만들기</button></div>' +
-          (Object.keys(T.d.boards || {}).length ? '<p><button class="btn ghost sm" id="arch">📦 보관한 보드 보기</button></p>' : '') + '</div>';
+        const ty = types();
+        el.innerHTML = tabs + '<div class="card empty"><b>📋</b>아직 체크보드가 없어요. 종류를 골라 바로 만들어요.<br><br>' +
+          '<div class="row" style="justify-content:center">' + ty.map((t) => '<button class="btn" data-ty="' + t.tid + '">' + esc(t.icon) + ' ' + esc(t.name) + (t.daily ? ' (매일)' : '') + '</button>').join('') + '</div>' +
+          '<p><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button>' + (Object.keys(T.d.boards || {}).length ? ' <button class="btn ghost sm" id="arch">📦 보관한 보드 보기</button>' : '') + '</p></div>';
         $('addB').onclick = () => editor();
-        $('q1').onclick = () => editor({ kind: 'hw', title: '오늘 숙제', emoji: '📘' });
-        $('q2').onclick = () => editor({ kind: 'notice', title: '가정통신문', emoji: '📄', items: { i1: '' } });
+        el.querySelectorAll('[data-ty]').forEach((x) => { x.onclick = () => editor(null, x.dataset.ty); });
+        $('mgr').onclick = typesManager;
         if ($('arch')) $('arch').onclick = () => { showArch = true; T.render(); };
         return;
       }
       const b = bs.find((x) => x.bid === sel);
       const items = boardItems(b);
       const total = st.length, done = st.filter((s) => doneOf(b, s.sid)).length;
+      const useProof = b.proof && b.proof !== 'none';
       const itemStat = items ? '<div class="row item-stat">' + items.map((k, n) => {
-        const c = st.filter((s) => ((chk(b.bid, s.sid) || {}).i || {})[k]).length;
+        const c = st.filter((s) => ((chk(b, s.sid) || {}).i || {})[k]).length;
         return '<span class="chip ' + (c === total ? 'ok' : '') + '">' + '①②③④⑤'[n] + ' ' + esc(b.items[k]) + ' ' + c + '/' + total + '</span>';
       }).join('') + '</div>' : '';
+      const proofN = useProof ? st.filter((s) => ((T.d.proofs || {})[b.bid] || {})[s.sid]).length : 0;
 
       const shown = st.filter((s) => filter === 'all' || !doneOf(b, s.sid));
       const cards = shown.map((s) => {
-        const c = chk(b.bid, s.sid) || {};
+        const c = chk(b, s.sid) || {};
         const dn = doneOf(b, s.sid);
+        const pf = useProof && ((T.d.proofs || {})[b.bid] || {})[s.sid];
         const by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
         const pills = items ? '<div class="pills">' + items.map((k, n) => '<button class="pill' + ((c.i || {})[k] ? ' on' : '') + '" data-s="' + s.sid + '" data-k="' + k + '" title="' + esc(b.items[k]) + '">' + (n + 1) + '</button>').join('') + '</div>' : '';
-        return '<div class="stu' + (dn ? ' done' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' + (dn && !items ? '<span class="ck">✓</span>' : '') + by + pills + '</div>';
+        return '<div class="stu' + (dn ? ' done' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
+          (!items ? '<span class="ico' + (dn ? ' on' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
+          (pf ? '<button class="pf-badge" data-pf="' + s.sid + '" title="증빙 보기">📎' + (pf.img ? '📷' : '') + (pf.url ? '🔗' : '') + '</button>' : '') + by + pills + '</div>';
       }).join('') || '<div class="empty"><b>🎉</b>모두 했어요!</div>';
 
       el.innerHTML = tabs +
         '<div class="card board">' +
         '<div class="board-head"><div class="grow"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + ' ' +
-        (b.kind === 'notice' ? '<span class="chip pri">가정통신문</span>' : '<span class="chip">과제</span>') +
+        '<span class="chip ' + (b.kind === 'notice' ? 'pri' : '') + '">' + (b.kind === 'notice' ? '항목별' : '한 번 체크') + '</span>' +
+        (b.daily ? ' <span class="chip warn">📅 매일</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + '</h2>' +
-        '<p class="muted small">' + esc(b.date) + (b.memo ? ' · ' + esc(b.memo) : '') + '</p></div>' +
+        '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
+        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo ? ' · ' + esc(b.memo) : '') + '</p></div>' +
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
         '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat +
         '<div class="row tools noprint">' +
         '<div class="seg"><button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">모두</button><button data-f="todo" class="' + (filter === 'todo' ? 'on' : '') + '">안 한 학생만</button></div>' +
         '<span class="grow"></span>' +
+        (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
         '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
         '<button class="btn sm" id="edit">✏️ 수정</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
         '<button class="btn sm ghost" id="del">🗑</button></div>' +
-        '<p class="hint small muted">학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.' + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + '</p>' +
+        '<p class="hint small muted">학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.' + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + (useProof ? ' 📎를 누르면 증빙을 봐요.' : '') + '</p>' +
         '<div class="stu-grid">' + cards + '</div></div>' +
-        '<p class="small muted center"><button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
+        '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
 
       el.querySelectorAll('.tab[data-b]').forEach((t) => { t.onclick = () => { sel = t.dataset.b; store.set('bsel', sel); T.render(); }; });
       $('addB').onclick = () => editor();
+      $('mgr').onclick = typesManager;
       $('sa').onclick = () => { showArch = !showArch; T.render(); };
+      if ($('day')) $('day').onchange = () => { day = $('day').value || todayStr(); T.render(); };
       el.querySelectorAll('.seg button').forEach((x) => { x.onclick = () => { filter = x.dataset.f; T.render(); }; });
+      if ($('pfAll')) $('pfAll').onclick = () => proofGallery(b);
       $('big').onclick = () => bigTodo(b);
       $('close').onclick = () => T.save('boards/' + b.bid + '/closed', !b.closed, b.closed ? '다시 열었어요. 학생이 체크할 수 있어요.' : '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
       $('edit').onclick = () => editor(b);
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
-        if (!(await ask('"' + b.title + '" 보드와 체크 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
-        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null }, '지웠어요.');
+        if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
+        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null }, '지웠어요.');
       };
+      el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
       // 학생 칸 누르기
       el.querySelectorAll('.stu').forEach((card) => {
         card.onclick = (e) => {
-          if (e.target.closest('.pill')) return;
-          const sid = card.dataset.s, c = chk(b.bid, sid) || {};
+          if (e.target.closest('.pill') || e.target.closest('.pf-badge')) return;
+          const sid = card.dataset.s, c = chk(b, sid) || {};
           if (items) {
             const all = items.every((k) => (c.i || {})[k]);
             const i = {}; if (!all) items.forEach((k) => { i[k] = true; });
-            setChk(b.bid, sid, all ? { at: Date.now(), by: 't' } : { i, at: Date.now(), by: 't' });
-            all ? SFX.undo() : SFX.ding();
+            setChk(b, sid, all ? { at: Date.now(), by: 't' } : { i, at: Date.now(), by: 't' });
+            all ? SFX.undo() : SFX.play(b.sound);
           } else {
             const v = !(c.d === true);
-            setChk(b.bid, sid, { d: v, at: Date.now(), by: 't' }); v ? SFX.ding() : SFX.undo();
+            setChk(b, sid, { d: v, at: Date.now(), by: 't' }); v ? SFX.play(b.sound) : SFX.undo();
           }
         };
       });
       el.querySelectorAll('.pill').forEach((p) => {
         p.onclick = () => {
-          const sid = p.dataset.s, k = p.dataset.k, c = chk(b.bid, sid) || {};
+          const sid = p.dataset.s, k = p.dataset.k, c = chk(b, sid) || {};
           const i = {}; items.forEach((x) => { if ((c.i || {})[x]) i[x] = true; });
-          if (i[k]) { delete i[k]; SFX.undo(); } else { i[k] = true; SFX.ding(); }
-          setChk(b.bid, sid, Object.keys(i).length ? { i, at: Date.now(), by: 't' } : { at: Date.now(), by: 't' });
+          if (i[k]) { delete i[k]; SFX.undo(); } else { i[k] = true; SFX.play(b.sound); }
+          setChk(b, sid, Object.keys(i).length ? { i, at: Date.now(), by: 't' } : { at: Date.now(), by: 't' });
         };
       });
     }
   };
 
-  function setChk(bid, sid, v) {
-    T.d.checks = T.d.checks || {}; T.d.checks[bid] = T.d.checks[bid] || {}; T.d.checks[bid][sid] = v; T.render();   // 바로 보이게
-    T.FB.set('checks/' + bid + '/' + sid, v).catch((e) => toast('저장 실패: ' + (e.code || e.message)));
+  function setChk(b, sid, v) {
+    // 바로 보이게 먼저 화면 데이터에 넣고, 저장은 뒤에서
+    if (b.daily) { const D = T.d.days = T.d.days || {}; D[b.bid] = D[b.bid] || {}; D[b.bid][day] = D[b.bid][day] || {}; D[b.bid][day][sid] = v; }
+    else { T.d.checks = T.d.checks || {}; T.d.checks[b.bid] = T.d.checks[b.bid] || {}; T.d.checks[b.bid][sid] = v; }
+    T.render();
+    T.FB.set(chkPath(b, sid), v).catch((e) => toast('저장 실패: ' + (e.code || e.message)));
+  }
+
+  /* ---------- 증빙 보기 ---------- */
+  function proofHtml(pf, src) {
+    return (pf.img ? (src ? '<img class="pf-big" src="' + src + '" alt="증빙 사진">' : '<p class="muted small">사진 불러오는 중…</p>') : '') +
+      (pf.url ? '<p><a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a></p>' : '') +
+      (pf.memo ? '<p class="pf-memo">“' + esc(pf.memo) + '”</p>' : '') +
+      '<p class="muted small">' + new Date(pf.at || 0).toLocaleString('ko-KR') + '</p>';
+  }
+  function proofView(b, sid) {
+    const pf = ((T.d.proofs || {})[b.bid] || {})[sid]; if (!pf) return;
+    const m = T.modal('<h3>📎 ' + esc(T.name(sid)) + ' · ' + esc(b.title) + '</h3><div id="pv">' + proofHtml(pf) + '</div>' +
+      '<div class="row end"><button class="btn ghost sm" id="pfDel">증빙 지우기</button><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    if (pf.img) T.FB.get('proofImg/' + b.bid + '/' + sid).then((src) => { if (m.isConnected) m.querySelector('#pv').innerHTML = proofHtml(pf, src); });
+    m.querySelector('#pfDel').onclick = async () => {
+      if (!(await ask(T.name(sid) + ' 학생의 증빙을 지울까요?', '지우기', true))) return;
+      await T.upd('', { ['proofs/' + b.bid + '/' + sid]: null, ['proofImg/' + b.bid + '/' + sid]: null }, '지웠어요.'); m.close();
+    };
+  }
+  function proofGallery(b) {
+    const st = T.students(); const P = (T.d.proofs || {})[b.bid] || {};
+    const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기</h3><div class="pf-grid">' + st.map((s) => {
+      const pf = P[s.sid];
+      return '<div class="pf-cell' + (pf ? '' : ' none') + '" data-s="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
+        (pf ? (pf.img ? '<div class="pf-thumb" data-img="' + s.sid + '">📷</div>' : '') + (pf.url ? '<a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 링크</a>' : '') + (pf.memo ? '<small>' + esc(pf.memo) + '</small>' : '')
+          : '<small class="muted">아직 없음</small>') + '</div>';
+    }).join('') + '</div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    // 사진은 한 번에 불러온다 (교사만 읽을 수 있는 proofImg/{보드})
+    if (Object.values(P).some((x) => x && x.img)) T.FB.get('proofImg/' + b.bid).then((imgs) => {
+      Object.keys(imgs || {}).forEach((sid) => { const el = m.querySelector('[data-img="' + sid + '"]'); if (el) el.innerHTML = '<img src="' + imgs[sid] + '" alt="">'; });
+    });
+    m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a')) return; m.close(); proofView(b, c.dataset.s); }; });
   }
 
   /** 아직 안 한 학생을 TV에 크게 */
   function bigTodo(b) {
     const todo = T.students().filter((s) => !doneOf(b, s.sid));
-    const m = T.modal('<div class="big-todo"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + '</h2>' +
+    T.modal('<div class="big-todo"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + (b.daily ? ' <small class="muted">' + esc(day) + '</small>' : '') + '</h2>' +
       (todo.length ? '<p class="muted">아직 체크하지 않은 친구 ' + todo.length + '명</p><div class="todo-names">' + todo.map((s) => '<span>' + s.no + ' ' + esc(s.name) + '</span>').join('') + '</div>'
-        : '<p class="all-done pop">🎉 모두 했어요!</p>') +
+        : '<p class="all-done pop">' + esc(b.done || '🎉') + ' 모두 했어요!</p>') +
       '<div class="row end"><button class="btn primary" data-close>닫기</button></div></div>', 'wide');
-    if (!todo.length) { SFX.fanfare(); FX.confetti(140); }
-    return m;
+    if (!todo.length) { SFX.play(b.sound); FX.confetti(140); }
   }
 
-  /** 새 보드 / 수정 창 */
-  function editor(b) {
+  /* ---------- 아이콘·소리 고르기 (보드·종류 창 공용) ---------- */
+  function iconPicker(m, id, val) {
+    const box = m.querySelector('#' + id);
+    const draw = () => {
+      box.innerHTML = '<div class="emojis">' + ICONS.map((e) => '<button type="button" data-e="' + e + '" class="' + (e === val ? 'on' : '') + '">' + e + '</button>').join('') +
+        '<input class="emo-in" maxlength="4" placeholder="직접" value="' + (ICONS.indexOf(val) < 0 ? esc(val || '') : '') + '"></div>';
+      box.querySelectorAll('[data-e]').forEach((x) => { x.onclick = () => { val = x.dataset.e; draw(); }; });
+      box.querySelector('.emo-in').oninput = (e) => { if (e.target.value.trim()) { val = e.target.value.trim(); box.querySelectorAll('[data-e]').forEach((x) => x.classList.remove('on')); } };
+    };
+    draw();
+    return () => val;
+  }
+  function soundSelect(val) {
+    return '<div class="row"><select class="snd">' + Object.keys(SOUNDS).map((k) => '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + SOUNDS[k] + '</option>').join('') + '</select>' +
+      '<button type="button" class="btn sm snd-play">▶ 들어 보기</button></div>';
+  }
+  function wireSound(m) { m.querySelector('.snd-play').onclick = () => { SFX.unlock(); SFX.play(m.querySelector('.snd').value); }; }
+
+  /** 새 보드 / 수정 창. tid를 주면 그 종류로 미리 채운다 */
+  function editor(b, tid) {
     const isNew = !b || !b.bid;
-    b = Object.assign({ kind: 'hw', title: '', emoji: '📘', date: todayStr(), memo: '', items: {} }, b || {});
-    let kind = b.kind, emoji = b.emoji;
+    const ty = types();
+    const fromType = (t) => ({ kind: t.kind || 'hw', title: t.name, emoji: t.icon, done: t.done, sound: t.sound, daily: !!t.daily, proof: t.proof || 'none', type: t.tid,
+      items: (t.items ? arr(t.items) : []).reduce((o, v, i) => { o['i' + (i + 1)] = v; return o; }, {}) });
+    if (isNew) {
+      const t = ty.find((x) => x.tid === tid) || ty.find((x) => x.tid === store.get('lastType')) || ty[0];
+      b = Object.assign({ kind: 'hw', title: '', emoji: '📘', done: '✅', sound: 'ding', daily: false, proof: 'none', items: {} }, t && !b ? fromType(t) : {}, b || {});
+    }
+    b = Object.assign({ date: todayStr(), memo: '' }, b);
+    let st = { kind: b.kind, daily: !!b.daily, proof: b.proof || 'none', type: b.type || '' };
     const itemKeys = Object.keys(b.items || {});
     const m = T.modal(
       '<h3>' + (isNew ? '새 체크보드' : '체크보드 고치기') + '</h3>' +
-      '<div class="seg wide" id="kind"><button data-k="hw">📘 과제 (한 번 체크)</button><button data-k="notice">📄 가정통신문 (항목별)</button></div>' +
+      (isNew && ty.length ? '<div class="field"><span>종류</span><div class="row type-chips">' + ty.map((t) => '<button type="button" class="btn sm' + (t.tid === st.type ? ' on' : '') + '" data-t="' + t.tid + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>').join('') +
+        '<button type="button" class="btn sm ghost" id="tmgr">🧩 종류 관리</button></div></div>' : '') +
       '<label class="field"><span>제목</span><input id="bt" maxlength="30" value="' + esc(b.title) + '" placeholder="예) 수학 익힘책 52~53쪽"></label>' +
-      '<div class="row"><label class="field grow"><span>날짜 (모둠 점수는 이 날짜의 달로 계산)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label></div>' +
-      '<div class="field"><span>그림</span><div class="emojis" id="em">' + EMOJI.map((e) => '<button type="button" data-e="' + e + '">' + e + '</button>').join('') + '</div></div>' +
+      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button></div></div>' +
+      '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label></div>' +
+      '<div class="field" id="proofBox"><span>증빙 (사진·영상 링크·메모)</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
+      '<label class="field" id="dateBox"><span>날짜 (모둠 점수는 이 날짜의 달로 계산)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
+      '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div>' +
+      '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
+      '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
       '<label class="field"><span>메모 (학생 화면에 보여요, 선택)</span><input id="bm" maxlength="80" value="' + esc(b.memo || '') + '" placeholder="예) 내일까지 · 부모님 서명 꼭!"></label>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
-      '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>');
-    const items = itemKeys.length ? itemKeys.map((k) => ({ k, v: b.items[k] })) : [{ k: null, v: '' }];
+      '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
+    let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
+    wireSound(m);
+    let items = itemKeys.length ? itemKeys.map((k) => ({ k, v: b.items[k] })) : [{ k: null, v: '' }];
     const drawItems = () => {
       m.querySelector('#items').innerHTML = items.map((it, n) => '<div class="row item-row"><b>' + '①②③④⑤'[n] + '</b><input class="grow" data-n="' + n + '" maxlength="20" value="' + esc(it.v) + '" placeholder="예) 현장체험학습 동의서"><button type="button" class="btn sm ghost" data-x="' + n + '">✕</button></div>').join('');
       m.querySelectorAll('#items input').forEach((i) => { i.oninput = () => { items[+i.dataset.n].v = i.value; }; });
       m.querySelectorAll('#items [data-x]').forEach((x) => { x.onclick = () => { if (items.length > 1) { items.splice(+x.dataset.x, 1); drawItems(); } }; });
       m.querySelector('#addI').disabled = items.length >= 5;
     };
-    const drawKind = () => {
-      m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === kind));
-      m.querySelector('#itemsBox').classList.toggle('hidden', kind !== 'notice');
-      m.querySelectorAll('#em button').forEach((x) => x.classList.toggle('on', x.dataset.e === emoji));
+    const draw = () => {
+      m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
+      m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
+      m.querySelector('#daily').checked = st.daily;
+      const hw = st.kind === 'hw';
+      m.querySelector('#itemsBox').classList.toggle('hidden', hw);
+      m.querySelector('#optRow').classList.toggle('hidden', !hw);
+      m.querySelector('#proofBox').classList.toggle('hidden', !hw || st.daily);
+      m.querySelector('#dateBox').classList.toggle('hidden', hw && st.daily);
+      m.querySelectorAll('.type-chips [data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === st.type));
     };
-    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { kind = x.dataset.k; if (isNew) emoji = kind === 'notice' ? '📄' : '📘'; drawKind(); }; });
-    m.querySelectorAll('#em button').forEach((x) => { x.onclick = () => { emoji = x.dataset.e; drawKind(); }; });
-    m.querySelector('#addI').onclick = () => { if (items.length < 5) { items.push({ k: null, v: '' }); drawItems(); m.querySelector('#items input:last-of-type') && m.querySelectorAll('#items input')[items.length - 1].focus(); } };
-    drawItems(); drawKind();
+    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind === 'notice') st.daily = false; draw(); }; });
+    m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
+    m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
+    m.querySelectorAll('.type-chips [data-t]').forEach((x) => {
+      x.onclick = () => {   // 종류를 고르면 그 종류 설정으로 다시 채운다
+        const t = ty.find((y) => y.tid === x.dataset.t); const f = fromType(t);
+        st = { kind: f.kind, daily: f.daily, proof: f.proof, type: t.tid };
+        m.querySelector('#bt').value = f.title; getI1 = iconPicker(m, 'ic1', f.emoji); getI2 = iconPicker(m, 'ic2', f.done);
+        m.querySelector('.snd').value = f.sound || 'ding';
+        const its = Object.values(f.items); items = its.length ? its.map((v) => ({ k: null, v })) : [{ k: null, v: '' }]; drawItems(); draw();
+      };
+    });
+    if (m.querySelector('#tmgr')) m.querySelector('#tmgr').onclick = () => { m.close(); typesManager(); };
+    m.querySelector('#addI').onclick = () => { if (items.length < 5) { items.push({ k: null, v: '' }); drawItems(); m.querySelectorAll('#items input')[items.length - 1].focus(); } };
+    drawItems(); draw();
     setTimeout(() => m.querySelector('#bt').focus(), 50);
 
     m.querySelector('#ok').onclick = async () => {
       const title = m.querySelector('#bt').value.trim();
-      const date = m.querySelector('#bd').value || todayStr();
       if (!title) return toast('제목을 넣어 주세요.');
-      const nb = { title, kind, emoji, date, month: date.slice(0, 7), memo: m.querySelector('#bm').value.trim(),
+      const daily = st.kind === 'hw' && st.daily;
+      const date = daily ? (b.date || todayStr()) : (m.querySelector('#bd').value || todayStr());
+      const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
+        proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: m.querySelector('#bm').value.trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
-      if (kind === 'notice') {
+      if (st.kind === 'notice') {
         const its = items.map((x) => ({ k: x.k, v: String(x.v || '').trim() })).filter((x) => x.v);
         if (!its.length) return toast('통신문 항목을 하나 이상 넣어 주세요.');
         // 원래 있던 항목은 같은 키를 쓴다(학생 체크가 그대로 남게). 새 항목은 빈 번호를 쓴다
@@ -180,23 +284,91 @@
         let n = 1; nb.items = {};
         its.forEach((x) => { if (!x.k) { while (used['i' + n]) n++; x.k = 'i' + n; used[x.k] = 1; } nb.items[x.k] = x.v; });
       }
+      if (!isNew && !!b.daily !== daily && (Object.keys((T.d.checks || {})[b.bid] || {}).length || Object.keys((T.d.days || {})[b.bid] || {}).length)) {
+        if (!(await ask('"매일 새로 체크"를 바꾸면 지금까지의 체크 기록이 지워져요. 계속할까요?', '바꾸기', true))) return;
+      }
       const bid = isNew ? 'b' + Date.now().toString(36) : b.bid;
       const up = { ['boards/' + bid]: nb };
-      // 지운 통신문 항목·종류가 바뀐 경우: 남아 있는 체크 정리 (점수가 틀어지지 않게)
       if (!isNew) {
-        const old = (T.d.checks || {})[bid] || {};
-        Object.keys(old).forEach((sid) => {
-          const c = old[sid] || {};
-          if (kind === 'hw' && c.i) up['checks/' + bid + '/' + sid + '/i'] = null;
-          if (kind === 'notice') {
-            if (c.d != null) up['checks/' + bid + '/' + sid + '/d'] = null;
-            Object.keys(c.i || {}).forEach((k) => { if (!nb.items[k]) up['checks/' + bid + '/' + sid + '/i/' + k] = null; });
-          }
-        });
+        if (!!b.daily !== daily) { up['checks/' + bid] = null; up['days/' + bid] = null; }
+        else if (!daily) {
+          // 지운 통신문 항목·방식이 바뀐 경우: 남아 있는 체크 정리 (점수가 틀어지지 않게, 규칙에도 맞게)
+          const old = (T.d.checks || {})[bid] || {};
+          Object.keys(old).forEach((sid) => {
+            const c = old[sid] || {};
+            if (st.kind === 'hw' && c.i) up['checks/' + bid + '/' + sid + '/i'] = null;
+            if (st.kind === 'notice') {
+              if (c.d != null) up['checks/' + bid + '/' + sid + '/d'] = null;
+              Object.keys(c.i || {}).forEach((k) => { if (!nb.items[k]) up['checks/' + bid + '/' + sid + '/i/' + k] = null; });
+            }
+          });
+        }
       }
+      if (st.type) store.set('lastType', st.type);
       await T.upd('', up, isNew ? '만들었어요! 학생 화면에 바로 나타나요.' : '고쳤어요.');
       sel = bid; store.set('bsel', sel); m.close(); T.render();
     };
   }
   T.boardEditor = editor;
+
+  /* ---------- 체크 종류 관리 ---------- */
+  function typesManager() {
+    const draw = () => {
+      const ty = types();
+      m.querySelector('#tl').innerHTML = ty.map((t) => '<div class="type-row"><span class="t-ico">' + esc(t.icon) + '→' + esc(t.done) + '</span><b class="grow">' + esc(t.name) + '</b>' +
+        '<span class="chip">' + (t.kind === 'notice' ? '항목별' : '한 번') + '</span>' + (t.daily ? '<span class="chip warn">매일</span>' : '') +
+        (t.proof && t.proof !== 'none' ? '<span class="chip">증빙 ' + (t.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
+        '<span class="chip">' + esc(SOUNDS[t.sound] || '') + '</span><button class="btn sm ghost" data-ed="' + t.tid + '">✏️</button><button class="btn sm ghost" data-dl="' + t.tid + '">🗑</button></div>').join('') ||
+        '<p class="muted">종류가 없어요.</p>';
+      m.querySelectorAll('[data-ed]').forEach((x) => { x.onclick = () => typeEditor(T.d.types[x.dataset.ed], x.dataset.ed, draw); });
+      m.querySelectorAll('[data-dl]').forEach((x) => {
+        x.onclick = async () => {
+          if (!(await ask('"' + T.d.types[x.dataset.dl].name + '" 종류를 지울까요?\n이미 만든 보드는 그대로 남아요.', '지우기', true))) return;
+          await T.save('types/' + x.dataset.dl, null); draw();
+        };
+      });
+    };
+    const m = T.modal('<h3>🧩 체크 종류 관리</h3><p class="small muted">새 보드를 만들 때 고르는 종류예요. 고쳐도 이미 만든 보드는 바뀌지 않아요(보드는 ✏️ 수정에서 따로 고쳐요).</p>' +
+      '<div id="tl" class="type-list"></div><div class="row"><button class="btn primary sm" id="addT">＋ 새 종류</button><button class="btn ghost sm" id="rst">기본 4가지 다시 넣기</button><span class="grow"></span><button class="btn" data-close>닫기</button></div>', 'wide');
+    m.querySelector('#addT').onclick = () => typeEditor(null, null, draw);
+    m.querySelector('#rst').onclick = async () => {
+      if (!(await ask('우유·잔반 통과·과제 제출·가정통신문을 기본 설정으로 다시 넣을까요?\n(같은 이름의 기본 종류는 기본값으로 바뀌고, 선생님이 만든 종류는 그대로예요)', '넣기'))) return;
+      await T.upd('types', DEFAULT_TYPES); draw();
+    };
+    draw();
+  }
+  function typeEditor(t, tid, after) {
+    t = Object.assign({ name: '', icon: '⭐', done: '✅', sound: 'ding', kind: 'hw', daily: false, proof: 'none', items: [] }, t || {});
+    let st = { kind: t.kind, daily: !!t.daily, proof: t.proof || 'none' };
+    const m = T.modal('<h3>' + (tid ? '종류 고치기' : '새 종류') + '</h3>' +
+      '<label class="field"><span>이름</span><input id="tn" maxlength="15" value="' + esc(t.name) + '" placeholder="예) 양치, 줄넘기, 독서록"></label>' +
+      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button></div></div>' +
+      '<label class="row small" id="dRow"><input type="checkbox" id="daily"> 📅 매일 새로 체크</label>' +
+      '<div class="field" id="pBox"><span>증빙</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
+      '<label class="field" id="iBox"><span>기본 항목 (쉼표로 나눠요, 최대 5개)</span><input id="ti" value="' + esc(arr(t.items).join(', ')) + '" placeholder="동의서, 설문"></label>' +
+      '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div><div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
+      '<div class="field"><span>소리</span>' + soundSelect(t.sound) + '</div>' +
+      '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>', 'wide');
+    const g1 = iconPicker(m, 'ic1', t.icon), g2 = iconPicker(m, 'ic2', t.done); wireSound(m);
+    const draw = () => {
+      m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
+      m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
+      m.querySelector('#daily').checked = st.daily;
+      m.querySelector('#dRow').classList.toggle('hidden', st.kind !== 'hw');
+      m.querySelector('#pBox').classList.toggle('hidden', st.kind !== 'hw' || st.daily);
+      m.querySelector('#iBox').classList.toggle('hidden', st.kind !== 'notice');
+    };
+    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind === 'notice') st.daily = false; draw(); }; });
+    m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
+    m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
+    draw();
+    m.querySelector('#ok').onclick = async () => {
+      const name = m.querySelector('#tn').value.trim(); if (!name) return toast('이름을 넣어 주세요.');
+      const nt = { name, icon: g1() || '⭐', done: g2() || '✅', sound: m.querySelector('.snd').value, kind: st.kind,
+        daily: st.kind === 'hw' && st.daily, proof: st.kind === 'hw' && !st.daily ? st.proof : 'none', order: t.order || (Object.keys(T.d.types || {}).length + 1) };
+      if (st.kind === 'notice') { nt.items = m.querySelector('#ti').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 5); if (!nt.items.length) nt.items = ['회신서']; }
+      await T.save('types/' + (tid || 't' + Date.now().toString(36)), nt, '저장했어요.'); m.close(); if (after) after();
+    };
+  }
+  T.typesManager = typesManager;
 })();

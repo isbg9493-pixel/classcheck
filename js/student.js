@@ -4,22 +4,29 @@
  * 상태 흐름
  *   boot ─▶ (연결 정보 없음) noConfig
  *        ─▶ 이 기기가 이미 로그인? ─예─▶ main
- *                                 └아니오─▶ pick(이름 고르기) ─▶ pin(4자리) ─▶ main
+ *                                 └아니오─▶ pick(이름 고르기) ─▶ PIN 있음? ─예─▶ pin(4자리) ─▶ main
+ *                                                                     └아니오─▶ newPin(정하기·한 번 더) ─▶ main
  *   main: [보드 탭들 …] + [🏆 우리 모둠]  ·  로그아웃 → pick
  *
- * 학생이 읽을 수 있는 것: 반 이름, 명단(번호·이름), 보드, 모둠 구성, 공개된 모둠 점수(pub), "내" 체크
- * 학생이 쓸 수 있는 것: bind/{내 uid}(로그인), checks/{보드}/{내 번호} (마감 안 된 보드만)
- * → 다른 친구 체크는 규칙이 막아서 못 읽는다. 그래서 점수는 선생님이 공개해야만 보인다.
+ * 보드 종류
+ *   - 한 번 체크(hw): 큰 버튼. 체크 전 아이콘(icon) → 체크 뒤 아이콘(done) + 보드 소리(sound, 우유는 음메~)
+ *   - 매일 보드(daily): 오늘 날짜 칸만 체크 (days/{보드}/{오늘}/{나})
+ *   - 항목별(notice): 통신문 항목마다 체크
+ *   - 증빙(proof 'opt'|'req'): 사진(작게 줄여 저장)·링크(영상 등)·메모. 필수면 증빙을 내야 체크된다
+ *
+ * 학생이 읽을 수 있는 것: 반 이름, 명단(번호·이름), PIN을 정했는지(pinset), 보드, 모둠 구성, 공개된 점수(pub), "내" 체크·증빙
+ * 학생이 쓸 수 있는 것: 처음 한 번 내 PIN(pins·pinset), bind/{내 uid}, 내 체크·증빙 (마감 안 된 보드만)
  */
 (function () {
   'use strict';
   let FB = null;
   const S = {
-    sid: null, meta: {}, roster: {}, boards: null, mine: {}, months: {}, pub: {},
-    tab: store.get('tab', null), offs: [], chkOffs: {}
+    sid: null, meta: {}, roster: {}, boards: null, mine: {}, proof: {}, proofImg: {}, months: {}, pub: {},
+    tab: store.get('tab', null), offs: [], chkOffs: {}, today: todayStr()
   };
   const app = () => $('app');
   const month = () => (S.meta && S.meta.month) || monthKey();
+  const iconOf = (b, done) => (done ? b.done || '✅' : b.emoji || (b.kind === 'notice' ? '📄' : '📘'));
 
   /* ---------- 시작 ---------- */
   window.fbReady.then(async (fb) => {
@@ -32,11 +39,11 @@
     app().innerHTML = '<div class="fail"><b style="font-size:54px">🔌</b><h2>연결 정보가 없어요</h2>' +
       '<p class="muted">선생님께 받은 주소(QR)로 다시 들어와 주세요.</p><p class="small muted">' + esc(e && (e.code || e.message)) + '</p></div>';
   });
+  // 자정이 지나면 매일 보드의 '오늘' 칸을 바꾼다
+  setInterval(() => { if (S.today !== todayStr()) { S.today = todayStr(); if (S.sid) { Object.values(S.chkOffs).forEach((f) => f()); S.chkOffs = {}; S.mine = {}; syncChecks(); } } }, 60000);
 
-  /** 이 기기의 로그인이 아직 유효한지 (PIN이 바뀌면 규칙이 막는다) */
-  function probe(sid) {
-    return FB.get('checks/_probe/' + sid).then(() => true, () => false);
-  }
+  /** 이 기기의 로그인이 아직 유효한지 (PIN이 바뀌거나 지워지면 규칙이 막는다) */
+  function probe(sid) { return FB.get('checks/_probe/' + sid).then(() => true, () => false); }
 
   /* ---------- 이름 고르기 ---------- */
   async function pickScreen() {
@@ -52,39 +59,66 @@
     app().innerHTML =
       '<header class="s-top"><h1 class="jua">✅ ' + esc(S.meta.name || '우리반 체크보드') + '</h1><p class="muted">내 이름을 눌러 주세요</p></header>' +
       '<div class="name-grid">' + list.map((x) => '<button class="name-btn" data-s="' + x.sid + '"><b>' + x.no + '</b>' + esc(x.name) + '</button>').join('') + '</div>';
-    app().querySelectorAll('.name-btn').forEach((b) => { b.onclick = () => pinScreen(list.find((x) => x.sid === b.dataset.s)); });
+    app().querySelectorAll('.name-btn').forEach((b) => {
+      b.onclick = async () => {
+        const st = list.find((x) => x.sid === b.dataset.s);
+        const has = await FB.get('pinset/' + st.sid).catch(() => null);
+        has ? pinScreen(st) : newPinScreen(st);
+      };
+    });
   }
 
-  /* ---------- PIN 입력 ---------- */
-  function pinScreen(st) {
+  /** 숫자 패드 화면 (PIN 입력·만들기 공용). onFull(v)가 false를 돌려주면 흔들고 지운다 */
+  function padScreen(st, title, sub, onFull) {
     let v = '';
     app().innerHTML =
       '<div class="pin-wrap fadein"><button class="btn ghost sm back" id="back">← 이름 다시 고르기</button>' +
-      '<h2 class="jua">' + st.no + '번 ' + esc(st.name) + '</h2><p class="muted">선생님께 받은 비밀번호 4자리</p>' +
+      '<h2 class="jua">' + st.no + '번 ' + esc(st.name) + '</h2><p class="pin-title">' + title + '</p><p class="muted small">' + sub + '</p>' +
       '<div class="dots" id="dots">' + '<i></i>'.repeat(4) + '</div><p class="pin-msg" id="msg"></p>' +
       '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('') + '</div></div>';
     $('back').onclick = pickScreen;
     const draw = () => $('dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i < v.length));
+    const fail = (m) => { v = ''; draw(); $('msg').textContent = m; $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake'); };
     app().querySelectorAll('.pad button').forEach((b) => {
       b.onclick = async () => {
         const k = b.dataset.k;
         if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k;
         draw(); $('msg').textContent = '';
-        if (v.length === 4) {
-          try {
-            await FB.set('bind/' + FB.uid, { s: st.sid, p: v });
-            S.sid = st.sid; SFX.ding(); startMain();
-          } catch (e) {
-            v = ''; draw(); $('msg').textContent = '비밀번호가 달라요. 다시 눌러 주세요.';
-            $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
-          }
-        }
+        if (v.length === 4) { const r = await onFull(v); if (typeof r === 'string') fail(r); }
       };
     });
   }
 
+  function pinScreen(st) {
+    padScreen(st, '내 비밀번호 4자리', '잊어버렸으면 선생님께 말씀드려요.', async (v) => {
+      try { await FB.set('bind/' + FB.uid, { s: st.sid, p: v }); S.sid = st.sid; SFX.ding(); startMain(); }
+      catch (e) { return '비밀번호가 달라요. 다시 눌러 주세요.'; }
+    });
+  }
+
+  /** 처음 들어온 학생: PIN을 직접 정한다 (두 번 넣어 확인) */
+  function newPinScreen(st) {
+    padScreen(st, '🎉 처음이네요! 비밀번호 4자리를 정해요', '다음부터 이 숫자로 들어와요. 친구에게 알려 주지 마세요.', (v) => {
+      if (/^(\d)\1{3}$/.test(v) || '0123456789'.indexOf(v) >= 0 || '9876543210'.indexOf(v) >= 0) return '1111, 1234처럼 쉬운 숫자는 안 돼요.';
+      padScreen(st, '한 번 더 눌러 주세요', '방금 정한 비밀번호를 똑같이', async (v2) => {
+        if (v2 !== v) { setTimeout(() => newPinScreen(st), 900); return '처음과 달라요. 다시 정해요.'; }
+        try {
+          // PIN·PIN 정함 표시·로그인을 한 번에 (규칙: PIN이 아직 없을 때만)
+          await FB.update('', { ['pins/' + st.sid]: v, ['pinset/' + st.sid]: true, ['bind/' + FB.uid]: { s: st.sid, p: v } });
+          S.sid = st.sid; SFX.fanfare(); FX.confetti(80); toast('비밀번호를 정했어요! 꼭 기억해요.'); startMain();
+        } catch (e) {
+          toast('이미 비밀번호가 정해져 있어요. 비밀번호를 넣어 주세요.'); pinScreen(st);
+        }
+      });
+    });
+  }
+
   /* ---------- 메인 ---------- */
-  function stopAll() { S.offs.forEach((f) => f && f()); S.offs = []; Object.values(S.chkOffs).forEach((f) => f && f()); S.chkOffs = {}; S.mine = {}; S.boards = null; }
+  function stopAll() {
+    S.offs.forEach((f) => f && f()); S.offs = [];
+    Object.values(S.chkOffs).forEach((f) => f && f()); S.chkOffs = {};
+    S.mine = {}; S.proof = {}; S.proofImg = {}; S.boards = null;
+  }
 
   function startMain() {
     stopAll();
@@ -107,64 +141,79 @@
     S.offs.push(FB.on('pub', (v) => { S.pub = v || {}; renderAll(); }));
   }
 
-  /** 보이는 보드마다 '내 체크'를 따로 듣는다 (보드 전체는 못 읽으니까) */
+  const chkPath = (b) => (b.daily ? 'days/' + b.bid + '/' + S.today + '/' + S.sid : 'checks/' + b.bid + '/' + S.sid);
+
+  /** 보이는 보드마다 '내 체크'(+ 증빙)를 따로 듣는다 (보드 전체는 못 읽으니까) */
   function syncChecks() {
-    const want = visibleBoards().map((b) => b.bid);
-    Object.keys(S.chkOffs).forEach((bid) => { if (want.indexOf(bid) < 0) { S.chkOffs[bid](); delete S.chkOffs[bid]; delete S.mine[bid]; } });
-    want.forEach((bid) => {
-      if (S.chkOffs[bid]) return;
-      S.chkOffs[bid] = FB.on('checks/' + bid + '/' + S.sid, (v) => { S.mine[bid] = v || null; renderAll(); },
-        () => { toast('로그인이 풀렸어요. 다시 들어와 주세요.'); pickScreen(); });
+    const want = {};
+    visibleBoards().forEach((b) => {
+      want['c:' + b.bid] = () => FB.on(chkPath(b), (v) => { S.mine[b.bid] = v || null; renderAll(); }, lost);
+      if (b.proof && b.proof !== 'none') want['p:' + b.bid] = () => FB.on('proofs/' + b.bid + '/' + S.sid, (v) => { S.proof[b.bid] = v || null; renderAll(); }, lost);
     });
+    Object.keys(S.chkOffs).forEach((k) => { if (!want[k]) { S.chkOffs[k](); delete S.chkOffs[k]; } });
+    Object.keys(want).forEach((k) => { if (!S.chkOffs[k]) S.chkOffs[k] = want[k](); });
   }
+  function lost() { toast('로그인이 풀렸어요. 다시 들어와 주세요.'); pickScreen(); }
 
   function visibleBoards() {
     return Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]))
       .filter((b) => !b.archived)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
+      .sort((a, b) => (b.daily ? 1 : 0) - (a.daily ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
   }
   const isDone = (b) => { const c = cellScore(b, S.mine[b.bid]); return c.max > 0 && c.got === c.max; };
 
   function renderAll() {
-    if (!S.sid || !$('tabs') || S.boards === null) return;   // 보드를 아직 못 받았으면 기다린다 (탭이 '우리 모둠'으로 잘못 정해지지 않게)
+    if (!S.sid || !$('tabs') || S.boards === null) return;   // 보드를 아직 못 받았으면 기다린다
+    if (document.querySelector('.modal-bg')) return;          // 증빙 창을 쓰는 중이면 다시 그리지 않는다
     const me = S.roster[S.sid]; if (!me) return;
     $('who').innerHTML = '<span class="no">' + me.no + '</span><b>' + esc(me.name) + '</b><span class="muted small">' + esc(S.meta.name || '') + '</span>';
     const bs = visibleBoards();
     if (!S.tab || (S.tab !== 'team' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     $('tabs').innerHTML = bs.map((b) => '<button class="tab' + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' +
-      esc(b.emoji || (b.kind === 'notice' ? '📄' : '📘')) + ' ' + esc(b.title) + '</button>').join('') +
+      esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>').join('') +
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>';
     $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; store.set('tab', S.tab); renderAll(); }; });
     const on = $('tabs').querySelector('.tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-
     if (S.tab === 'team') return teamView();
-    const b = bs.find((x) => x.bid === S.tab);
-    boardView(b, left);
+    boardView(bs.find((x) => x.bid === S.tab), left);
   }
 
   /* ---------- 보드 한 장 ---------- */
   function boardView(b, left) {
     const c = S.mine[b.bid] || {};
     const done = isDone(b);
-    const head = '<div class="b-head"><span class="b-emoji">' + esc(b.emoji || (b.kind === 'notice' ? '📄' : '📘')) + '</span><div><h2>' + esc(b.title) + '</h2>' +
-      '<p class="muted small">' + esc(b.date || '') + (b.kind === 'notice' ? ' · 가정통신문' : ' · 과제') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
+    const pf = S.proof[b.bid];
+    const useProof = b.proof && b.proof !== 'none';
+    const head = '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
+      '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
+      (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (b.memo ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
     let body = '';
     if (b.kind === 'notice') {
       const items = Object.keys(b.items || {});
       const i = c.i || {};
-      body = '<div class="items">' + items.map((k, n) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (b.closed ? ' disabled' : '') + '>' +
-        '<span class="box">' + (i[k] ? '✓' : '') + '</span><span class="lbl">' + esc(b.items[k]) + '</span><span class="st">' + (i[k] ? '냈어요' : '아직') + '</span></button>').join('') + '</div>';
+      body = '<div class="items">' + items.map((k) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (b.closed ? ' disabled' : '') + '>' +
+        '<span class="box">' + (i[k] ? esc(b.done || '✓') : '') + '</span><span class="lbl">' + esc(b.items[k]) + '</span><span class="st">' + (i[k] ? '냈어요' : '아직') + '</span></button>').join('') + '</div>';
     } else {
       body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (b.closed ? ' disabled' : '') + '>' +
-        (done ? '<span class="stamp pop">참 잘했어요!</span><small>다시 누르면 취소돼요</small>' : '<span class="ring"></span><b>다 했어요!</b><small>눌러서 체크해요</small>') + '</button>';
+        (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
+          : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>' + (b.proof === 'req' ? '증빙 내고 체크하기' : '다 했어요!') + '</b><small>' + (b.proof === 'req' ? '사진이나 링크를 올려요' : '눌러서 체크해요') + '</small>') + '</button>';
     }
-    const foot = done ? '<p class="b-foot ok">🎉 이 보드는 다 했어요' + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
+    let proofHtml = '';
+    if (useProof) {
+      proofHtml = '<div class="proof-box"><div class="row"><b class="grow">📎 내 증빙</b>' + (b.closed ? '' : '<button class="btn sm" id="pfBtn">' + (pf ? '고치기' : '올리기') + '</button>') + '</div>' +
+        (pf ? '<div class="proof-view">' + (pf.img ? '<div class="pf-img" id="pfImg">사진 불러오는 중…</div>' : '') +
+          (pf.url ? '<a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a>' : '') +
+          (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') + '</div>';
+    }
+    const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
-    $('view').innerHTML = '<div class="card b-card fadein">' + head + body + foot + '</div>';
+    $('view').innerHTML = '<div class="card b-card fadein">' + head + body + proofHtml + foot + '</div>';
 
+    if (pf && pf.img) loadImg(b.bid);
+    if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
     if (b.kind === 'notice') {
       $('view').querySelectorAll('.item').forEach((el) => {
         el.onclick = () => {
@@ -173,24 +222,73 @@
           const i = {}; Object.keys(b.items || {}).forEach((x) => { if ((c.i || {})[x]) i[x] = true; });
           i[k] = !i[k]; if (!i[k]) delete i[k];
           const all = Object.keys(b.items || {}).every((x) => i[x]);
-          i[k] ? (all ? (SFX.fanfare(), FX.confetti(90)) : SFX.ding()) : SFX.undo();
-          write(b.bid, Object.keys(i).length ? { i, at: FB.now(), by: 's' } : { at: FB.now(), by: 's' });
+          if (i[k]) { SFX.play(b.sound || 'paper'); if (all) FX.confetti(90); } else SFX.undo();
+          write(b, Object.keys(i).length ? { i, at: FB.now(), by: 's' } : { at: FB.now(), by: 's' });
         };
       });
     } else if ($('bc')) {
       $('bc').onclick = () => {
-        const v = !done;
-        if (v) { SFX.ding(); FX.confetti(70); } else SFX.undo();
-        write(b.bid, { d: v, at: FB.now(), by: 's' });
+        if (!done && b.proof === 'req' && !pf) return proofModal(b, true);   // 증빙 필수: 먼저 증빙
+        if (!done) { SFX.play(b.sound || 'ding'); FX.confetti(70); } else SFX.undo();
+        write(b, { d: !done, at: FB.now(), by: 's' });
       };
     }
   }
 
-  function write(bid, val) {
-    S.mine[bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
-    FB.set('checks/' + bid + '/' + S.sid, val).catch((e) => {
+  function loadImg(bid) {
+    const show = (src) => { const el = $('pfImg'); if (el) el.innerHTML = src ? '<img src="' + src + '" alt="증빙 사진">' : ''; };
+    if (S.proofImg[bid] && S.proofImg[bid].at === (S.proof[bid] || {}).at) return show(S.proofImg[bid].src);
+    FB.get('proofImg/' + bid + '/' + S.sid).then((src) => { S.proofImg[bid] = { src, at: (S.proof[bid] || {}).at }; show(src); }, () => show(''));
+  }
+
+  function write(b, val) {
+    S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
+    FB.set(chkPath(b), val).catch((e) => {
       toast(/permission/i.test(String(e && e.code)) ? '마감됐거나 로그인이 풀렸어요. 선생님께 말씀드려요.' : '저장하지 못했어요. 다시 눌러 주세요.');
     });
+  }
+
+  /* ---------- 증빙 올리기 ---------- */
+  function proofModal(b, andCheck) {
+    const pf = S.proof[b.bid] || {};
+    let img = null, keepImg = !!pf.img;
+    const d = document.createElement('div'); d.className = 'modal-bg';
+    d.innerHTML = '<div class="modal"><h3>📎 ' + esc(b.title) + ' 증빙</h3>' +
+      '<p class="small muted">사진을 찍거나 고르고, 영상은 링크(유튜브·패들렛·드라이브 등)로 올려요.' + (b.proof === 'req' ? ' 사진이나 링크 중 하나는 꼭 필요해요.' : '') + '</p>' +
+      '<div class="row"><label class="btn">📷 사진 찍기·고르기<input type="file" id="pfFile" accept="image/*" hidden></label>' +
+      (pf.img ? '<button class="btn ghost sm" id="pfDel">사진 빼기</button>' : '') + '</div>' +
+      '<div id="pfPrev" class="pf-prev">' + (pf.img ? '<span class="muted small">이미 올린 사진이 있어요</span>' : '') + '</div>' +
+      '<label class="field"><span>🔗 링크 (영상·작품 주소)</span><input id="pfUrl" inputmode="url" placeholder="https://" value="' + esc(pf.url || '') + '"></label>' +
+      '<label class="field"><span>✏️ 한마디 (선택)</span><input id="pfMemo" maxlength="100" value="' + esc(pf.memo || '') + '"></label>' +
+      '<div class="row end"><button class="btn ghost" id="pfNo">취소</button><button class="btn primary" id="pfOk">' + (andCheck ? '내고 체크하기' : '저장') + '</button></div></div>';
+    document.body.appendChild(d);
+    const close = () => { d.remove(); renderAll(); };
+    d.querySelector('#pfNo').onclick = close;
+    if (d.querySelector('#pfDel')) d.querySelector('#pfDel').onclick = () => { keepImg = false; img = null; d.querySelector('#pfPrev').innerHTML = '<span class="muted small">사진을 뺄게요</span>'; };
+    d.querySelector('#pfFile').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      d.querySelector('#pfPrev').innerHTML = '<span class="muted small">사진 줄이는 중…</span>';
+      try { img = await shrinkImage(f); keepImg = false; d.querySelector('#pfPrev').innerHTML = '<img src="' + img + '" alt="">'; }
+      catch (er) { d.querySelector('#pfPrev').innerHTML = '<span class="closed">' + esc(er.message) + '</span>'; }
+    };
+    d.querySelector('#pfOk').onclick = async () => {
+      const url = normUrl(d.querySelector('#pfUrl').value), memo = d.querySelector('#pfMemo').value.trim().slice(0, 100);
+      const hasImg = !!img || keepImg;
+      if (b.proof === 'req' && !hasImg && !url) return toast('사진이나 링크를 넣어 주세요.');
+      if (!hasImg && !url && !memo) return toast('올릴 내용이 없어요.');
+      const meta = { at: FB.now() }; if (hasImg) meta.img = true; if (url) meta.url = url; if (memo) meta.memo = memo;
+      const up = { ['proofs/' + b.bid + '/' + S.sid]: meta };
+      if (img) up['proofImg/' + b.bid + '/' + S.sid] = img; else if (!keepImg) up['proofImg/' + b.bid + '/' + S.sid] = null;
+      if (andCheck) up[chkPath(b)] = { d: true, at: FB.now(), by: 's' };
+      const btn = d.querySelector('#pfOk'); btn.disabled = true; btn.textContent = '올리는 중…';
+      try {
+        await FB.update('', up);
+        if (img) S.proofImg[b.bid] = { src: img, at: meta.at };
+        S.proof[b.bid] = meta;
+        if (andCheck) { S.mine[b.bid] = up[chkPath(b)]; SFX.play(b.sound || 'ding'); FX.confetti(70); } else SFX.pop();
+        toast('증빙을 올렸어요!'); close();
+      } catch (er) { btn.disabled = false; btn.textContent = '다시 시도'; toast('올리지 못했어요. 마감됐거나 사진이 너무 커요.'); }
+    };
   }
 
   /* ---------- 우리 모둠 ---------- */

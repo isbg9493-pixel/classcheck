@@ -65,3 +65,16 @@
 .rank .gn{min-width:80px;font-weight:800}
 .secret{text-align:center;padding:26px 10px;background:var(--paper);border-radius:16px}
 .secret>b{font-size:44px}
+
+/* 체크 아이콘 (체크 전 흐리게 → 체크 뒤 크게 톡) */
+.big-ico{font-size:96px;line-height:1}
+.big-ico.dim{filter:grayscale(.6);opacity:.55}
+.b-emoji.pop,.big-ico.pop{display:inline-block}
+.pin-title{font-size:19px;font-weight:800;margin:6px 0 2px}
+
+/* 증빙 */
+.proof-box{margin-top:18px;padding:14px;border-radius:16px;background:var(--paper);display:flex;flex-direction:column;gap:8px}
+.proof-view a{word-break:break-all;font-weight:700}
+.proof-view p{margin:4px 0 0}
+.pf-img img,.pf-prev img{max-width:100%;max-height:320px;border-radius:12px;display:block}
+.pf-prev{margin:10px 0}

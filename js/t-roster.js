@@ -3,7 +3,7 @@
  *   - 명단 올리기: 엑셀에서 복사해 붙여넣기 / CSV·엑셀 파일 → 미리보기 → 한 번에 반영
  *       열: 번호, 이름, 성별, 모둠 (머리글 이름으로 찾음, 성별·모둠은 없어도 됨)
  *       같은 번호 = 같은 학생(기록 유지). 목록에서 빠진 학생은 '전학' 처리(기록은 남김)
- *   - 학생 PIN(4자리): 새 학생은 자동으로 만든다. PIN 카드 인쇄, 한 명씩 다시 만들기
+ *   - 학생 PIN(4자리): 학생이 처음 들어올 때 직접 정한다(pinset 표시). 잊으면 교사가 초기화, 또는 교사가 정해 주기
  *   - 기준 달(T.M) 모둠: 표에서 고르기, 모둠 수 정하기, 남녀 섞어 무작위, 지난달 복사
  * 데이터: roster/{sid}={no,name,active} (학생도 읽음) · students/{sid}={g} · pins/{sid} (교사만)
  *         months/{달}/groups/{gid}={name, members:{sid:true}}
@@ -32,7 +32,7 @@
         '<button class="btn primary sm" id="up">📤 명단 올리기</button><button class="btn sm" id="add">＋ 한 명</button><button class="btn sm" id="cards">🖨 PIN 카드</button></div>' +
         (st.length ? '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>성별</th><th>PIN <button class="btn sm ghost" id="pinT" style="min-height:26px;padding:2px 8px">' + (showPin ? '가리기' : '보기') + '</button></th><th>' + esc(monthLabel(M)) + ' 모둠</th><th></th></tr></thead><tbody>' +
           st.map((s) => '<tr class="' + (s.active === false ? 'out' : '') + '"><td>' + s.no + '</td><td><b>' + esc(s.name) + '</b>' + (s.active === false ? ' <span class="chip">전학</span>' : '') + '</td>' +
-            '<td class="g-' + s.g + '">' + genderLabel(s.g) + '</td><td class="mono">' + esc((T.d.pins || {})[s.sid] || '-') + '</td>' +
+            '<td class="g-' + s.g + '">' + genderLabel(s.g) + '</td><td class="mono">' + ((T.d.pinset || {})[s.sid] ? (showPin ? esc((T.d.pins || {})[s.sid] || '-') : '••••') : '<span class="chip warn">아직</span>') + '</td>' +
             '<td>' + (s.active === false ? '' : '<select data-s="' + s.sid + '" class="gsel"><option value="">-</option>' + gids.map((g) => '<option value="' + g + '"' + (gOf[s.sid] === g ? ' selected' : '') + '>' + esc(groups[g].name || g) + '</option>').join('') + '</select>') + '</td>' +
             '<td><button class="btn sm ghost" data-e="' + s.sid + '">✏️</button></td></tr>').join('') + '</tbody></table>'
           : '<div class="empty"><b>📋</b>아직 명단이 없어요. <b>📤 명단 올리기</b>로 한 번에 넣어요.</div>') +
@@ -186,7 +186,6 @@
         const sid = sidOf(x.no); inList[sid] = 1;
         up['roster/' + sid] = { no: x.no, name: x.name, active: true };
         if (x.g || !(T.d.students || {})[sid]) up['students/' + sid] = { g: x.g || ((T.d.students || {})[sid] || {}).g || '' };
-        if (!pins[sid]) up['pins/' + sid] = newPin(used);
       });
       if (m.querySelector('#optOut').checked) Object.keys(T.d.roster || {}).forEach((sid) => { if (!inList[sid]) up['roster/' + sid + '/active'] = false; });
       if (m.querySelector('#optG').checked && parsed.rows.some((x) => x.grp)) {
@@ -213,13 +212,15 @@
   /* ---------- 학생 한 명 ---------- */
   function editStudent(sid) {
     const r = sid ? T.d.roster[sid] : null; const g = sid ? ((T.d.students || {})[sid] || {}).g || '' : '';
-    const pin = sid ? (T.d.pins || {})[sid] || '' : '';
+    const pin = sid && (T.d.pinset || {})[sid] ? (T.d.pins || {})[sid] || '' : '';
     const nextNo = Math.max(0, ...Object.values(T.d.roster || {}).map((x) => x.no)) + 1;
     const m = T.modal('<h3>' + (sid ? '학생 고치기' : '학생 추가') + '</h3>' +
       '<div class="row"><label class="field" style="width:100px"><span>번호</span><input id="no" type="number" min="1" max="999" value="' + (r ? r.no : nextNo) + '"' + (sid ? ' disabled' : '') + '></label>' +
       '<label class="field grow"><span>이름</span><input id="nm" maxlength="20" value="' + esc(r ? r.name : '') + '"></label></div>' +
       '<div class="field"><span>성별 (자리 배치에 써요)</span><div class="seg" id="gg"><button data-g="M">남</button><button data-g="F">여</button></div></div>' +
-      (sid ? '<div class="field"><span>PIN</span><div class="row"><b class="mono big-pin">' + esc(pin || '-') + '</b><button class="btn sm" id="rp">🔄 새 PIN 만들기</button><span class="small muted">새로 만들면 그 학생 기기는 다시 로그인해야 해요</span></div></div>' : '') +
+      (sid ? '<div class="field"><span>PIN</span>' + (pin
+        ? '<div class="row"><b class="mono big-pin">' + esc(pin) + '</b><button class="btn sm" id="rp">🔄 초기화 (학생이 다시 정해요)</button></div><span class="small muted">잊어버렸을 때 초기화하면 그 학생은 다음에 들어올 때 새 PIN을 정해요.</span>'
+        : '<div class="row"><span class="chip warn">아직 안 정했어요</span><span class="small muted">처음 들어올 때 학생이 직접 정해요.</span><button class="btn sm" id="sp">선생님이 정해 주기</button></div>') + '</div>' : '') +
       '<div class="row end">' + (sid ? '<button class="btn sm ghost" id="del">완전히 지우기</button><button class="btn sm" id="out">' + (r.active === false ? '↩️ 다시 우리 반으로' : '🚚 전학 처리') + '</button><span class="grow"></span>' : '') +
       '<button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>', 'small');
     let gv = g;
@@ -233,18 +234,22 @@
       const id = sid || sidOf(no);
       if (!sid && T.d.roster && T.d.roster[id]) return toast(no + '번은 이미 있어요.');
       const up = { ['roster/' + id + '/no']: no, ['roster/' + id + '/name']: name, ['students/' + id + '/g']: gv };
-      if (!sid) { const used = {}; Object.values(T.d.pins || {}).forEach((p) => { used[p] = 1; }); up['pins/' + id] = newPin(used); up['roster/' + id + '/active'] = true; }
+      if (!sid) up['roster/' + id + '/active'] = true;   // PIN은 학생이 처음 들어올 때 직접 정한다
       await T.upd('', up, '저장했어요.'); m.close();
     };
     if (sid) {
-      m.querySelector('#rp').onclick = async () => {
+      if (m.querySelector('#rp')) m.querySelector('#rp').onclick = async () => {
+        if (!(await ask(r.name + ' 학생의 PIN을 초기화할까요?\n쓰던 기기는 로그아웃되고, 다음에 들어올 때 새 PIN을 정해요.', '초기화'))) return;
+        await T.upd('', { ['pins/' + sid]: null, ['pinset/' + sid]: null }, '초기화했어요. 학생이 다시 정하면 돼요.'); m.close(); editStudent(sid);
+      };
+      if (m.querySelector('#sp')) m.querySelector('#sp').onclick = async () => {
         const used = {}; Object.values(T.d.pins || {}).forEach((p) => { used[p] = 1; });
-        const p = newPin(used); await T.save('pins/' + sid, p, '새 PIN: ' + p); m.close(); editStudent(sid);
+        const p = newPin(used); await T.upd('', { ['pins/' + sid]: p, ['pinset/' + sid]: true }, 'PIN: ' + p); m.close(); editStudent(sid);
       };
       m.querySelector('#out').onclick = async () => { await T.save('roster/' + sid + '/active', r.active === false, r.active === false ? '다시 우리 반이에요.' : '전학 처리했어요. 기록은 남아 있어요.'); m.close(); };
       m.querySelector('#del').onclick = async () => {
         if (!(await ask(r.name + ' 학생을 완전히 지울까요?\n체크·자리 기록에서 이름이 "?"로 보이게 돼요.\n보통은 "전학 처리"를 권해요.', '완전히 지우기', true))) return;
-        await T.upd('', { ['roster/' + sid]: null, ['students/' + sid]: null, ['pins/' + sid]: null }, '지웠어요.'); m.close();
+        await T.upd('', { ['roster/' + sid]: null, ['students/' + sid]: null, ['pins/' + sid]: null, ['pinset/' + sid]: null }, '지웠어요.'); m.close();
       };
     }
   }
@@ -260,7 +265,7 @@
       '.c{border:1.5px dashed #999;border-radius:4mm;padding:5mm;break-inside:avoid}.n{font-size:13pt}.p{font-size:28pt;font-weight:800;letter-spacing:4px;margin:2mm 0}.u{font-size:7.5pt;color:#666;word-break:break-all}' +
       'h1{font-size:14pt}@media print{button{display:none}}</style></head><body><button onclick="print()" style="font-size:16px;padding:8px 16px">🖨 인쇄</button>' +
       '<h1>✅ ' + esc(T.d.meta.name || '우리반 체크보드') + ' — 내 비밀번호(PIN)</h1><div class="g">' +
-      st.map((s) => '<div class="c"><div class="n">' + s.no + '번 <b>' + esc(s.name) + '</b></div><div class="p">' + esc((T.d.pins || {})[s.sid] || '----') + '</div><div class="u">' + esc(url) + '</div></div>').join('') +
+      st.map((s) => '<div class="c"><div class="n">' + s.no + '번 <b>' + esc(s.name) + '</b></div><div class="p">' + ((T.d.pinset || {})[s.sid] ? esc((T.d.pins || {})[s.sid] || '----') : '<small style="font-size:11pt">처음 들어올 때 직접 정해요</small>') + '</div><div class="u">' + esc(url) + '</div></div>').join('') +
       '</div></body></html>');
     w.document.close();
   }

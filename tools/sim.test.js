@@ -36,30 +36,38 @@ function makeDB() {
   const overlap = (a, b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
   function notify() { db.subs.forEach((s) => { const v = JSON.stringify(getAt(s.p)); if (v !== s.last) { s.last = v; s.cb(clone(getAt(s.p))); } }); }
 
-  /* 규칙 흉내 (database.rules.json 핵심) */
-  function canWrite(uid, p, v) {
+  /* 규칙 흉내 (database.rules.json 핵심). nd = 쓰기가 끝난 뒤 상태 읽기 (규칙의 newData.parent()… 와 같은 뜻) */
+  function canWrite(uid, p, v, nd) {
     const k = parts(p), T = db.isTeacher(uid);
+    nd = nd || getAt;
+    const me = (sid) => { const b = getAt('bind/' + uid) || {}; return b.s === sid && b.p === getAt('pins/' + sid); };
+    const open = (bid, sid) => getAt('boards/' + bid) && getAt('boards/' + bid + '/closed') !== true && getAt('roster/' + sid);
     if (k[0] === 'hosts') return k[1] === uid;
     if (k[0] === 'secret') return !getAt('secret/pin') || T;
-    if (k[0] === 'bind' && k.length >= 2) {
-      if (k[1] !== uid && !T) return false;
-      return v == null || T || getAt('pins/' + v.s) === v.p;
-    }
-    if (k[0] === 'checks' && k.length === 3 && !T) {
-      const b = getAt('bind/' + uid) || {};
-      if (b.s !== k[2] || b.p !== getAt('pins/' + k[2])) return false;
-      if (!getAt('boards/' + k[1]) || getAt('boards/' + k[1] + '/closed') === true) return false;
+    if (T) return true;
+    if (k[0] === 'pins' && k.length === 2) return getAt(p) == null && v != null && !!getAt('roster/' + k[1]) && getAt('roster/' + k[1] + '/active') !== false && /^\d{4}$/.test(v);
+    if (k[0] === 'pinset' && k.length === 2) return getAt(p) == null && v === true && nd('pins/' + k[1]) != null;
+    if (k[0] === 'bind' && k.length === 2) return k[1] === uid && (v == null || nd('pins/' + v.s) === v.p);
+    if (k[0] === 'checks' && k.length === 3) {
+      if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/daily') === true) return false;
       if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by'].indexOf(x) < 0)) return false;
       if (v && v.i && Object.keys(v.i).some((it) => !getAt('boards/' + k[1] + '/items/' + it))) return false;
       return true;
     }
-    return T;
+    if (k[0] === 'days' && k.length === 4) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k[2])) return false;
+      return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by'].indexOf(x) >= 0));
+    }
+    if (k[0] === 'proofs' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (!v || Object.keys(v).every((x) => ['at', 'img', 'url', 'memo'].indexOf(x) >= 0));
+    if (k[0] === 'proofImg' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (v == null || (typeof v === 'string' && v.indexOf('data:image/') === 0 && v.length <= 700000));
+    return false;
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (['meta', 'roster', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
+    if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bind' && k[1] === uid) return true;
-    if (k[0] === 'checks' && k.length === 3) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
+    const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg'].indexOf(k[0]) >= 0 ? k[2] : null);
+    if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
   }
   db.isTeacher = (uid) => getAt('secret/pin') != null && getAt('hosts/' + uid) === getAt('secret/pin');
@@ -84,8 +92,12 @@ function makeDB() {
       const ks = Object.keys(obj);
       ks.forEach((a, i) => ks.slice(i + 1).forEach((b) => { if (overlap(a, b)) throw new Error('겹치는 경로: ' + a + ' / ' + b); }));
       ks.forEach((k) => checkVal(obj[k], k));
-      for (const k of ks) if (!canWrite(uid, (p ? p + '/' : '') + k, obj[k])) return deny();
-      ks.forEach((k) => setAt((p ? p + '/' : '') + k, obj[k])); notify(); return Promise.resolve();
+      const before = clone(db.data);
+      ks.forEach((k) => setAt((p ? p + '/' : '') + k, obj[k]));
+      const after = db.data, nd = (q) => parts(q).reduce((o, x) => (o == null ? undefined : o[x]), after);
+      db.data = before;
+      for (const k of ks) if (!canWrite(uid, (p ? p + '/' : '') + k, obj[k], nd)) return deny();
+      db.data = after; notify(); return Promise.resolve();
     },
     remove(p) { return this.set(p, null); },
     onConnected() {}
@@ -142,61 +154,102 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   click(tw, '.modal #ok'); await tick(120);
   const r = db.data.roster || {};
   ok(Object.keys(r).length === 11, '11명 반영 (' + Object.keys(r).length + ')');
-  ok(Object.keys(db.data.pins || {}).length === 11, 'PIN 11개 자동 생성');
+  ok(!db.data.pins, 'PIN은 자동으로 안 만듦 (학생이 정함)');
+  ok(Object.keys(db.data.types || {}).length === 4, '기본 체크 종류 4개 (우유·잔반·과제·통신문)');
   const M = tw.T.M;
   ok(Object.keys(((db.data.months || {})[M] || {}).groups || {}).length === 3, M + ' 모둠 3개');
   ok(tw.document.querySelectorAll('#p-roster tbody tr').length === 11, '명단 표 11줄');
 
-  console.log('③ 보드 만들기');
+  console.log('③ 보드 만들기 (과제 제출=증빙 필수 / 우유=매일 / 통신문)');
   tw.T.go('boards'); await tick(60);
-  tw.T.boardEditor({ kind: 'hw', title: '수학 익힘책', emoji: '📘' }); await tick();
+  tw.T.boardEditor(null, 'hw'); await tick();
+  tw.document.querySelector('.modal #bt').value = '수학 익힘책';
   click(tw, '.modal #ok'); await tick(80);
-  tw.T.boardEditor(); await tick();
-  click(tw, '.modal #kind [data-k="notice"]');
+  tw.T.boardEditor(null, 'milk'); await tick();
+  click(tw, '.modal #ok'); await tick(80);
+  tw.T.boardEditor(null, 'notice'); await tick();
   tw.document.querySelector('.modal #bt').value = '가정통신문';
   const fillItem = (n, v) => { const i = tw.document.querySelectorAll('.modal #items input')[n]; i.value = v; i.dispatchEvent(new tw.Event('input')); };
-  fillItem(0, '동의서'); click(tw, '.modal #addI'); fillItem(1, '설문'); click(tw, '.modal #addI'); fillItem(2, '회신서');
+  click(tw, '.modal #addI'); fillItem(1, '설문'); click(tw, '.modal #addI'); fillItem(2, '회신서');
   click(tw, '.modal #ok'); await tick(80);
-  const bids = Object.keys(db.data.boards || {});
-  ok(bids.length === 2, '보드 2개');
-  const notice = bids.find((b) => db.data.boards[b].kind === 'notice'), hw = bids.find((b) => db.data.boards[b].kind === 'hw');
-  ok(Object.keys(db.data.boards[notice].items).length === 3, '통신문 항목 3개');
+  const B = db.data.boards || {}, bids = Object.keys(B);
+  ok(bids.length === 3, '보드 3개');
+  const notice = bids.find((b) => B[b].kind === 'notice'), hw = bids.find((b) => B[b].proof === 'req'), milk = bids.find((b) => B[b].daily);
+  ok(hw && milk && notice, '종류별 보드 (증빙·매일·통신문)');
+  ok(B[milk].emoji === '🐄' && B[milk].done === '🥛' && B[milk].sound === 'moo', '우유: 🐄→🥛, 음메 소리');
+  ok(Object.keys(B[notice].items).length === 3 && B[notice].items.i1 === '동의서', '통신문 항목 3개 (기본 동의서 + 2)');
   ok(tw.document.querySelectorAll('#p-boards .stu').length === 11, '학생 칸 11개');
+  // 체크 종류 추가
+  tw.T.typesManager(); await tick(); click(tw, '.modal #addT'); await tick();
+  const mods = tw.document.querySelectorAll('.modal'); const tm = mods[mods.length - 1];
+  tm.querySelector('#tn').value = '양치'; tm.querySelector('#ok').click(); await tick(80);
+  ok(Object.values(db.data.types).some((t) => t.name === '양치'), '체크 종류 추가 (양치)');
+  tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
 
-  console.log('④ 학생 로그인·체크');
+  console.log('④ 학생: 처음 PIN 정하기·체크·증빙');
   const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/student.js'], db.client('stuUID1'));
   await tick(100);
   ok(sw.document.querySelectorAll('.name-btn').length === 11, '이름 버튼 11개');
-  click(sw, '.name-btn[data-s="s01"]'); await tick();
+  click(sw, '.name-btn[data-s="s01"]'); await tick(60);
+  ok(/처음이네요/.test(sw.document.body.textContent), 'PIN 없으면 정하기 화면');
   const pad = (k) => click(sw, '.pad button[data-k="' + k + '"]');
-  ['9', '9', '9', '9'].forEach(pad); await tick(80);
-  ok(!db.data.bind || !db.data.bind.stuUID1, '틀린 PIN은 거절');
-  const pin = db.data.pins.s01;
-  pin.split('').forEach(pad); await tick(150);
-  ok(db.data.bind && db.data.bind.stuUID1 && db.data.bind.stuUID1.s === 's01', '맞는 PIN으로 로그인');
-  ok(sw.document.querySelectorAll('#tabs .tab').length === 3, '탭 3개 (보드 2 + 우리 모둠)');
-  // 과제 탭으로
-  click(sw, '#tabs .tab[data-t="' + hw + '"]'); await tick(40);
+  ['1', '1', '1', '1'].forEach(pad); await tick(40);
+  ok(/쉬운 숫자/.test(sw.document.getElementById('msg').textContent), '1111 같은 쉬운 PIN 거절');
+  ['2', '5', '8', '0'].forEach(pad); await tick(40);
+  ok(/한 번 더/.test(sw.document.body.textContent), '한 번 더 확인');
+  ['2', '5', '8', '0'].forEach(pad); await tick(150);
+  ok(db.data.pins.s01 === '2580' && db.data.pinset.s01 === true && db.data.bind.stuUID1.s === 's01', 'PIN 정하고 바로 로그인');
+  // 다른 기기가 같은 이름으로 PIN을 덮어쓰려 하면 막힘
+  let denied = false;
+  await db.client('evil').update('', { 'pins/s01': '9999', 'pinset/s01': true, 'bind/evil': { s: 's01', p: '9999' } }).catch(() => { denied = true; });
+  ok(denied && db.data.pins.s01 === '2580', '이미 정한 PIN은 다른 기기가 못 바꿈');
+  ok(sw.document.querySelectorAll('#tabs .tab').length === 4, '탭 4개 (보드 3 + 우리 모둠)');
+  // 우유 (매일)
+  click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(40);
+  ok(/🐄/.test(sw.document.getElementById('bc').textContent), '체크 전 🐄');
   click(sw, '#bc'); await tick(80);
-  ok(db.data.checks[hw].s01.d === true && db.data.checks[hw].s01.by === 's', '과제 스스로 체크');
+  const today = tw.todayStr();
+  ok(db.data.days[milk][today].s01.d === true, '우유: 오늘 칸에 체크');
+  ok(/🥛/.test(sw.document.getElementById('bc').textContent), '체크 뒤 🥛');
+  // 과제 (증빙 필수)
+  click(sw, '#tabs .tab[data-t="' + hw + '"]'); await tick(40);
+  click(sw, '#bc'); await tick(40);
+  ok(sw.document.querySelector('.modal #pfUrl') != null, '증빙 필수 → 증빙 창');
+  click(sw, '.modal #pfOk'); await tick(40);
+  ok(!((db.data.checks || {})[hw]), '증빙 없이 못 냄');
+  sw.document.querySelector('.modal #pfUrl').value = 'youtu.be/abc';
+  sw.document.querySelector('.modal #pfMemo').value = '열심히 했어요';
+  click(sw, '.modal #pfOk'); await tick(120);
+  ok(db.data.checks[hw].s01.d === true && db.data.proofs[hw].s01.url === 'https://youtu.be/abc', '링크 증빙 + 체크 함께 저장');
+  // 통신문
   click(sw, '#tabs .tab[data-t="' + notice + '"]'); await tick(40);
   sw.document.querySelectorAll('.item')[0].click(); await tick(60);
   sw.document.querySelectorAll('.item')[2].click(); await tick(60);
   ok(Object.keys(db.data.checks[notice].s01.i).length === 2, '통신문 항목 2개 체크');
-  // 남의 체크는 못 씀
-  let denied = false;
+  denied = false;
   await db.client('stuUID1').set('checks/' + hw + '/s02', { d: true, at: 1 }).catch(() => { denied = true; });
   ok(denied, '다른 학생 체크는 규칙이 막음');
+  denied = false;
+  await db.client('stuUID1').get('proofs/' + hw + '/s02').catch(() => { denied = true; });
+  ok(denied, '다른 학생 증빙은 못 읽음');
   click(sw, '#tabs .tab[data-t="team"]'); await tick(40);
   ok(/선생님이 공개할 때/.test(sw.document.getElementById('view').textContent), '공개 전엔 점수 안 보임');
   ok(sw.document.querySelectorAll('.mate').length === 4, '우리 모둠 친구 4명 보임');
 
-  console.log('⑤ 교사 대리 체크·마감');
+  console.log('⑤ 교사 대리 체크·증빙 보기·마감');
   await tick(60);
   click(tw, '#p-boards .tab[data-b="' + hw + '"]'); await tick(60);
   click(tw, '#p-boards .stu[data-s="s02"]'); await tick(60);
-  ok(db.data.checks[hw].s02.d === true && db.data.checks[hw].s02.by === 't', '교사가 2번 체크');
-  ok(/2/.test(tw.document.querySelector('.big-num b').textContent), '진행 수 2');
+  ok(db.data.checks[hw].s02.d === true && db.data.checks[hw].s02.by === 't', '교사가 2번 체크 (증빙 없이도)');
+  ok(tw.document.querySelector('.pf-badge[data-pf="s01"]') != null, '1번 칸에 📎 표시');
+  click(tw, '#pfAll'); await tick(60);
+  ok(tw.document.querySelectorAll('.modal .pf-cell').length === 11, '증빙 모아보기 11칸');
+  tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+  click(tw, '#p-boards .tab[data-b="' + milk + '"]'); await tick(60);
+  ok(tw.document.getElementById('day') != null && tw.document.querySelector('#p-boards .stu.done') != null, '매일 보드: 날짜 고르기 + 오늘 체크 보임');
+  click(tw, '#p-boards .stu[data-s="s05"]'); await tick(60);
+  ok(db.data.days[milk][today].s05.d === true, '교사가 우유 대리 체크');
+  click(tw, '#p-boards .tab[data-b="' + hw + '"]'); await tick(60);
   click(tw, '#close'); await tick(60);
   ok(db.data.boards[hw].closed === true, '마감');
   click(sw, '#tabs .tab[data-t="' + hw + '"]'); await tick(40);
@@ -208,6 +261,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   console.log('⑥ 모둠 점수 공개');
   tw.T.go('score'); await tick(60);
   ok(tw.document.querySelectorAll('.score-row').length === 3, '모둠 3줄');
+  ok(/보드 3개/.test(tw.document.getElementById('p-score').textContent), '이 달 보드 3개 (매일 보드 포함)');
   click(tw, '#pubB'); await confirmAsk(tw); await tick(80);
   ok(db.data.months[M].reveal === true && db.data.pub[M].rows.length === 3, '공개됨 (pub ' + M + ')');
   click(sw, '#tabs .tab[data-t="team"]'); await tick(60);
@@ -226,10 +280,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.T.go('seats'); await tick(60);
   click(tw, '#auto'); await tick(80);
   ok(tw.document.querySelectorAll('.desk').length === 6, '책상 6개 (11명 → 혼자 1)');
+  click(tw, '#dPlus'); await tick(60); click(tw, '#dPlus'); await tick(60);
+  ok(tw.document.querySelectorAll('.desk').length === 8, '책상 ＋2 → 8개 (빈 책상)');
+  click(tw, '#dMinus'); await tick(60);
+  ok(tw.document.querySelectorAll('.desk').length === 7, '책상 − → 7개');
   const seats = tw.document.querySelectorAll('.seat');
   seats[0].click(); await tick(40); tw.document.querySelectorAll('.seat')[3].click(); await tick(60);
   click(tw, '#save'); await tick(40); await confirmAsk(tw); await tick(80);
-  ok(db.data.seats && db.data.seats[M] && db.data.seats[M].pairs.length === 6, M + ' 자리 저장 (6책상)');
+  ok(db.data.seats && db.data.seats[M] && db.data.seats[M].pairs.length === 7, M + ' 자리 저장 (빈 책상 포함 7개)');
   click(tw, '#grp'); await confirmAsk(tw); await tick(80);
   ok(Object.keys(db.data.months[M].groups).length >= 2, '자리로 모둠 ' + Object.keys(db.data.months[M].groups).length + '개');
   // 다음 달: 지난 짝과 연달아 안 겹치는지
@@ -252,13 +310,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   click(tw, '#bk'); await tick(80);
   const sw2 = page('index.html', ['js/config.js', 'js/common.js', 'js/student.js'], db.client('stuUID2'));
   await tick(100);
-  click(sw2, '.name-btn[data-s="s03"]'); await tick();
-  db.data.pins.s03.split('').forEach((k) => click(sw2, '.pad button[data-k="' + k + '"]')); await tick(150);
-  ok(db.data.bind.stuUID2.s === 's03', '학생2 로그인');
-  await tw.T.FB.set('pins/s03', '4321'); await tick(60);
+  click(sw2, '.name-btn[data-s="s03"]'); await tick(60);
+  '4826'.split('').forEach((k) => click(sw2, '.pad button[data-k="' + k + '"]')); await tick(40);
+  '4826'.split('').forEach((k) => click(sw2, '.pad button[data-k="' + k + '"]')); await tick(150);
+  ok(db.data.bind.stuUID2.s === 's03', '학생2 PIN 정하고 로그인');
+  await tw.T.FB.update('', { 'pins/s03': null, 'pinset/s03': null }); await tick(60);
   denied = false;
   await db.client('stuUID2').set('checks/' + notice + '/s03', { i: { i1: true }, at: 9, by: 's' }).catch(() => { denied = true; });
-  ok(denied, 'PIN을 바꾸면 예전 기기는 못 씀');
+  ok(denied, 'PIN을 초기화하면 예전 기기는 못 씀');
   // 통신문 항목 지우기 → 남은 체크 정리
   tw.T.go('boards'); await tick(60);
   click(tw, '#p-boards .tab[data-b="' + notice + '"]'); await tick(60);

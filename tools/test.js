@@ -99,6 +99,17 @@ t('과제 + 통신문 달성률', () => {
   assert.deepStrictEqual(r[0].members, ['가']);
 });
 
+t('매일 보드: 기록 있는 날마다 1칸', () => {
+  const boards = { m: { kind: 'hw', daily: true, month: '2027-02' }, h: { kind: 'hw', month: '2027-03' } };
+  const days = { m: { '2027-03-02': { s01: { d: true } }, '2027-03-03': { s02: { d: true } }, '2027-04-01': { s01: { d: true } } } };
+  const roster = { s01: { name: '가' }, s02: { name: '나' } };
+  const groups = { g1: { name: 'A', members: { s01: true, s02: true } } };
+  const r = C.calcScores(boards, { h: { s01: { d: true } } }, groups, roster, '2027-03', days);
+  // 3월: 매일 2일×2명=4칸(가 1, 나 1) + 과제 2칸(가 1) → 3/6
+  assert.strictEqual(r[0].got, 3); assert.strictEqual(r[0].max, 6);
+  assert.strictEqual(C.studentRate(boards, { h: { s01: { d: true } } }, days, 's01', '2027-03'), 67);
+});
+
 console.log('④ 보안 규칙');
 t('database.rules.json 파싱', () => { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')); });
 

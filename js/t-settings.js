@@ -8,7 +8,8 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'roster', 'students', 'pins', 'boards', 'checks', 'months', 'pub', 'seats'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'seats'];
+  const RESET = KEYS.filter((k) => k !== 'types');   // 새 학년 초기화 때 체크 종류(선생님 설정)는 남긴다
 
   T.pages.settings = {
     render(el) {
@@ -23,12 +24,12 @@
         '<p class="small muted">학생은 주소(QR) → 자기 이름 → PIN 4자리로 들어와요. 한 번 들어오면 그 기기는 계속 로그인돼 있어요.</p></div>' +
 
         '<div class="card"><h2>🔐 관리</h2>' +
-        '<div class="row"><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
+        '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
         '<h3 class="sub">💾 데이터</h3><div class="row"><button class="btn" id="bk">⬇️ 백업 내려받기</button><label class="btn">⬆️ 백업 불러오기<input type="file" id="rs" accept=".json" hidden></label>' +
         '<button class="btn" id="csv">📥 ' + esc(monthLabel(T.M)) + ' 체크표(CSV)</button></div>' +
-        '<p class="small muted">백업 파일에는 명단·PIN·체크·모둠·자리 기록이 모두 들어 있어요. 학기 끝에 한 번 받아 두세요.</p>' +
+        '<p class="small muted">백업 파일에는 명단·PIN·체크·증빙 사진·모둠·자리 기록이 모두 들어 있어요. 학기 끝에 한 번 받아 두세요.</p>' +
         '<h3 class="sub">🧹 새 학년</h3><button class="btn red" id="reset">새 학년 초기화</button>' +
-        '<p class="small muted">교사 비밀번호만 남기고 모든 기록을 지워요. 먼저 백업을 받아 두세요.</p>' +
+        '<p class="small muted">교사 비밀번호와 체크 종류만 남기고 모든 기록을 지워요. 먼저 백업을 받아 두세요.</p>' +
         '<h3 class="sub">기타</h3><div class="row"><a class="btn ghost sm" href="setup.html">다른 선생님께 알려 주기(설정 안내)</a><button class="btn ghost sm" id="lo">이 기기 로그아웃</button></div>' +
         '</div></div>';
 
@@ -36,6 +37,7 @@
       $('cp').onclick = () => navigator.clipboard.writeText(url).then(() => toast('복사했어요!'), () => toast('복사가 막혔어요. 주소를 길게 눌러 복사해 주세요.'));
       $('qrB').onclick = () => showQR(url, true);
       showQR(url, false);
+      $('ty').onclick = T.typesManager;
       $('pw').onclick = changePw;
       $('sfx').onclick = () => { SFX.on = !SFX.on; store.set('sfx', SFX.on); T.render(); };
       $('bk').onclick = backup;
@@ -94,10 +96,10 @@
     T.upd('', up, '백업을 불러왔어요.').catch(() => {});
   }
   async function resetAll() {
-    if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·모둠·자리 기록을 모두 지울까요?\n교사 비밀번호만 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
+    if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리 기록을 모두 지울까요?\n교사 비밀번호와 체크 종류만 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
     const v = await T.askText('확인을 위해 "초기화"라고 써 주세요', '', 10);
     if (v !== '초기화') return toast('취소했어요.');
-    const up = {}; KEYS.forEach((k) => { up[k] = null; });
+    const up = {}; RESET.forEach((k) => { up[k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});

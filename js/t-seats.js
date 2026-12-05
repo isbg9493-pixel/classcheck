@@ -5,6 +5,7 @@
  *       ② 이성 짝: 다시 돼도 되지만 바로 지난번과 같은 짝은 안 됨 (연달아 금지)
  *       (+ 홀수면 한 명 혼자, 지난번 혼자였던 학생은 제외 / 남녀 짝 우선 선택)
  *   - 두 자리를 차례로 누르면 서로 바뀜 → 조건을 어긴 짝은 빨갛게 표시
+ *   - 책상 수 −/＋: 학생 수보다 여유 있게 (빈 책상은 뒤쪽에 생기고, 빈자리로 옮겨 혼자 앉힐 수도 있다)
  *   - 💾 저장하면 그 달 기록이 되고, 다음 달 배치의 조건으로 쓰인다 (지난 달 기록을 나중에 넣어도 됨)
  *   - 🧩 자리로 모둠 만들기: 앞뒤 두 짝(4명) = 한 모둠 → 그 달 모둠으로
  * 데이터: seats/{달} = {cols, pairs:['s01|s02', 's05|', …], at}   (Firebase가 배열 속 null을 지워서 글자로 저장)
@@ -14,7 +15,10 @@
   'use strict';
   const drafts = {};          // 달 → 아직 저장 안 한 배치 {pairs:[[a,b]], cols}
   let pick = null;            // 처음 누른 자리 {i, j}
-  const opt = { cols: store.get('scols', 3), mixed: store.get('smixed', true), flip: store.get('sflip', false) };
+  const opt = { cols: store.get('scols', 3), mixed: store.get('smixed', true), flip: store.get('sflip', false), desks: store.get('sdesks', 0) };
+  /** 책상 수를 맞춘다: 모자라면 빈 책상을 뒤에 붙인다 (학생 수보다 여유 있게 쓰는 반) */
+  const pad = (pairs, n) => { const out = pairs.slice(); while (out.length < n) out.push([null, null]); return out; };
+  const need = (n) => Math.ceil(n / 2);
 
   const dec = (p) => { const x = String(p || '').split('|'); return [x[0] || null, x[1] || null]; };
   const enc = (p) => (p[0] || '') + '|' + (p[1] || '');
@@ -82,6 +86,7 @@
         '<label class="row small">한 줄에 짝 <select id="cols">' + [2, 3, 4, 5].map((n) => '<option' + (n === opt.cols ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>개</label>' +
         '<label class="row small"><input type="checkbox" id="mixed"' + (opt.mixed ? ' checked' : '') + '> 남녀 짝 우선</label>' +
         '<label class="row small"><input type="checkbox" id="flip"' + (opt.flip ? ' checked' : '') + '> 교탁에서 보기</label>' +
+        '<span class="row small desk-ctl">책상 <button class="btn sm" id="dMinus">−</button><b id="dN">' + (cur ? cur.pairs.length : Math.max(opt.desks, need(st.length))) + '</b><button class="btn sm" id="dPlus">＋</button>개 <span class="muted">(최소 ' + need(st.length) + ')</span></span>' +
         '<span class="grow"></span>' +
         '<button class="btn primary" id="auto">🎲 자동 배치</button><button class="btn sm" id="seq">🔢 번호순으로 채우기</button></div>' +
         body +
@@ -100,11 +105,27 @@
       $('cols').onchange = () => { opt.cols = +$('cols').value; store.set('scols', opt.cols); const d = cur ? toDraft(M) : null; if (d) d.cols = opt.cols; T.render(); };
       $('mixed').onchange = () => { opt.mixed = $('mixed').checked; store.set('smixed', opt.mixed); };
       $('flip').onchange = () => { opt.flip = $('flip').checked; store.set('sflip', opt.flip); T.render(); };
+      const setDesks = (n) => {
+        n = Math.max(need(st.length), Math.min(40, n));
+        opt.desks = n; store.set('sdesks', n);
+        if (cur) {
+          const d = toDraft(M);
+          if (n > d.pairs.length) d.pairs = pad(d.pairs, n);
+          else {   // 줄일 때는 뒤에서부터 빈 책상만 뺀다
+            for (let i = d.pairs.length - 1; i >= 0 && d.pairs.length > n; i--) if (!d.pairs[i][0] && !d.pairs[i][1]) d.pairs.splice(i, 1);
+            if (d.pairs.length > n) toast('학생이 앉은 책상은 뺄 수 없어요. 먼저 자리를 옮겨 주세요.');
+          }
+          pick = null;
+        }
+        T.render();
+      };
+      $('dMinus').onclick = () => setDesks((cur ? cur.pairs.length : Math.max(opt.desks, need(st.length))) - 1);
+      $('dPlus').onclick = () => setDesks((cur ? cur.pairs.length : Math.max(opt.desks, need(st.length))) + 1);
       $('auto').onclick = async () => {
         if (!st.length) return toast('명단이 없어요.');
         if (sv && !isDraft && !(await ask(monthLabel(M) + ' 자리가 이미 저장돼 있어요.\n새로 배치해 볼까요? (저장을 눌러야 바뀌어요)', '새로 배치'))) return;
         const r = Seating.makeSeating(stuList(), hist, { preferMixed: opt.mixed });
-        drafts[M] = { pairs: r.pairs, cols: opt.cols }; pick = null;
+        drafts[M] = { pairs: pad(r.pairs, Math.max(opt.desks, need(st.length))), cols: opt.cols }; pick = null;
         T.render();
         SFX.ding();
         toast(r.perfect ? '조건을 모두 지키는 자리를 찾았어요! 마음에 들면 저장해요.' : '조건을 모두 지키는 자리가 없어서, 가장 적게 어긴 자리를 골랐어요. 빨간 짝을 확인해 주세요.', 3500);
@@ -113,7 +134,7 @@
         if (cur && !(await ask('지금 자리를 지우고 번호순으로 채울까요?', '채우기'))) return;
         const ids = st.map((s) => s.sid), pairs = [];
         for (let i = 0; i < ids.length; i += 2) pairs.push([ids[i], ids[i + 1] || null]);
-        drafts[M] = { pairs, cols: opt.cols }; pick = null; T.render();
+        drafts[M] = { pairs: pad(pairs, Math.max(opt.desks, need(st.length))), cols: opt.cols }; pick = null; T.render();
       };
       if (!cur) return;
       // 자리 바꾸기
@@ -136,7 +157,7 @@
       };
       if ($('save')) $('save').onclick = async () => {
         const d = drafts[M]; if (!d) return;
-        const pairs = d.pairs.map((p) => (p[0] ? p : [p[1], null])).filter((p) => p[0]).map(enc);
+        const pairs = d.pairs.map((p) => (p[0] ? p : [p[1], null])).map(enc);   // 빈 책상('|')도 그대로 남겨 교실 모양을 기억한다
         const bad = Seating.checkPairs(d.pairs, stuList(), hist).filter((c) => c.why).length;
         if (bad && !(await ask('조건을 어긴 짝이 ' + bad + '곳 있어요. 그래도 저장할까요?', '저장'))) return;
         await T.save('seats/' + M, { cols: d.cols, pairs, at: Date.now() }, monthLabel(M) + ' 자리를 저장했어요.');
