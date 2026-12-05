@@ -110,6 +110,26 @@ t('매일 보드: 기록 있는 날마다 1칸', () => {
   assert.strictEqual(C.studentRate(boards, { h: { s01: { d: true } } }, days, 's01', '2027-03'), 67);
 });
 
+t('하루 점수: 체크 10점 만점 + 보너스, 누적', () => {
+  const boards = { m: { kind: 'hw', daily: true }, h: { kind: 'hw', date: '2027-03-02', month: '2027-03' }, x: { kind: 'hw', date: '2027-03-03', month: '2027-03' } };
+  const days = { m: { '2027-03-02': { s01: { d: true }, s02: { d: true } } } };
+  const checks = { h: { s01: { d: true } } };
+  const roster = { s01: { name: '가' }, s02: { name: '나' }, s03: { name: '다' } };
+  const groups = { g1: { name: 'A', members: { s01: true, s02: true } }, g2: { name: 'B', members: { s03: true } } };
+  const bonus = { '2027-03-02': { b1: { s: 's03', pts: 3, why: '착한 일' }, b2: { g: 'g1', pts: 1, why: '정리정돈' } } };
+  const r = C.dayScores(boards, checks, days, groups, roster, bonus['2027-03-02'], '2027-03-02');
+  const A = r.find((x) => x.gid === 'g1'), Bg = r.find((x) => x.gid === 'g2');
+  // A: 우유 2/2 + 과제 1/2 = 3/4 → 7.5 + 보너스 1 = 8.5 / B: 0/2 → 0 + 3 = 3
+  assert.strictEqual(A.check, 7.5); assert.strictEqual(A.total, 8.5); assert.strictEqual(Bg.total, 3); assert.strictEqual(r[0].gid, 'g1');
+  const mo = C.monthScores(boards, checks, days, groups, roster, bonus, '2027-03');
+  assert.deepStrictEqual(mo.days, ['2027-03-02', '2027-03-03']);   // 3일 보드는 아무도 안 했어도 검사 날짜라 들어감
+  assert.strictEqual(mo.rows.find((x) => x.gid === 'g1').total, 8.5);
+});
+t('보드 순서', () => {
+  const l = [{ created: 1 }, { created: 3 }, { order: 1, created: 0 }, { order: -1, created: 2 }].sort(C.boardSort);
+  assert.deepStrictEqual(l.map((x) => x.created), [2, 0, 3, 1]);
+});
+
 console.log('④ 보안 규칙');
 t('database.rules.json 파싱', () => { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')); });
 

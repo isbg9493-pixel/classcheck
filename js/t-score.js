@@ -1,77 +1,163 @@
 /**
- * 교사 화면 ② 모둠 점수
- *   - 기준 달(T.M)의 모둠별 달성률을 실시간 계산 (선생님 화면에만 보임)
- *   - [학생에게 공개] → pub/{달}에 그 순간 점수를 올리고 months/{달}/reveal = true
- *     공개 뒤 점수가 바뀌면 "다시 공개" 버튼이 뜬다 (학생 화면은 공개한 순간의 점수를 본다)
- *   - [큰 화면 발표] → 꼴찌부터 한 모둠씩 두구두구 공개
- *   - [엑셀(CSV)] → 학생×보드 체크표 내려받기
- * 점수 = (모둠원이 채운 체크 칸 수) ÷ (채워야 할 칸 수). 과제 1칸, 통신문은 항목 수만큼.
+ * 교사 화면 ② 점수 (매일 발표)
+ *   - [하루] 고른 날짜의 모둠 점수 = 체크 점수(만점 10점: 모둠원이 그날 채운 칸 비율 × 10) + 선생님 보너스
+ *       · 그날 보드 = 검사 날짜가 그날인 보드 + 그날 기록이 있는 매일 보드(우유·잔반)
+ *       · 🎁 보너스: 모둠 또는 학생에게 정리정돈·착한 일·발표 참여 등 +점 (학생 보너스는 그 학생 모둠에 더함)
+ *       · [📣 학생에게 발표] → pub/{날짜}에 그 순간 점수를 올림 (학생 화면 🏆 우리 모둠)
+ *       · [🖥 큰 화면 발표] → 꼴찌부터 한 모둠씩 두구두구
+ *   - [누적] 그 달 하루 점수의 합 → [📣 누적 발표] pub/{YYYY-MM}
+ *   - [📥 CSV] 학생×보드 체크표 + 날짜별 모둠 점수
+ * 학생은 남의 체크를 못 읽으므로, 점수는 이 화면(교사 기기)이 계산해서 pub에 올려야만 학생이 본다.
  */
 (function () {
   'use strict';
-  const pubRows = (rows) => rows.map((r) => ({ gid: r.gid, name: r.name, rate: r.rate, got: r.got, max: r.max, rank: r.rank, members: r.members }));
-  const same = (a, b) => JSON.stringify(arr(a).map((r) => [r.gid, r.rate, r.name])) === JSON.stringify(arr(b).map((r) => [r.gid, r.rate, r.name]));
+  let view = 'day', day = todayStr();
+  const REASONS = [['🧹', '정리정돈'], ['😇', '착한 일'], ['🙋', '발표 참여'], ['🤝', '협동'], ['🧘', '바른 자세'], ['📚', '독서']];
+  const medal = (r) => (r <= 3 ? ['🥇', '🥈', '🥉'][r - 1] : r + '등');
+  const bonusTxt = (x) => (x.s ? T.name(x.s) + ' ' : '') + x.why + ' ' + (x.pts > 0 ? '+' : '') + x.pts;
+  /** 학생에게 보낼 모양 (이름·점수·보너스 이유만) */
+  const pubRows = (rows) => rows.map((r) => {
+    const o = { gid: r.gid, name: r.name, total: r.total, rank: r.rank, members: r.members };
+    if (r.check != null) o.check = r.check;
+    if (r.bonusPts) o.bonusPts = r.bonusPts;
+    if (r.bonus && r.bonus.length) o.bonus = r.bonus.map(bonusTxt);
+    if (r.days != null) o.days = r.days;
+    return o;
+  });
+  const same = (a, b) => JSON.stringify(arr(a).map((r) => [r.gid, r.total])) === JSON.stringify(arr(b).map((r) => [r.gid, r.total]));
 
   T.pages.score = {
     render(el) {
-      const M = T.M, groups = T.groups(M);
-      // 이 달에 들어가는 보드: 날짜가 이 달인 보드 + 이 달에 체크 기록이 있는 매일 보드
-      const boards = Object.keys(T.d.boards || {}).filter((b) => T.d.boards[b].daily
-        ? Object.keys(((T.d.days || {})[b]) || {}).some((d) => d.slice(0, 7) === M) : T.d.boards[b].month === M);
+      const M = day.slice(0, 7), groups = T.groups(M);
+      const head = '<div class="row"><h2 class="grow">🏆 점수</h2>' +
+        '<div class="seg"><button data-v="day" class="' + (view === 'day' ? 'on' : '') + '">📅 하루</button><button data-v="month" class="' + (view === 'month' ? 'on' : '') + '">🗓️ ' + esc(monthLabel(M).replace(/^\d+년 /, '')) + ' 누적</button></div>' +
+        '<input type="date" id="sday" value="' + day + '"></div>';
       if (!Object.keys(groups).length) {
-        el.innerHTML = '<div class="card empty"><b>🧩</b>' + esc(monthLabel(M)) + ' 모둠이 아직 없어요.<br><b>명단·모둠</b>에서 모둠을 정하거나, <b>자리 배치</b>에서 자리로 모둠을 만들 수 있어요.<br><br>' +
-          '<button class="btn primary" id="goR">모둠 정하러 가기</button></div>';
-        $('goR').onclick = () => T.go('roster'); return;
+        el.innerHTML = '<div class="card">' + head + '<div class="empty"><b>🧩</b>' + esc(monthLabel(M)) + ' 모둠이 아직 없어요.<br><b>명단·모둠</b>에서 모둠을 정하거나, <b>자리 배치</b>에서 자리로 모둠을 만들 수 있어요.<br><br>' +
+          '<button class="btn primary" id="goR">모둠 정하러 가기</button></div></div>';
+        wireHead(); $('goR').onclick = () => T.go('roster'); return;
       }
-      const rows = calcScores(T.d.boards, T.d.checks, groups, T.d.roster, M, T.d.days);
-      const reveal = ((T.d.months || {})[M] || {}).reveal === true;
-      const pub = (T.d.pub || {})[M];
-      const changed = reveal && pub && !same(pub.rows, pubRows(rows));
-      // 학생 한 명씩
-      const stuRate = (sid) => studentRate(T.d.boards, T.d.checks, T.d.days, sid, M) || 0;
+      if (view === 'month') return monthView(el, head, groups, M);
 
-      el.innerHTML =
-        '<div class="card">' +
-        '<div class="row"><h2 class="grow">🏆 ' + esc(monthLabel(M)) + ' 모둠 점수</h2>' +
-        (reveal ? '<span class="chip ok">📣 학생에게 공개 중</span>' : '<span class="chip">🔒 비공개 (선생님만 보여요)</span>') + '</div>' +
-        '<p class="muted small">이 달 보드 ' + boards.length + '개 기준 · 점수 = 모둠원이 체크를 다 한 비율 (매일 보드는 기록이 있는 날마다 1칸)' + (boards.length ? '' : ' — 아직 이 달 보드가 없어요') + '</p>' +
+      const bonusDay = (T.d.bonus || {})[day] || {};
+      const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, bonusDay, day);
+      const bids = dayBoards(T.d.boards, T.d.days, day);
+      const pub = (T.d.pub || {})[day];
+      const changed = pub && !same(pub.rows, rows);
+      const isToday = day === todayStr();
+      el.innerHTML = '<div class="card">' + head +
+        '<p class="muted small">' + esc(day) + (isToday ? ' (오늘)' : '') + ' · 체크 점수 만점 10점 + 선생님 보너스 · 이날 보드: ' +
+        (bids.length ? bids.map((b) => '<span class="chip">' + esc(T.d.boards[b].emoji || '') + ' ' + esc(T.d.boards[b].title) + '</span>').join(' ') : '없음 (보드의 검사 날짜가 이날이어야 들어가요)') + '</p>' +
         '<div class="row tools noprint">' +
-        (reveal ? (changed ? '<button class="btn warn" id="repub">🔄 바뀐 점수로 다시 공개</button>' : '') + '<button class="btn" id="hide">🔒 공개 취소</button>'
-          : '<button class="btn primary" id="pubB">📣 학생에게 공개</button>') +
-        '<button class="btn" id="show">🖥 큰 화면으로 발표</button><span class="grow"></span><button class="btn ghost sm" id="csv">📥 엑셀(CSV)</button></div>' +
-        (changed ? '<p class="small warn-text">공개한 뒤 점수가 바뀌었어요. 학생 화면은 아직 예전 점수예요.</p>' : '') +
+        '<button class="btn warn" id="bon">🎁 보너스 주기</button>' +
+        (pub ? (changed ? '<button class="btn primary" id="pubB">🔄 바뀐 점수로 다시 발표</button>' : '<span class="chip ok">📣 학생에게 발표됨</span>') + '<button class="btn sm" id="hide">발표 취소</button>'
+          : '<button class="btn primary" id="pubB">📣 학생에게 발표</button>') +
+        '<button class="btn" id="show">🖥 큰 화면 발표</button><span class="grow"></span><button class="btn ghost sm" id="csv">📥 CSV</button></div>' +
+        (changed ? '<p class="small warn-text">발표한 뒤 점수가 바뀌었어요. 학생 화면은 아직 예전 점수예요.</p>' : '') +
         '<div class="score-list">' + rows.map((r) => {
           const mem = Object.keys((groups[r.gid] || {}).members || {}).filter((s) => T.d.roster[s] && T.d.roster[s].active !== false)
             .sort((a, b) => T.d.roster[a].no - T.d.roster[b].no);
-          return '<div class="score-row"><span class="rk">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank + '등') + '</span>' +
-            '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">' + r.got + '/' + r.max + '칸</span></div>' +
-            '<div class="bar"><i style="width:' + r.rate + '%"></i></div>' +
-            '<div class="mem">' + mem.map((s) => { const p = stuRate(s); return '<span class="chip ' + (p === 100 ? 'ok' : p < 50 ? 'bad' : '') + '">' + esc(T.name(s)) + ' ' + p + '%</span>'; }).join('') + '</div></div>' +
-            '<b class="rate">' + r.rate + '%</b></div>';
+          return '<div class="score-row"><span class="rk">' + medal(r.rank) + '</span>' +
+            '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">체크 ' + r.got + '/' + r.max + '칸 → <b>' + r.check + '점</b>' + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span>' +
+            '<button class="btn sm ghost noprint" data-bg="' + r.gid + '">🎁 +</button></div>' +
+            '<div class="bar"><i style="width:' + (r.max ? r.got / r.max * 100 : 0) + '%"></i></div>' +
+            '<div class="mem">' + mem.map((s) => { const c = studentDay(T.d.boards, T.d.checks, T.d.days, s, day); const p = c.max ? Math.round(c.got / c.max * 100) : null;
+              return '<span class="chip ' + (p === 100 ? 'ok' : p != null && p < 50 ? 'bad' : '') + '">' + esc(T.name(s)) + (p == null ? '' : ' ' + p + '%') + '</span>'; }).join('') + '</div>' +
+            (r.bonus.length ? '<div class="mem bon">' + r.bonus.map((x) => '<span class="chip warn">' + esc(bonusTxt(x)) + '<button class="x noprint" data-del="' + x.id + '" title="지우기">✕</button></span>').join('') + '</div>' : '') +
+            '</div><b class="rate">' + r.total + '<small>점</small></b></div>';
         }).join('') + '</div></div>';
 
-      const publish = () => T.upd('', { ['pub/' + M]: { at: Date.now(), rows: pubRows(rows) }, ['months/' + M + '/reveal']: true }, '학생 화면에 공개했어요! (🏆 우리 모둠 탭)');
-      if ($('pubB')) $('pubB').onclick = async () => { if (await ask(monthLabel(M) + ' 모둠 점수를 학생들에게 공개할까요?', '공개')) publish(); };
-      if ($('repub')) $('repub').onclick = publish;
-      if ($('hide')) $('hide').onclick = () => T.upd('', { ['pub/' + M]: null, ['months/' + M + '/reveal']: false }, '다시 비공개로 바꿨어요.');
-      $('show').onclick = () => stage(rows, reveal, publish);
+      wireHead();
+      $('bon').onclick = () => bonusModal(null);
+      el.querySelectorAll('[data-bg]').forEach((b) => { b.onclick = () => bonusModal(b.dataset.bg); });
+      el.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => T.save('bonus/' + day + '/' + b.dataset.del, null, '보너스를 지웠어요.'); });
+      const publish = () => T.save('pub/' + day, { at: Date.now(), kind: 'day', rows: pubRows(rows) }, '학생 화면에 발표했어요! (🏆 우리 모둠)');
+      if ($('pubB')) $('pubB').onclick = publish;
+      if ($('hide')) $('hide').onclick = () => T.save('pub/' + day, null, '발표를 취소했어요.');
+      $('show').onclick = () => stage(rows, esc(Number(day.slice(5, 7)) + '월 ' + Number(day.slice(8)) + '일'), !pub, publish);
       $('csv').onclick = () => exportCSV(M);
     }
   };
 
+  function wireHead() {
+    document.querySelectorAll('#p-score .seg button').forEach((b) => { b.onclick = () => { view = b.dataset.v; T.render(); }; });
+    $('sday').onchange = () => { day = $('sday').value || todayStr(); T.render(); };
+  }
+
+  function monthView(el, head, groups, M) {
+    const r = monthScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus, M);
+    const pub = (T.d.pub || {})[M];
+    const changed = pub && !same(pub.rows, r.rows);
+    el.innerHTML = '<div class="card">' + head +
+      '<p class="muted small">' + esc(monthLabel(M)) + ' 하루 점수의 합 · 점수가 있는 날 ' + r.days.length + '일</p>' +
+      '<div class="row tools noprint">' +
+      (pub ? (changed ? '<button class="btn primary" id="pubM">🔄 바뀐 누적 다시 발표</button>' : '<span class="chip ok">📣 누적 발표됨</span>') + '<button class="btn sm" id="hideM">발표 취소</button>'
+        : '<button class="btn primary" id="pubM">📣 누적 점수 학생에게 발표</button>') +
+      '<button class="btn" id="showM">🖥 큰 화면 발표</button><span class="grow"></span><button class="btn ghost sm" id="csv">📥 CSV</button></div>' +
+      '<div class="score-list">' + r.rows.map((x) => '<div class="score-row"><span class="rk">' + medal(x.rank) + '</span><div class="grow"><b class="gname">' + esc(x.name) + '</b>' +
+        '<p class="muted small" style="margin:4px 0 0">체크 ' + x.check + '점 + 보너스 ' + x.bonusPts + '점 · ' + x.days + '일</p></div><b class="rate">' + x.total + '<small>점</small></b></div>').join('') + '</div>' +
+      (r.days.length ? '<h3 class="sub">날짜별</h3><div class="row">' + r.days.map((d) => '<button class="tab' + ((T.d.pub || {})[d] ? ' done' : '') + '" data-d="' + d + '">' + esc(d.slice(5).replace('-', '/')) + '</button>').join('') + '</div><p class="small muted">✓ = 학생에게 발표한 날 · 누르면 그날 점수로 가요</p>' : '') +
+      '</div>';
+    wireHead();
+    el.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { day = b.dataset.d; view = 'day'; T.render(); }; });
+    const publish = () => T.save('pub/' + M, { at: Date.now(), kind: 'month', rows: pubRows(r.rows) }, monthLabel(M) + ' 누적 점수를 발표했어요!');
+    if ($('pubM')) $('pubM').onclick = publish;
+    if ($('hideM')) $('hideM').onclick = () => T.save('pub/' + M, null, '누적 발표를 취소했어요.');
+    $('showM').onclick = () => stage(r.rows, esc(monthLabel(M)) + ' 누적', !pub, publish);
+    $('csv').onclick = () => exportCSV(M);
+  }
+
+  /* ---------- 보너스 주기 ---------- */
+  function bonusModal(gid) {
+    const M = day.slice(0, 7), groups = T.groups(M);
+    const gids = Object.keys(groups).sort((a, b) => (+a.slice(1) || 0) - (+b.slice(1) || 0));
+    let tgt = gid ? { g: gid } : null, why = '', pts = 1;
+    const st = T.students();
+    const m = T.modal('<h3>🎁 보너스 주기 <small class="muted">' + esc(day) + '</small></h3>' +
+      '<div class="field"><span>누구에게? (모둠 전체 또는 학생 — 학생 보너스는 그 학생 모둠 점수에 더해져요)</span>' +
+      '<div class="row tg">' + gids.map((g) => '<button class="btn sm" data-g="' + g + '">🧩 ' + esc(groups[g].name || g) + '</button>').join('') + '</div>' +
+      '<div class="row tg" style="margin-top:6px">' + st.map((s) => '<button class="btn sm ghost" data-s="' + s.sid + '">' + s.no + ' ' + esc(s.name) + '</button>').join('') + '</div></div>' +
+      '<div class="field"><span>이유</span><div class="row rs">' + REASONS.map(([e, t]) => '<button class="btn sm" data-w="' + e + ' ' + t + '">' + e + ' ' + t + '</button>').join('') +
+      '<input id="wc" maxlength="16" placeholder="직접 쓰기" style="width:140px"></div></div>' +
+      '<div class="field"><span>점수</span><div class="seg" id="pt">' + [-1, 1, 2, 3, 5].map((n) => '<button data-p="' + n + '">' + (n > 0 ? '+' : '') + n + '</button>').join('') + '</div></div>' +
+      '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn warn" id="ok">주기</button></div>', 'wide');
+    const draw = () => {
+      m.querySelectorAll('[data-g]').forEach((b) => b.classList.toggle('on', !!tgt && tgt.g === b.dataset.g));
+      m.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', !!tgt && tgt.s === b.dataset.s));
+      m.querySelectorAll('[data-w]').forEach((b) => b.classList.toggle('on', b.dataset.w === why));
+      m.querySelectorAll('#pt button').forEach((b) => b.classList.toggle('on', +b.dataset.p === pts));
+    };
+    m.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { tgt = { g: b.dataset.g }; draw(); }; });
+    m.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { tgt = { s: b.dataset.s }; draw(); }; });
+    m.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { why = b.dataset.w; m.querySelector('#wc').value = ''; draw(); }; });
+    m.querySelector('#wc').oninput = (e) => { why = e.target.value.trim(); draw(); };
+    m.querySelectorAll('#pt button').forEach((b) => { b.onclick = () => { pts = +b.dataset.p; draw(); }; });
+    draw();
+    m.querySelector('#ok').onclick = async () => {
+      if (!tgt) return toast('모둠이나 학생을 골라 주세요.');
+      if (!why) return toast('이유를 골라 주세요.');
+      if (tgt.s && !gids.some((g) => ((groups[g] || {}).members || {})[tgt.s])) return toast(T.name(tgt.s) + ' 학생은 이 달 모둠이 없어서 점수에 안 들어가요. 모둠을 먼저 정해 주세요.');
+      const v = Object.assign({ pts, why: why.slice(0, 20), at: Date.now() }, tgt);
+      await T.save('bonus/' + day + '/x' + Date.now().toString(36), v, (tgt.g ? (groups[tgt.g].name || '') : T.name(tgt.s)) + ' ' + why + ' ' + (pts > 0 ? '+' : '') + pts + '점!');
+      SFX.play(pts > 0 ? 'fanfare' : 'none'); if (pts < 0) SFX.undo();
+      tgt = gid ? { g: gid } : null; draw();   // 창은 열어 둔다 (여러 명에게 연달아 줄 수 있게)
+    };
+  }
+
   /** 큰 화면 발표: 꼴찌부터 한 모둠씩 */
-  function stage(rows, reveal, publish) {
+  function stage(rows, label, canPub, publish) {
     const order = rows.slice().reverse();
     let shown = 0;
-    const m = T.modal('<div class="stage"><h2 class="jua">🏆 ' + esc(monthLabel(T.M)) + ' 모둠 점수 발표</h2><div class="stage-list" id="sl"></div>' +
-      '<div class="row end"><button class="btn ghost" data-close>닫기</button>' + (reveal ? '' : '<button class="btn" id="sp">📣 학생에게도 공개</button>') +
+    const m = T.modal('<div class="stage"><h2 class="jua">🏆 ' + label + ' 모둠 점수</h2><div class="stage-list" id="sl"></div>' +
+      '<div class="row end"><button class="btn ghost" data-close>닫기</button>' + (canPub ? '<button class="btn" id="sp">📣 학생에게도 발표</button>' : '') +
       '<button class="btn primary big" id="nx">두구두구… ▶</button></div></div>', 'wide stage-modal');
     const draw = () => {
       m.querySelector('#sl').innerHTML = rows.map((r) => {
-        const i = order.indexOf(r), on = i < shown;
-        return '<div class="st-row' + (on ? ' on pop' : '') + '"><span class="rk">' + (on ? (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank + '등') : '?') + '</span>' +
-          '<b class="grow">' + (on ? esc(r.name) : '…') + '</b>' + (on ? '<span class="mem small">' + r.members.map(esc).join(' · ') + '</span>' : '') +
-          '<b class="rate">' + (on ? r.rate + '%' : '') + '</b></div>';
+        const on = order.indexOf(r) < shown;
+        return '<div class="st-row' + (on ? ' on pop' : '') + '"><span class="rk">' + (on ? medal(r.rank) : '?') + '</span>' +
+          '<div class="grow"><b>' + (on ? esc(r.name) : '…') + '</b>' + (on ? '<div class="mem small">' + r.members.map(esc).join(' · ') + '</div>' +
+          (r.bonus && r.bonus.length ? '<div class="mem small">🎁 ' + r.bonus.map((x) => esc(bonusTxt(x))).join(' · ') + '</div>' : '') : '') + '</div>' +
+          '<b class="rate">' + (on ? r.total + '점' : '') + '</b></div>';
       }).join('');
       const nx = m.querySelector('#nx');
       nx.textContent = shown >= order.length ? '🎉 끝!' : shown === order.length - 1 ? '1등 공개! ▶' : '두구두구… ▶';
@@ -85,10 +171,10 @@
     draw();
   }
 
-  /** 기준 달 체크표를 CSV로 (엑셀에서 열림) */
+  /** 그 달 체크표 + 날짜별 모둠 점수를 CSV로 (엑셀에서 열림) */
   function exportCSV(M) {
     const all = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]));
-    const cols = [];   // {head, get(sid) → 'O'|''}
+    const cols = [];   // {head, get(sid)}
     all.filter((b) => !b.daily && b.month === M).sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((b) => {
       const c = (sid) => ((T.d.checks || {})[b.bid] || {})[sid] || {};
       const it = boardItems(b);
@@ -107,6 +193,12 @@
     T.students().forEach((s) => {
       const r = studentRate(T.d.boards, T.d.checks, T.d.days, s.sid, M);
       rows.push([s.no, s.name, gOf[s.sid] || ''].concat(cols.map((c) => c.get(s.sid)), [r == null ? '' : r]));
+    });
+    // 아래에 날짜별 모둠 점수
+    rows.push([]); rows.push(['날짜', '모둠', '체크 점수', '보너스', '합계', '보너스 내역']);
+    scoreDays(T.d.boards, T.d.days, T.d.bonus, M).forEach((d) => {
+      dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, (T.d.bonus || {})[d], d).forEach((x) =>
+        rows.push([d, x.name, x.check, x.bonusPts, x.total, x.bonus.map(bonusTxt).join(' / ')]));
     });
     download((T.d.meta.name || '체크보드') + '_' + M + '.csv', toCSV(rows), 'text/csv;charset=utf-8');
   }

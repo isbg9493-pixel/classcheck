@@ -233,7 +233,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await db.client('stuUID1').get('proofs/' + hw + '/s02').catch(() => { denied = true; });
   ok(denied, '다른 학생 증빙은 못 읽음');
   click(sw, '#tabs .tab[data-t="team"]'); await tick(40);
-  ok(/선생님이 공개할 때/.test(sw.document.getElementById('view').textContent), '공개 전엔 점수 안 보임');
+  ok(/선생님이 발표할 때/.test(sw.document.getElementById('view').textContent), '공개 전엔 점수 안 보임');
   ok(sw.document.querySelectorAll('.mate').length === 4, '우리 모둠 친구 4명 보임');
 
   console.log('⑤ 교사 대리 체크·증빙 보기·마감');
@@ -258,23 +258,48 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await db.client('stuUID1').set('checks/' + hw + '/s01', { d: false, at: 2 }).catch(() => { denied = true; });
   ok(denied, '마감 보드는 학생이 못 바꿈');
 
-  console.log('⑥ 모둠 점수 공개');
+  console.log('⑥ 보드 순서·하루 점수·보너스·발표');
+  tw.T.go('boards'); await tick(60);
+  const firstTab = () => tw.document.querySelector('#p-boards .tab[data-b]').dataset.b;
+  click(tw, '#p-boards .tab[data-b="' + milk + '"]'); await tick(60);
+  const before = firstTab();
+  // 우유를 맨 앞으로 (◀ 여러 번)
+  for (let k = 0; k < 3; k++) { if (!tw.document.getElementById('mvL').disabled) { click(tw, '#mvL'); await tick(60); } }
+  ok(firstTab() === milk && db.data.boards[milk].order === 0, '◀로 우유 보드를 맨 앞으로 (order 저장)');
+  sw.document.querySelector('#tabs .tab[data-t="team"]').click(); await tick(60);
+  ok(sw.document.querySelector('#tabs .tab').dataset.t === milk, '학생 탭도 같은 순서');
   tw.T.go('score'); await tick(60);
-  ok(tw.document.querySelectorAll('.score-row').length === 3, '모둠 3줄');
-  ok(/보드 3개/.test(tw.document.getElementById('p-score').textContent), '이 달 보드 3개 (매일 보드 포함)');
-  click(tw, '#pubB'); await confirmAsk(tw); await tick(80);
-  ok(db.data.months[M].reveal === true && db.data.pub[M].rows.length === 3, '공개됨 (pub ' + M + ')');
+  ok(tw.document.querySelectorAll('.score-row').length === 3, '모둠 3줄 (오늘)');
+  ok(/수학 익힘책/.test(tw.document.getElementById('p-score').textContent) && /우유/.test(tw.document.getElementById('p-score').textContent), '오늘 보드: 과제·우유·통신문');
+  // 보너스: 학생 1명 + 모둠 1개
+  click(tw, '#bon'); await tick();
+  click(tw, '.modal [data-s="s04"]'); click(tw, '.modal [data-w="🙋 발표 참여"]'); click(tw, '.modal #pt [data-p="2"]'); click(tw, '.modal #ok'); await tick(80);
+  click(tw, '.modal [data-g="g2"]'); click(tw, '.modal [data-w="🧹 정리정돈"]'); click(tw, '.modal #pt [data-p="1"]'); click(tw, '.modal #ok'); await tick(80);
+  tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove()); await tick(60);
+  const bon = Object.values(db.data.bonus[today]);
+  ok(bon.length === 2 && bon.some((x) => x.s === 's04' && x.pts === 2), '보너스 2개 저장 (학생 +2, 모둠 +1)');
+  ok(tw.document.querySelectorAll('#p-score .chip.warn').length === 2, '보너스가 모둠 줄에 보임');
+  click(tw, '#pubB'); await tick(80);
+  ok(db.data.pub[today] && db.data.pub[today].rows.length === 3, '오늘 점수 발표 (pub/' + today + ')');
   click(sw, '#tabs .tab[data-t="team"]'); await tick(60);
-  ok(sw.document.querySelectorAll('.rank li').length === 3, '학생 화면에 순위 3줄');
+  ok(/오늘 모둠 점수/.test(sw.document.getElementById('view').textContent) && sw.document.querySelectorAll('.rank li').length === 3, '학생 화면: 오늘 점수 3줄');
+  ok(/발표 참여 \+2/.test(sw.document.getElementById('view').textContent), '학생 화면에 보너스 이유');
   ok(sw.document.querySelector('.rank li.mine') != null, '우리 모둠 강조');
-  // 공개 뒤 점수 바뀜 → 다시 공개 버튼
   click(tw, '#p-score #show'); await tick(); click(tw, '.modal #nx'); await tick(1100);
-  ok(tw.document.querySelectorAll('.st-row.on').length === 1, '발표: 한 모둠 공개');
+  ok(tw.document.querySelectorAll('.st-row.on').length === 1, '큰 화면 발표: 한 모둠 공개');
   tw.document.querySelector('.modal-bg').click(); await tick();
-  await tw.T.FB.set('checks/' + notice + '/s05', { i: { i1: true }, at: 5, by: 't' }); await tick(80);
-  ok(tw.document.getElementById('repub') != null, '점수가 바뀌면 "다시 공개" 버튼');
+  await tw.T.FB.set('checks/' + notice + '/s05', { i: { i1: true, i2: true, i3: true }, at: 5, by: 't' }); await tick(80);
+  ok(/다시 발표/.test(tw.document.getElementById('p-score').textContent), '점수가 바뀌면 "다시 발표" 버튼');
+  // 지운 보너스
+  tw.document.querySelector('#p-score [data-del]').click(); await tick(80);
+  ok(Object.keys(db.data.bonus[today]).length === 1, '보너스 지우기');
+  click(tw, '#p-score .seg [data-v="month"]'); await tick(60);
+  ok(/누적/.test(tw.document.getElementById('p-score').textContent) && tw.document.querySelectorAll('#p-score .score-row').length === 3, '이번 달 누적 보기');
+  click(tw, '#pubM'); await tick(80);
+  ok(db.data.pub[M] && db.data.pub[M].kind === 'month', '누적 발표');
+  click(tw, '#p-score .seg [data-v="day"]'); await tick(40);
   click(tw, '#hide'); await tick(80);
-  ok(!db.data.pub || !db.data.pub[M], '공개 취소');
+  ok(!db.data.pub[today], '오늘 발표 취소');
 
   console.log('⑦ 자리 배치');
   tw.T.go('seats'); await tick(60);

@@ -157,8 +157,7 @@
 
   function visibleBoards() {
     return Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]))
-      .filter((b) => !b.archived)
-      .sort((a, b) => (b.daily ? 1 : 0) - (a.daily ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
+      .filter((b) => !b.archived).sort(boardSort);   // 선생님이 정한 순서
   }
   const isDone = (b) => { const c = cellScore(b, S.mine[b.bid]); return c.max > 0 && c.got === c.max; };
 
@@ -299,18 +298,18 @@
     const g = gid && groups[gid];
     const mates = g ? Object.keys(g.members).filter((s) => S.roster[s] && S.roster[s].active !== false)
       .sort((a, b) => S.roster[a].no - S.roster[b].no).map((s) => '<span class="mate' + (s === S.sid ? ' me' : '') + '">' + esc(S.roster[s].name) + '</span>').join('') : '';
-    const reveal = (S.months[m] || {}).reveal === true;
-    const pub = S.pub[m];
+    // 선생님이 발표한 점수: 가장 최근 '하루' 발표(오늘까지) + 이 달 누적 발표
+    const today = todayStr();
+    const dk = Object.keys(S.pub || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k <= today).sort().pop();
+    const list = (title, p) => '<h3 class="sec">' + title + '</h3><ol class="rank">' + arr(p.rows).map((r) =>
+      '<li class="' + (r.gid === gid ? 'mine' : '') + '"><span class="rk">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank + '등') + '</span>' +
+      '<div class="grow"><b class="gn">' + esc(r.name) + '</b>' + (r.bonus ? '<div class="small muted">🎁 ' + arr(r.bonus).map(esc).join(' · ') + '</div>' : '') + '</div>' +
+      '<b class="pts">' + r.total + '점</b></li>').join('') + '</ol>';
     let res = '';
-    if (reveal && pub && pub.rows) {
-      const rows = arr(pub.rows);
-      res = '<h3 class="sec">📣 ' + esc(monthLabel(m)) + ' 모둠 점수</h3><ol class="rank">' + rows.map((r) =>
-        '<li class="' + (r.gid === gid ? 'mine' : '') + '"><span class="rk">' + (r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank + '등') + '</span>' +
-        '<span class="gn">' + esc(r.name) + '</span><span class="bar grow"><i style="width:' + r.rate + '%"></i></span><b>' + r.rate + '%</b></li>').join('') + '</ol>' +
-        '<p class="muted small">점수 = 모둠원이 체크를 다 한 비율이에요.</p>';
-    } else {
-      res = '<div class="secret"><b>🔒</b><p>모둠 점수는 <b>선생님이 공개할 때</b> 볼 수 있어요.<br>모둠 친구들과 함께 체크를 모두 채워 봐요!</p></div>';
-    }
+    if (dk) res += list('📣 ' + (dk === today ? '오늘' : Number(dk.slice(5, 7)) + '월 ' + Number(dk.slice(8)) + '일') + ' 모둠 점수', S.pub[dk]);
+    if (S.pub[m]) res += list('🗓️ ' + esc(monthLabel(m)) + ' 누적', S.pub[m]);
+    if (res) res += '<p class="muted small">체크 점수(만점 10점) + 선생님 보너스예요.</p>';
+    else res = '<div class="secret"><b>🔒</b><p>모둠 점수는 <b>선생님이 발표할 때</b> 볼 수 있어요.<br>모둠 친구들과 함께 오늘 체크를 모두 채워 봐요!</p></div>';
     $('view').innerHTML = '<div class="card fadein">' +
       (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2><div class="mates">' + mates + '</div>'
         : '<p class="muted">' + esc(monthLabel(m)) + ' 모둠이 아직 정해지지 않았어요.</p>') +

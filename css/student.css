@@ -78,3 +78,4 @@
 .proof-view p{margin:4px 0 0}
 .pf-img img,.pf-prev img{max-width:100%;max-height:320px;border-radius:12px;display:block}
 .pf-prev{margin:10px 0}
+.rank .pts{font-size:20px;min-width:64px;text-align:right}

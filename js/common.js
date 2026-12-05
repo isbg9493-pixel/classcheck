@@ -4,7 +4,7 @@
  *  - 화면 도구: $, esc, toast, store, setConn
  *  - 데이터 도구: arr, monthKey, monthLabel, todayStr, pad2, sidOf
  *  - 명단 읽기: parseRoster(글) → [{no, name, g, grp}]
- *  - 모둠 점수: calcScores(...) → 모둠별 달성률 (교사 기기가 계산해서 공개할 때만 pub에 올린다)
+ *  - 모둠 점수: dayScores(하루: 체크 10점 + 보너스) · monthScores(누적) · calcScores(달성률, 옛 방식) — 교사 기기가 계산해서 발표할 때만 pub에 올린다
  *  - 효과: SFX(딩동), FX.confetti()
  *
  * 계산 함수(parseRoster, calcScores 등)는 node 시험(tools/test.js)에서도 불러 쓰므로 DOM을 쓰지 않는다.
@@ -165,7 +165,78 @@
     return max ? Math.round(got / max * 100) : null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, DEFAULT_TYPES, SOUNDS };
+  /** 보드 순서: 선생님이 정한 order(작을수록 앞) → 없으면 새로 만든 것이 앞 (교사·학생 화면 같은 순서) */
+  function boardSort(a, b) {
+    const oa = a.order == null ? 1e9 : a.order, ob = b.order == null ? 1e9 : b.order;
+    return oa - ob || (b.created || 0) - (a.created || 0);
+  }
+
+  /* ---------- 하루 점수 (매일 발표) ---------- */
+  /** 그날 점수에 들어가는 보드: 검사 날짜(date)가 그날인 보통 보드 + 그날 기록이 있는 매일 보드 */
+  function dayBoards(boards, days, day) {
+    return Object.keys(boards || {}).filter((b) => boards[b] && (boards[b].daily ? !!(((days || {})[b] || {})[day]) : boards[b].date === day));
+  }
+  /** 학생 한 명의 그날 칸 */
+  function studentDay(boards, checks, days, sid, day) {
+    let got = 0, max = 0;
+    dayBoards(boards, days, day).forEach((b) => {
+      const c = boards[b].daily ? { got: ((((days[b] || {})[day] || {})[sid] || {}).d === true) ? 1 : 0, max: 1 } : cellScore(boards[b], ((checks || {})[b] || {})[sid]);
+      got += c.got; max += c.max;
+    });
+    return { got, max };
+  }
+  /**
+   * 그날 모둠 점수 = 체크 점수(만점 10점: 모둠원이 그날 채운 칸 비율 × 10) + 선생님 보너스
+   *  - 체크 점수는 비율이라 모둠 인원이 달라도 공정하다
+   *  - 보너스: bonus/{날짜}/{id} = {g: 모둠, pts, why} 또는 {s: 학생, pts, why} → 학생 보너스는 그 학생 모둠에 더한다
+   * @param groups 그날이 속한 달의 모둠 (months/{달}/groups)
+   */
+  function dayScores(boards, checks, days, groups, roster, bonusDay, day) {
+    const gOf = {};
+    Object.keys(groups || {}).forEach((g) => Object.keys((groups[g] || {}).members || {}).forEach((s) => { gOf[s] = g; }));
+    const rows = Object.keys(groups || {}).map((gid) => {
+      const g = groups[gid] || {};
+      const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
+      let got = 0, max = 0;
+      sids.forEach((s) => { const c = studentDay(boards, checks, days, s, day); got += c.got; max += c.max; });
+      const check = max ? Math.round(got / max * 100) / 10 : 0;
+      const bonus = [];
+      Object.keys(bonusDay || {}).forEach((id) => { const x = bonusDay[id]; if (x && (x.g === gid || (x.s && gOf[x.s] === gid))) bonus.push(Object.assign({ id }, x)); });
+      const bonusPts = bonus.reduce((n, x) => n + (Number(x.pts) || 0), 0);
+      return { gid, name: g.name || gid, members: sids.map((s) => roster[s].name), got, max, check, bonus, bonusPts, total: Math.round((check + bonusPts) * 10) / 10 };
+    });
+    return rank(rows);
+  }
+  function rank(rows) {
+    rows.sort((a, b) => b.total - a.total || String(a.name).localeCompare(String(b.name), 'ko'));
+    rows.forEach((r, i) => { r.rank = i && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1; });
+    return rows;
+  }
+  /** 점수가 생긴 날짜들 (그 달) */
+  function scoreDays(boards, days, bonus, month) {
+    const set = {};
+    Object.keys(boards || {}).forEach((b) => {
+      const B = boards[b]; if (!B) return;
+      if (B.daily) Object.keys((days || {})[b] || {}).forEach((d) => { if (d.slice(0, 7) === month) set[d] = 1; });
+      else if (B.date && B.date.slice(0, 7) === month) set[B.date] = 1;
+    });
+    Object.keys(bonus || {}).forEach((d) => { if (d.slice(0, 7) === month) set[d] = 1; });
+    return Object.keys(set).sort();
+  }
+  /** 한 달 누적 = 그 달 하루 점수들의 합 */
+  function monthScores(boards, checks, days, groups, roster, bonus, month) {
+    const dl = scoreDays(boards, days, bonus, month);
+    const acc = {};
+    dl.forEach((d) => dayScores(boards, checks, days, groups, roster, (bonus || {})[d], d).forEach((r) => {
+      const a = acc[r.gid] = acc[r.gid] || { gid: r.gid, name: r.name, members: r.members, check: 0, bonusPts: 0, total: 0, days: 0 };
+      a.check += r.check; a.bonusPts += r.bonusPts; a.total += r.total; a.days += 1;
+    }));
+    Object.keys(groups || {}).forEach((g) => { if (!acc[g]) acc[g] = { gid: g, name: groups[g].name || g, members: [], check: 0, bonusPts: 0, total: 0, days: 0 }; });
+    const rows = Object.values(acc).map((r) => Object.assign(r, { check: Math.round(r.check * 10) / 10, bonusPts: Math.round(r.bonusPts * 10) / 10, total: Math.round(r.total * 10) / 10 }));
+    return { rows: rank(rows), days: dl };
+  }
+
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

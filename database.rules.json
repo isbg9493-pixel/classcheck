@@ -166,6 +166,16 @@
     "seats": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
+    },
+    "bonus": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$day": {
+        ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+        "$id": {
+          ".validate": "newData.hasChildren(['pts', 'why']) && newData.child('pts').isNumber() && newData.child('pts').val() >= -10 && newData.child('pts').val() <= 10 && newData.child('why').isString() && newData.child('why').val().length <= 20"
+        }
+      }
     }
   }
 }

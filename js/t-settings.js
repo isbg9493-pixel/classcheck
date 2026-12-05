@@ -8,7 +8,7 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'seats'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats'];
   const RESET = KEYS.filter((k) => k !== 'types');   // 새 학년 초기화 때 체크 종류(선생님 설정)는 남긴다
 
   T.pages.settings = {

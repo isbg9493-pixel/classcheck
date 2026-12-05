@@ -15,8 +15,7 @@
   let sel = store.get('bsel', null), filter = 'all', showArch = false, day = todayStr();
 
   const list = () => Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]))
-    .filter((b) => showArch || !b.archived)
-    .sort((a, b) => (b.daily ? 1 : 0) - (a.daily ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || (b.created || 0) - (a.created || 0));
+    .filter((b) => showArch || !b.archived).sort(boardSort);   // 선생님이 정한 순서 (◀ ▶)
   const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
   const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid)); return c.max > 0 && c.got === c.max; };
@@ -83,6 +82,7 @@
         '<div class="seg"><button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">모두</button><button data-f="todo" class="' + (filter === 'todo' ? 'on' : '') + '">안 한 학생만</button></div>' +
         '<span class="grow"></span>' +
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
+        '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
         '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
         '<button class="btn sm" id="edit">✏️ 수정</button>' +
@@ -100,6 +100,16 @@
       el.querySelectorAll('.seg button').forEach((x) => { x.onclick = () => { filter = x.dataset.f; T.render(); }; });
       if ($('pfAll')) $('pfAll').onclick = () => proofGallery(b);
       $('big').onclick = () => bigTodo(b);
+      // 순서 바꾸기: 지금 보이는 순서대로 0,1,2… 를 다시 매겨 저장 (학생 화면 탭도 같은 순서)
+      const move = (dir) => {
+        const ids = bs.map((x) => x.bid), i = ids.indexOf(b.bid), j = i + dir;
+        if (j < 0 || j >= ids.length) return;
+        ids[i] = ids[j]; ids[j] = b.bid;
+        const up = {}; ids.forEach((id, n) => { up['boards/' + id + '/order'] = n; T.d.boards[id].order = n; });
+        T.render(); T.upd('', up);
+      };
+      $('mvL').onclick = () => move(-1); $('mvR').onclick = () => move(1);
+      $('mvL').disabled = bs[0].bid === b.bid; $('mvR').disabled = bs[bs.length - 1].bid === b.bid;
       $('close').onclick = () => T.save('boards/' + b.bid + '/closed', !b.closed, b.closed ? '다시 열었어요. 학생이 체크할 수 있어요.' : '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
       $('edit').onclick = () => editor(b);
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
@@ -224,7 +234,7 @@
       '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button></div></div>' +
       '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label></div>' +
       '<div class="field" id="proofBox"><span>증빙 (사진·영상 링크·메모)</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
-      '<label class="field" id="dateBox"><span>날짜 (모둠 점수는 이 날짜의 달로 계산)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
+      '<label class="field" id="dateBox"><span>검사 날짜 (이날 모둠 점수에 들어가요)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div>' +
       '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
@@ -276,6 +286,9 @@
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
         proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: m.querySelector('#bm').value.trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
+      // 순서: 고칠 때는 그대로, 새 보드는 맨 앞
+      if (b.order != null) nb.order = b.order;
+      else if (isNew) nb.order = Math.min(0, ...Object.values(T.d.boards || {}).map((x) => (x.order == null ? 0 : x.order))) - 1;
       if (st.kind === 'notice') {
         const its = items.map((x) => ({ k: x.k, v: String(x.v || '').trim() })).filter((x) => x.v);
         if (!its.length) return toast('통신문 항목을 하나 이상 넣어 주세요.');
