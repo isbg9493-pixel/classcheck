@@ -5,7 +5,8 @@
  * 잔액 칸은 없다. 잔액 = 내 장부(bank/ledger/{sid}) 합계.  (자세한 설계: wonri-engine/PLAN.md §5)
  *
  *   bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on}       누구나 읽기, 교사만 쓰기
- *   bank/ledger/{sid}/{eid}    {app, amt, why, at, day, ref?}                    학생: 자기 것만 읽기 + '적립 한 줄 추가'만
+ *   bank/ledger/{sid}/{eid}    {app, amt, why, at, day, dn, ref?}                학생: 자기 것만 읽기 + '적립 한 줄 추가'만
+ *   bank/ledger/{sid}/u_{eid}  {…, amt: −(그 줄의 amt), undo: eid}  되돌리기 줄 — 체크를 풀면 그 보드로 받은 MKL을 되돌린다(줄마다 한 번)
  *   bank/daily/{sid}/{dn}/{app}  그날 그 앱에서 받은 합                          학생: 자기 것만, 늘리기만(상한까지)
  *       dn = 날 번호 = floor((서버 시각 + 9시간) / 하루). 규칙이 서버 시각(now)과 대조해서, 날짜를 지어내 상한을 피할 수 없다.
  *   bank/shop/{item}           {name, icon, price, stock(0=무제한), period, effect, order, on}   누구나 읽기
@@ -63,12 +64,19 @@
    *  성공하면 ctx.ledger·ctx.daily 에도 바로 반영한다(듣기 결과가 늦게 와도 연달아 적립할 때 틀리지 않게)
    *  돌려줌: { got: 실제 받은 수, reason: 'ok'|'cap'|'dup'|'off'|'denied' }
    */
+  /** ref 로 받은 적립 중 아직 되돌리지 않은 줄 [id, 줄] (perDay 면 오늘 것만) */
+  function activeEntry(ledger, ref, perDay, day) {
+    const L = ledger || {};
+    const hit = Object.keys(L).filter((id) => { const e = L[id]; return e && e.ref === ref && e.amt > 0 && !L['u_' + id] && (!perDay || e.day === day); })
+      .sort((a, b) => (L[b].at || 0) - (L[a].at || 0))[0];
+    return hit ? [hit, L[hit]] : null;
+  }
   async function earn(ctx, app, amt, why, ref, opts) {
     opts = opts || {};
     const a = (ctx.apps || {})[app];
     if (!a || a.on !== true) return { got: 0, reason: 'off' };
     const now = ctx.FB.now(), day = dayOf(new Date(now)), dn = dayNo(now);
-    if (ref && Object.values(ctx.ledger || {}).some((e) => e.ref === ref && (!opts.perDay || e.day === day))) return { got: 0, reason: 'dup' };
+    if (ref && activeEntry(ctx.ledger, ref, opts.perDay, day)) return { got: 0, reason: 'dup' };
     const cur = Number((((ctx.daily || {})[dn]) || {})[app]) || 0;
     const give = Math.min(Number(amt) || 0, a.max, a.cap - cur);
     if (give <= 0) return { got: 0, reason: 'cap' };
@@ -82,8 +90,32 @@
     if (ctx.daily) { ctx.daily[dn] = Object.assign({}, ctx.daily[dn], { [app]: cur + give }); }
     return { got: give, reason: 'ok' };
   }
+  /**
+   * 되돌리기: ref 로 받은 (아직 안 되돌린) 적립 한 줄을 반대 줄 u_{eid} 로 지운다. 잘못 체크했다가 풀 때.
+   * 하루 합계(daily)는 줄이지 않는다 → 껐다 켰다 해도 하루 상한을 넘어 받을 수 없다.
+   * 돌려줌: { back: 되돌린 수, reason: 'ok'|'none'|'denied' }
+   */
+  async function revoke(ctx, ref, opts) {
+    opts = opts || {};
+    const now = ctx.FB.now(), day = dayOf(new Date(now));
+    const hit = activeEntry(ctx.ledger, ref, opts.perDay, day);
+    if (!hit) return { back: 0, reason: 'none' };
+    const [id, e0] = hit;
+    const e = { app: e0.app, amt: -e0.amt, why: ('↩️ 취소: ' + e0.why).slice(0, 40), at: now, day, dn: dayNo(now), ref: e0.ref, undo: id };
+    try { await ctx.FB.update('', { ['bank/ledger/' + ctx.sid + '/u_' + id]: e }); }
+    catch (er) { return { back: 0, reason: 'denied', error: er }; }
+    if (ctx.ledger) ctx.ledger['u_' + id] = e;
+    return { back: e0.amt, reason: 'ok' };
+  }
+  /** 체크보드 한 장의 MKL: 다 채우면 적립, 다 채운 게 풀리면 되돌리기.
+   *  매일 보드(우유·잔반)는 하루 한 번, 한 번짜리 보드(과제·통신문)는 평생 한 번(되돌린 뒤 다시 채우면 다시 받음) */
+  function boardRef(b) { return 'board:' + b.bid + (b.daily ? '' : ':once'); }
+  function boardMKL(ctx, b, done) {
+    return done ? earn(ctx, 'check', 1, (b.emoji || '✅') + ' ' + b.title, boardRef(b), { perDay: !!b.daily })
+      : revoke(ctx, boardRef(b), { perDay: !!b.daily });
+  }
 
   /** 오늘 앱별로 받은 합 */
   const todayByApp = (daily, ms) => (daily || {})[dayNo(ms || Date.now())] || {};
-  root.BANK = { APPS, SPECIAL, SHOP, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn };
+  root.BANK = { APPS, SPECIAL, SHOP, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
 })(typeof window !== 'undefined' ? window : globalThis);

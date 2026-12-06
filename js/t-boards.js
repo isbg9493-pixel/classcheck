@@ -146,11 +146,24 @@
   };
 
   function setChk(b, sid, v) {
+    const full = (x) => { const c = cellScore(b, x); return c.max > 0 && c.got === c.max; };
+    const was = full(chk(b, sid));
     // 바로 보이게 먼저 화면 데이터에 넣고, 저장은 뒤에서
     if (b.daily) { const D = T.d.days = T.d.days || {}; D[b.bid] = D[b.bid] || {}; D[b.bid][day] = D[b.bid][day] || {}; D[b.bid][day][sid] = v; }
     else { T.d.checks = T.d.checks || {}; T.d.checks[b.bid] = T.d.checks[b.bid] || {}; T.d.checks[b.bid][sid] = v; }
     T.render();
-    T.FB.set(chkPath(b, sid), v).catch((e) => toast('저장 실패: ' + (e.code || e.message)));
+    T.FB.set(chkPath(b, sid), v).then(() => {
+      // 선생님이 대신 체크해도 학생과 똑같이 MKL(같은 하루 상한), 풀면 되돌리기. 매일 보드는 '오늘' 칸일 때만
+      const now = full(v);
+      if (now === was || (b.daily && day !== todayStr())) return;
+      const B = T.d.bank = T.d.bank || {};
+      B.ledger = B.ledger || {}; B.ledger[sid] = B.ledger[sid] || {}; B.daily = B.daily || {}; B.daily[sid] = B.daily[sid] || {};
+      BANK.boardMKL({ FB: T.FB, sid, apps: B.apps, daily: B.daily[sid], ledger: B.ledger[sid] }, b, now).then((r) => {
+        if (r.got) toast(T.name(sid) + ' 💰 +' + r.got + ' MKL');
+        else if (r.back) toast(T.name(sid) + ' ↩️ MKL ' + r.back + ' 되돌림');
+        else if (r.reason === 'cap') toast(T.name(sid) + ': 오늘 체크보드 MKL 상한이에요');
+      }, () => {});
+    }, (e) => toast('저장 실패: ' + (e.code || e.message)));
   }
 
   /* ---------- 증빙 보기 ---------- */

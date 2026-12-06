@@ -148,7 +148,11 @@
       S.bank[k] = v || (k === 'goal' ? null : {}); S.bankGot[k] = true;
       if (S.tab === 'mkl' || k === 'ledger') renderAll();
       syncEarn();
-    }, () => { S.bankErr = true; if (S.tab === 'mkl') renderAll(); }));
+    }, () => {
+      // 시즌(bank/season)은 없어도 되는 칸 — 옛 규칙이라 못 읽으면 '시즌 시작 없음'으로 보고 넘어간다
+      if (k === 'season') { S.bank.season = {}; S.bankGot.season = true; syncEarn(); return; }
+      S.bankErr = true; if (S.tab === 'mkl') renderAll();
+    }));
     bk('apps', 'bank/apps'); bk('shop', 'bank/shop'); bk('sold', 'bank/sold'); bk('goal', 'bank/goal'); bk('season', 'bank/season');
     bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
   }
@@ -251,9 +255,12 @@
   /* ---------- MKL 적립 (체크보드) ----------
    * 보드를 다 채우면 +1. 매일 보드(우유·잔반)는 하루 한 번, 나머지(과제·통신문)는 그 보드에 평생 한 번.
    * 체크보드 하루 상한(보통 3)까지만 들어온다(보안 규칙이 막음). */
+  const bankCtx = () => ({ FB, sid: S.sid, apps: S.bank.apps, daily: S.bank.daily, ledger: S.bank.ledger });
+  function revokeBoard(b) {
+    return BANK.boardMKL(bankCtx(), b, false).then((r) => { if (r.back) { toast('↩️ 체크를 풀어서 MKL ' + r.back + '을 돌려놨어요'); renderAll(); } return r; }, () => ({ back: 0 }));
+  }
   function earnBoard(b, loud) {
-    const ref = 'board:' + b.bid + (b.daily ? '' : ':once');
-    return BANK.earn({ FB, sid: S.sid, apps: S.bank.apps, daily: S.bank.daily, ledger: S.bank.ledger }, 'check', 1, (b.emoji || '✅') + ' ' + b.title, ref, { perDay: !!b.daily })
+    return BANK.boardMKL(bankCtx(), b, true)
       .then((r) => {
         if (r.got) { toast('💰 +' + r.got + ' MKL'); renderAll(); }
         else if (loud && r.reason === 'cap') toast('오늘 체크보드 MKL은 다 모았어요!');
@@ -289,11 +296,13 @@
   }
 
   function write(b, val) {
+    const was = isDone(b);
     S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
     FB.set(chkPath(b), val).then(() => {
-      // 보드를 다 채우면 MKL (보드마다 하루 한 번, 체크보드 하루 상한까지)
-      const c = cellScore(b, val);
-      if (c.max > 0 && c.got === c.max) earnBoard(b, true);
+      // 다 채우면 MKL 적립, 다 채운 걸 풀면(잘못 체크) 그 MKL을 되돌린다
+      const now = isDone(b);
+      if (now && !was) earnBoard(b, true);
+      else if (!now && was) revokeBoard(b);
     }, (e) => {
       toast(/permission/i.test(String(e && e.code)) ? '마감됐거나 로그인이 풀렸어요. 선생님께 말씀드려요.' : '저장하지 못했어요. 다시 눌러 주세요.');
     });

@@ -65,7 +65,12 @@ function makeDB() {
       const sid = k[2], meOk = sid && me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
       if (k[1] === 'ledger' && k.length === 4) {
         if (!meOk || getAt(p) != null || v == null) return false;
-        if (Object.keys(v).some((x) => ['app', 'amt', 'why', 'at', 'day', 'dn', 'ref'].indexOf(x) < 0)) return false;
+        if (Object.keys(v).some((x) => ['app', 'amt', 'why', 'at', 'day', 'dn', 'ref', 'undo'].indexOf(x) < 0)) return false;
+        // 되돌리기 줄: 키가 u_{대상}, 대상 줄의 금액을 정확히 반대로, 같은 앱
+        if (typeof v.undo === 'string') {
+          const t = getAt('bank/ledger/' + sid + '/' + v.undo);
+          return k[3] === 'u_' + v.undo && !!t && t.amt > 0 && v.amt === -t.amt && v.app === t.app && v.at > db.now - 120000 && v.at < db.now + 120000;
+        }
         const a = getAt('bank/apps/' + v.app); if (!a || a.on !== true) return false;
         if (!(v.amt > 0 && v.amt <= a.max)) return false;
         if (!(v.at > db.now - 120000 && v.at < db.now + 120000)) return false;
@@ -390,8 +395,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(L1().some((e) => e.ref === 'board:' + milk) && L1().some((e) => e.ref === 'board:' + hw + ':once'), '매일 보드는 하루 한 번, 한 번짜리 보드는 평생 한 번 표시(ref)');
   const fakeFB = { now: () => db.now, update: () => Promise.resolve() };
   const apps0 = db.data.bank.apps;
-  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:x:once', day: '2000-01-01' } } }, 'check', 1, 't', 'board:x:once')).reason === 'dup', '한 번짜리 보드는 다음 날 껐다 켜도 다시 안 줌');
-  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:m', day: '2000-01-01' } } }, 'check', 1, 't', 'board:m', { perDay: true })).reason === 'ok', '매일 보드는 다음 날 다시 줌');
+  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:x:once', day: '2000-01-01', amt: 1 } } }, 'check', 1, 't', 'board:x:once')).reason === 'dup', '한 번짜리 보드는 다음 날 껐다 켜도 다시 안 줌');
+  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:m', day: '2000-01-01', amt: 1 } } }, 'check', 1, 't', 'board:m', { perDay: true })).reason === 'ok', '매일 보드는 다음 날 다시 줌');
   // 새 학생(6번): 새 통신문 보드를 다 채우면 +1, 껐다 켜도 한 번만
   tw.T.go('boards'); await tick(60);
   tw.T.boardEditor(null, 'notice'); await tick();
@@ -405,8 +410,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   sw6.document.querySelectorAll('.item')[0].click(); await tick(200);
   const L6 = () => Object.values((db.data.bank.ledger || {}).s06 || {});
   ok(L6().length === 1 && L6()[0].app === 'check' && L6()[0].amt === 1, '6번: 새 보드를 다 채우면 +1 MKL');
-  sw6.document.querySelectorAll('.item')[0].click(); await tick(120); sw6.document.querySelectorAll('.item')[0].click(); await tick(200);
-  ok(L6().length === 1, '같은 보드를 껐다 켜도 한 번만');
+  const bal6 = () => L6().reduce((t, e) => t + e.amt, 0);
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(250);
+  ok(bal6() === 0 && L6().some((e) => e.undo && e.amt === -1), '학생이 체크를 풀면 그 보드 MKL을 되돌림 (−1 줄)');
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(250);
+  ok(bal6() === 1, '다시 채우면 다시 받음 (오늘 2번째)');
   // MKL이 꺼져 있을 때(= 규칙 게시 전·준비 전) 채운 보드는, 켜지면 소급 적립
   await tw.T.FB.set('bank/apps/check/on', false); await tick(60);
   tw.T.boardEditor(null, 'notice'); await tick();
@@ -414,9 +422,27 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   const db2 = Object.keys(db.data.boards).find((b) => db.data.boards[b].title === '일기');
   await tick(80); click(sw6, '#tabs .tab[data-t="' + db2 + '"]'); await tick(60);
   sw6.document.querySelectorAll('.item')[0].click(); await tick(1000);
-  ok(L6().length === 1, 'MKL이 꺼져 있으면 적립 안 됨');
+  ok(bal6() === 1, 'MKL이 꺼져 있으면 적립 안 됨');
   await tw.T.FB.set('bank/apps/check/on', true); await tick(1100);
-  ok(L6().length === 2 && L6().some((e) => /일기/.test(e.why)), 'MKL이 켜지면 오늘 채운 보드를 소급 적립');
+  ok(bal6() === 2 && L6().some((e) => /일기/.test(e.why)), 'MKL이 켜지면 오늘 채운 보드를 소급 적립 (오늘 3번째)');
+  // 잘못 체크했다가 풀면 되돌리기, 다시 채우면 다시 받기 — 껐다 켰다로 하루 상한을 넘지는 못함
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(250);
+  ok(bal6() === 1, '일기 체크를 풀면 되돌림');
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(250);
+  ok(bal6() === 1, '다시 채워도 하루 상한(3)을 이미 썼으면 못 받음 — 껐다 켜기로 MKL을 불릴 수 없음');
+  const sc6 = db.client('stuUID6'); const first6 = Object.keys(db.data.bank.ledger.s06).find((id) => !/^u_/.test(id) && db.data.bank.ledger.s06[id].amt > 0 && !db.data.bank.ledger.s06['u_' + id]);
+  let bad6 = false; await sc6.set('bank/ledger/s06/u_' + first6, { app: 'check', amt: -5, why: 'x', at: db.now + 1, day: 'd', dn: 1, undo: first6 }).catch(() => { bad6 = true; });
+  ok(bad6, '되돌리기 금액을 바꾸면 거절');
+  bad6 = false; await sc6.set('bank/ledger/s06/zz', { app: 'check', amt: -1, why: 'x', at: db.now + 1, day: 'd', dn: 1 }).catch(() => { bad6 = true; });
+  ok(bad6, '그냥 − 줄은 학생이 못 씀');
+  // 선생님이 대신 체크해도 MKL, 풀면 되돌림
+  tw.T.go('boards'); await tick(60);
+  click(tw, '#p-boards .tab[data-b="' + nb + '"]'); await tick(60);
+  click(tw, '#p-boards .stu[data-s="s07"]'); await tick(200);
+  const L7 = () => Object.values((db.data.bank.ledger || {}).s07 || {});
+  ok(L7().length === 1 && L7()[0].amt === 1 && L7()[0].app === 'check', '선생님 대리 체크 → 학생 MKL +1');
+  click(tw, '#p-boards .stu[data-s="s07"]'); await tick(200);
+  ok(L7().reduce((t, e) => t + e.amt, 0) === 0 && L7().length === 2, '선생님이 체크를 풀면 되돌림');
   const c1 = () => ({ FB: db.client('stuUID1'), sid: 's01', apps: db.data.bank.apps, daily: (db.data.bank.daily || {}).s01, ledger: (db.data.bank.ledger || {}).s01 });
   ok((await sw.BANK.earn(c1(), 'check', 1, '시험', 'x9')).reason === 'ok' && (await sw.BANK.earn(c1(), 'check', 1, '시험', 'x10')).reason === 'cap', '1번: 세 번째까지 받고, 하루 상한(3)에서 멈춤');
   // 위조 시도
@@ -440,7 +466,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(bal() === 18, '잔액 18 (체크 3 + 원정 5 + 선생님 10)');
   click(tw, '#gAll'); await tick(); click(tw, '.modal #pt [data-p="10"]'); click(tw, '.modal #ok'); await tick(100);
   click(tw, '#gAll'); await tick(); click(tw, '.modal #pt [data-p="10"]'); click(tw, '.modal #ok'); await tick(100);
-  ok(bal() === 38 && Object.values(db.data.bank.ledger.s05 || {}).length === 2, '반 전체 +10 두 번 (1번 잔액 38)');
+  ok(bal() === 38 && Object.values(db.data.bank.ledger.s05 || {}).filter((e) => e.app === 'teacher').length === 2, '반 전체 +10 두 번 (1번 잔액 38)');
   // 학생: 상점에서 간식 사기
   click(sw, '#tabs .tab[data-t="mkl"]'); await tick(80);
   ok(/38/.test(sw.document.querySelector('.mkl-bal').textContent), '학생 MKL 탭에 잔액 38');
