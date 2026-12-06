@@ -8,8 +8,10 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats'];
-  const RESET = KEYS.filter((k) => k !== 'types');   // 새 학년 초기화 때 체크 종류(선생님 설정)는 남긴다
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive'];
+  // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함은 남긴다 (MKL 장부는 아래에서 따로 비운다)
+  const RESET = KEYS.filter((k) => ['types', 'bank', 'archive'].indexOf(k) < 0);
+  const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
 
   T.pages.settings = {
     render(el) {
@@ -29,7 +31,7 @@
         '<button class="btn" id="csv">📥 ' + esc(monthLabel(T.M)) + ' 체크표(CSV)</button></div>' +
         '<p class="small muted">백업 파일에는 명단·PIN·체크·증빙 사진·모둠·자리 기록이 모두 들어 있어요. 학기 끝에 한 번 받아 두세요.</p>' +
         '<h3 class="sub">🧹 새 학년</h3><button class="btn red" id="reset">새 학년 초기화</button>' +
-        '<p class="small muted">교사 비밀번호와 체크 종류만 남기고 모든 기록을 지워요. 먼저 백업을 받아 두세요.</p>' +
+        '<p class="small muted">교사 비밀번호·체크 종류·MKL 상점만 남기고 모든 기록을 지워요. 먼저 백업을 받고, MKL은 시즌 종료로 보관해 두세요.</p>' +
         '<h3 class="sub">기타</h3><div class="row"><a class="btn ghost sm" href="setup.html">다른 선생님께 알려 주기(설정 안내)</a><button class="btn ghost sm" id="lo">이 기기 로그아웃</button></div>' +
         '</div></div>';
 
@@ -96,10 +98,10 @@
     T.upd('', up, '백업을 불러왔어요.').catch(() => {});
   }
   async function resetAll() {
-    if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리 기록을 모두 지울까요?\n교사 비밀번호와 체크 종류만 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
+    if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리·MKL 장부를 모두 지울까요?\n(MKL을 보관하려면 먼저 💰 MKL → 목표·시즌 → 시즌 종료를 해 두세요)\n교사 비밀번호·체크 종류·MKL 상점은 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
     const v = await T.askText('확인을 위해 "초기화"라고 써 주세요', '', 10);
     if (v !== '초기화') return toast('취소했어요.');
-    const up = {}; RESET.forEach((k) => { up[k] = null; });
+    const up = {}; RESET.forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});

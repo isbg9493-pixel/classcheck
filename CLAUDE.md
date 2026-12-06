@@ -3,18 +3,23 @@
 학생이 **자기 기기에서 스스로** 과제·가정통신문을 체크하고, 달마다 **모둠 점수**가 자동 계산되며(공개는 교사가 할 때만),
 **짝 자리 배치**를 조건에 맞게 자동으로 해 주는 학급 관리 웹앱. 술술체크(sulsul.pe.kr/sulsulcheck)를 모티브로 2026-12에 만들었다.
 
+**MKL WORLD 학급 은행 허브**이기도 하다(2026-12-06~): 명단·학생 PIN·로그인(공통 ID = sid)과 **MKL 코인 장부·상점·앱별 상한**이 여기에 있다.
+다른 앱(MKL WORLD=monstudy, 마음 쑥쑥, 골든벨)은 이 프로젝트에 학생 로그인(bind)을 하고 `bank/ledger`에 적립한다. 전체 설계: `wonri-engine/PLAN.md` §5·§6.
+
 ## 1. 한눈에 보기
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 보드 탭 / 우리 모둠, 증빙 올리기) |
+| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
 | `js/t-boards.js` | ① 체크보드 탭(◀ ▶ 순서 바꾸기)·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
 | `js/t-score.js` | ② 점수: 하루 점수(체크 10점 + 🎁 보너스) 매일 발표·이번 달 누적·큰 화면 발표·CSV |
 | `js/t-roster.js` | ③ 명단 올리기(붙여넣기·CSV·xlsx)·PIN·전학·월별 모둠 |
 | `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·책상 수 −/＋·저장·기록표·자리로 모둠) |
-| `js/t-settings.js` | ⑤ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
+| `js/t-bank.js` | ⑥ 💰 MKL: 학생 통장(보너스·장부·취소)·구매 신청 승인/반려(효과: 모둠점수·자리 우선권)·상점 관리·앱 상한·반 목표·시즌 종료 |
+| `js/bank.js` | 학생·교사 공용 MKL 도구 `window.BANK`: 기본 앱 상한·기본 상점·`earn()`·잔액·기간 키·날 번호(dn) |
+| `js/t-settings.js` | ⑦ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
 | `js/seating.js` | 짝 배치 알고리즘 (화면 없음, node 시험 가능) |
 | `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores/studentRate` + 기본 체크 종류 `DEFAULT_TYPES` + 효과음 `SFX`(음메·냠냠·딩동·슥·뽁·빰빠밤, 파일 없이 WebAudio) + 사진 줄이기 `shrinkImage` |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 |
@@ -72,8 +77,24 @@ bonus/{YYYY-MM-DD}/{id}    {g: 모둠 | s: 학생, pts(-10~10), why, at}        
 pub/{YYYY-MM-DD}           {at, kind:'day', rows:[{gid,name,members,check,bonusPts,bonus[이유 글],total,rank}]}   누구나 읽기 (교사가 발표할 때만 씀)
 pub/{YYYY-MM}              {at, kind:'month', rows:[…, days]}                    이 달 누적 발표
 seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                  교사만
+bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell
+bank/ledger/{sid}/{eid}    {app, amt, why, at, day, dn, ref?}                     학생: 자기 것 읽기 + '적립 한 줄 추가'만 / 교사: 전부
+bank/daily/{sid}/{dn}/{app}  그날 그 앱에서 받은 합                              학생: 자기 것, 늘리기만(상한까지)
+bank/shop/{item}           {icon, name, price, stock(0=무제한), period:none|week|month, effect:''|groupPoint|seatPick, order, on}   누구나 읽기
+bank/sold/{item}/{기간키}   승인된 개수 (기간키: 주=그 주 월요일 날짜, 달='YYYY-MM', none='all')   누구나 읽기
+bank/orders/{sid}/{oid}    {item, name, price, at, state:wait|ok|no, pk}          학생: 자기 신청 추가(가격이 상점과 같아야)·대기 중 취소
+bank/goal                  {title, target, from, now, at}  반 목표 (now 는 교사 기기가 계산해 올림)   누구나 읽기
+bank/perks/{sid}           {seatPick:'YYYY-MM'}  자리선택 우선권                    교사만
+archive/{시즌}/bank        시즌 종료 때 옮긴 장부·주문·목표                        교사만
 ```
-- 학생은 남의 체크를 못 읽는다 → 모둠 점수는 **교사 기기가 계산해서 pub에 올려야만** 학생이 볼 수 있다(개발자도구로도 못 봄).
+### MKL 규칙 (보안 규칙이 직접 막는 것)
+- 잔액 칸은 없다. 잔액 = 장부 합계(`BANK.balance`). 취소는 지우지 않고 반대 줄을 더한다.
+- 학생 적립 한 줄은 **같은 update 안에서** `bank/daily/{sid}/{dn}/{app}` 을 정확히 `옛 값 + amt` 로 올려야 통과하고, 그 값은 `cap` 이하.
+  `amt` 는 1 ~ `max`, 앱이 켜져 있어야, `at` 은 서버 시각 ±2분, `app` 은 teacher·shop 불가(교사만).
+- **dn(날 번호) = floor((서버 시각 + 9시간) / 하루)**. 규칙에 floor 가 없어서 `dn × 하루 ≤ now + 9시간 < (dn+1) × 하루` 로 확인한다 → 날짜를 지어내 상한을 피할 수 없다. `day`('YYYY-MM-DD')는 보여 주기용.
+- 구매 신청은 가격이 상점 가격과 같고 품목이 켜져 있어야 한다. 잔액·재고 확인은 **교사 승인 때**(학생 화면도 미리 막음).
+- 체크보드 적립: 학생이 보드를 다 채우면 `earn('check', 1, ref='board:{bid}')` — 보드마다 하루 한 번, 하루 상한 3.
+- 학생은 남의 체크를 못 읽는다 → 모둠 점수는 **교사 기기가 계산해서 pub에 올려야만** 학생이 볼 수 있다(개발자도구로도 못 봄). 반 목표 합계(bank/goal/now)도 같은 방식.
 - 자리 `pairs`는 글자 `'a|b'`로 저장한다 (Firebase가 배열 속 null을 지워서).
 - 통신문 항목 키(i1~i5)는 고쳐도 유지된다. 지운 항목의 체크는 저장할 때 함께 지운다(규칙이 없는 항목 체크를 거절하므로).
 - Firebase는 배열을 객체로 돌려주기도 한다 → 읽을 때 `arr()`.
@@ -105,9 +126,10 @@ seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + `node tools/test.js` (배치 12달·명단·점수·규칙 JSON)
-2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음)
+2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음) — ⑨ MKL: 적립·상한·위조 거절 6종·보너스·구매·승인·효과·상점 편집·시즌 종료
 
 ## 5. 엣지케이스 (처리됨)
+- MKL: 같은 보드 껐다 켜기 → 하루 한 번만 / 상한 넘으면 남은 만큼만, 0이면 '다 모았어요' / 가격 위조 신청 거절 / 신청 중 금액만큼 학생 화면에서 미리 막음 / 잔액 부족·재고 초과 승인은 교사에게 한 번 더 묻기 / 품목 삭제해도 지난 기록 유지 / 시즌 종료는 archive 로 옮기고 상점·상한은 유지 / 새 학년 초기화도 MKL 장부를 비움(상점은 유지)
 - 처음 PIN: 1111·1234 같은 쉬운 숫자 거절, 두 번 확인. 이미 정한 학생의 PIN은 다른 기기가 못 덮어씀(규칙)
 - 틀린 PIN → 거절·흔들림 / 교사 PIN 초기화 → 예전 기기 자동 로그아웃 → 다음에 새로 정함
 - 매일 보드를 '매일 아님'으로 바꾸면(또는 반대로) 기존 체크 기록을 지운다고 묻고 지움

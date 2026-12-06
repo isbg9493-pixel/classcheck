@@ -2,7 +2,7 @@
  * 우리반 체크보드 — 교사 화면 뼈대
  *
  *  - 교사 비밀번호 로그인 (처음이면 비밀번호 정하기)
- *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats → T.d
+ *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL) → T.d
  *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기
  *  - 각 페이지 파일(t-boards.js …)은 T.pages[이름] = { render(el) } 만 만들면 된다.
  *    데이터가 바뀌면 지금 보이는 페이지의 render가 다시 불린다.
@@ -96,9 +96,10 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
+        if (k === 'bank') T._bankLoaded = true;   // MKL 은행: 처음 받은 뒤에야 기본값을 넣을지 판단한다
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'meta') {

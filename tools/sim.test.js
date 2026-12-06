@@ -60,11 +60,38 @@ function makeDB() {
     }
     if (k[0] === 'proofs' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (!v || Object.keys(v).every((x) => ['at', 'img', 'url', 'memo'].indexOf(x) >= 0));
     if (k[0] === 'proofImg' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (v == null || (typeof v === 'string' && v.indexOf('data:image/') === 0 && v.length <= 700000));
+    // MKL 은행 (database.rules.json bank 핵심)
+    if (k[0] === 'bank') {
+      const sid = k[2], meOk = sid && me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
+      if (k[1] === 'ledger' && k.length === 4) {
+        if (!meOk || getAt(p) != null || v == null) return false;
+        if (Object.keys(v).some((x) => ['app', 'amt', 'why', 'at', 'day', 'dn', 'ref'].indexOf(x) < 0)) return false;
+        const a = getAt('bank/apps/' + v.app); if (!a || a.on !== true) return false;
+        if (!(v.amt > 0 && v.amt <= a.max)) return false;
+        if (!(v.at > db.now - 120000 && v.at < db.now + 120000)) return false;
+        if (!(typeof v.dn === 'number' && v.dn * 86400000 <= db.now + 32400000 && db.now + 32400000 < (v.dn + 1) * 86400000)) return false;
+        const dp = 'bank/daily/' + sid + '/' + v.dn + '/' + v.app;
+        return nd(dp) === (getAt(dp) || 0) + v.amt;
+      }
+      if (k[1] === 'daily' && k.length === 5) {
+        const a = getAt('bank/apps/' + k[4]);
+        return !!meOk && typeof v === 'number' && v > (getAt(p) || 0) && !!a && v <= a.cap;
+      }
+      if (k[1] === 'orders' && k.length === 4) {
+        if (!meOk) return false;
+        const old = getAt(p);
+        if (old == null && v && v.state === 'wait') { const it = getAt('bank/shop/' + v.item); return !!it && it.on === true && v.price === it.price; }
+        return !!old && old.state === 'wait' && v == null;
+      }
+      return false;
+    }
     return false;
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
+    if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
@@ -131,7 +158,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/t-core.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-settings.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -187,7 +214,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
 
   console.log('④ 학생: 처음 PIN 정하기·체크·증빙');
-  const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/student.js'], db.client('stuUID1'));
+  const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID1'));
   await tick(100);
   ok(sw.document.querySelectorAll('.name-btn').length === 11, '이름 버튼 11개');
   click(sw, '.name-btn[data-s="s01"]'); await tick(60);
@@ -203,7 +230,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   let denied = false;
   await db.client('evil').update('', { 'pins/s01': '9999', 'pinset/s01': true, 'bind/evil': { s: 's01', p: '9999' } }).catch(() => { denied = true; });
   ok(denied && db.data.pins.s01 === '2580', '이미 정한 PIN은 다른 기기가 못 바꿈');
-  ok(sw.document.querySelectorAll('#tabs .tab').length === 4, '탭 4개 (보드 3 + 우리 모둠)');
+  ok(sw.document.querySelectorAll('#tabs .tab').length === 5, '탭 5개 (보드 3 + 우리 모둠 + MKL)');
   // 우유 (매일)
   click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(40);
   ok(/🐄/.test(sw.document.getElementById('bc').textContent), '체크 전 🐄');
@@ -333,7 +360,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(tw.document.querySelector('#p-settings .link-box') != null, '설정 화면');
   await tw.T.FB.get('roster');
   click(tw, '#bk'); await tick(80);
-  const sw2 = page('index.html', ['js/config.js', 'js/common.js', 'js/student.js'], db.client('stuUID2'));
+  const sw2 = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID2'));
   await tick(100);
   click(sw2, '.name-btn[data-s="s03"]'); await tick(60);
   '4826'.split('').forEach((k) => click(sw2, '.pad button[data-k="' + k + '"]')); await tick(40);
@@ -350,6 +377,97 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.document.querySelectorAll('.modal #items [data-x]')[2].click(); await tick();
   click(tw, '.modal #ok'); await tick(100);
   ok(Object.keys(db.data.boards[notice].items).length === 2 && !(db.data.checks[notice].s01.i || {}).i3, '항목 지우면 그 체크도 정리');
+
+  console.log('⑨ MKL 학급 은행');
+  tw.T.go('bank'); await tick(120);
+  ok(db.data.bank && db.data.bank.apps && db.data.bank.apps.check.cap === 3, '처음 열면 앱 상한 기본값 (체크 3/원정 10/글쓰기 5/골든벨 5)');
+  ok(Object.keys(db.data.bank.shop || {}).length === 5 && db.data.bank.shop.snack.price === 30, '상점 기본 품목 5개 (간식 30 MKL)');
+  // 학생: 새 통신문 보드를 다 채우면 +1 MKL
+  tw.T.go('boards'); await tick(60);
+  tw.T.boardEditor(null, 'notice'); await tick();
+  tw.document.querySelector('.modal #bt').value = '독서록'; click(tw, '.modal #ok'); await tick(100);
+  const nb = Object.keys(db.data.boards).find((b) => db.data.boards[b].title === '독서록');
+  await tick(80);
+  click(sw, '#tabs .tab[data-t="' + nb + '"]'); await tick(60);
+  sw.document.querySelectorAll('.item')[0].click(); await tick(200);
+  const L1 = () => Object.values((db.data.bank.ledger || {}).s01 || {});
+  ok(L1().length === 1 && L1()[0].app === 'check' && L1()[0].amt === 1, '보드를 다 채우면 +1 MKL (체크보드)');
+  sw.document.querySelectorAll('.item')[0].click(); await tick(120); sw.document.querySelectorAll('.item')[0].click(); await tick(200);
+  ok(L1().length === 1, '같은 보드를 껐다 켜도 하루 한 번만');
+  // 상한: 체크보드 하루 3
+  const ctx = () => ({ FB: db.client('stuUID1'), sid: 's01', apps: db.data.bank.apps, daily: (db.data.bank.daily || {}).s01, ledger: (db.data.bank.ledger || {}).s01 });
+  for (let i = 0; i < 4; i++) await sw.BANK.earn(ctx(), 'check', 1, '시험', 'x' + i).catch(() => {});
+  ok(L1().filter((e) => e.app === 'check').reduce((t, e) => t + e.amt, 0) === 3, '체크보드 하루 상한 3에서 멈춤');
+  // 위조 시도
+  const dn = Math.floor((db.now + 32400000) / 86400000), sc = db.client('stuUID1');
+  const tryUp = async (up) => { let no = false; await sc.update('', up).catch(() => { no = true; }); return no; };
+  ok(await tryUp({ 'bank/ledger/s01/f1': { app: 'wonri', amt: 50, why: 'x', at: db.now + 1, day: '2026-01-01', dn }, ['bank/daily/s01/' + dn + '/wonri']: 50 }), '한 번 최대를 넘는 금액은 거절');
+  ok(await tryUp({ 'bank/ledger/s01/f2': { app: 'wonri', amt: 5, why: 'x', at: db.now + 1, day: '2020-01-01', dn: dn - 3 }, ['bank/daily/s01/' + (dn - 3) + '/wonri']: 5 }), '날짜(날 번호)를 지어내면 거절');
+  ok(await tryUp({ 'bank/ledger/s01/f3': { app: 'wonri', amt: 5, why: 'x', at: db.now + 1, day: '2026-01-01', dn } }), '오늘 합계를 같이 안 올리면 거절');
+  ok(await tryUp({ 'bank/ledger/s02/f4': { app: 'wonri', amt: 5, why: 'x', at: db.now + 1, day: '2026-01-01', dn }, ['bank/daily/s02/' + dn + '/wonri']: 5 }), '다른 학생 장부에는 못 씀');
+  ok(await tryUp({ 'bank/ledger/s01/f5': { app: 'teacher', amt: 5, why: 'x', at: db.now + 1, day: '2026-01-01', dn }, ['bank/daily/s01/' + dn + '/teacher']: 5 }), '선생님 보너스로 위장하면 거절');
+  ok(!(await tryUp({ 'bank/ledger/s01/f6': { app: 'wonri', amt: 5, why: '원정', at: db.now + 1, day: '2026-01-01', dn }, ['bank/daily/s01/' + dn + '/wonri']: 5 })), '정상 원정 적립 +5는 통과');
+  let rd = false; await sc.get('bank/ledger/s02').catch(() => { rd = true; });
+  ok(rd, '다른 학생 장부는 못 읽음');
+  // 선생님 보너스
+  tw.T.go('bank'); await tick(80);
+  click(tw, '#bseg [data-v="acct"]'); await tick(60);
+  click(tw, '#bbody [data-g="s01"]'); await tick();
+  click(tw, '.modal #pt [data-p="10"]'); click(tw, '.modal #ok'); await tick(100);
+  ok(L1().some((e) => e.app === 'teacher' && e.amt === 10), '선생님 +10 MKL');
+  const bal = () => L1().reduce((t, e) => t + e.amt, 0);
+  ok(bal() === 18, '잔액 18 (체크 3 + 원정 5 + 선생님 10)');
+  click(tw, '#gAll'); await tick(); click(tw, '.modal #pt [data-p="10"]'); click(tw, '.modal #ok'); await tick(100);
+  click(tw, '#gAll'); await tick(); click(tw, '.modal #pt [data-p="10"]'); click(tw, '.modal #ok'); await tick(100);
+  ok(bal() === 38 && Object.values(db.data.bank.ledger.s05 || {}).length === 2, '반 전체 +10 두 번 (1번 잔액 38)');
+  // 학생: 상점에서 간식 사기
+  click(sw, '#tabs .tab[data-t="mkl"]'); await tick(80);
+  ok(/38/.test(sw.document.querySelector('.mkl-bal').textContent), '학생 MKL 탭에 잔액 38');
+  ok(sw.document.querySelectorAll('.shop-card').length === 5, '상점 5개 보임');
+  click(sw, '[data-buy="snack"]'); await confirmAsk(sw); await tick(120);
+  const ords = () => Object.values((db.data.bank.orders || {}).s01 || {});
+  ok(ords().length === 1 && ords()[0].state === 'wait' && ords()[0].price === 30, '간식 구매 신청 (대기)');
+  ok(sw.document.querySelector('[data-buy="snack"]').disabled, '신청 중인 금액을 빼면 잔액이 모자라 또 못 삼');
+  let fakeP = false; await sc.set('bank/orders/s01/zz', { item: 'pe_time', name: '체육', price: 1, at: db.now, state: 'wait', pk: '2026-12' }).catch(() => { fakeP = true; });
+  ok(fakeP, '가격을 바꿔 신청하면 거절');
+  // 교사 승인
+  tw.T.go('bank'); click(tw, '#bseg [data-v="orders"]'); await tick(80);
+  ok(tw.document.querySelectorAll('#bbody [data-ok]').length === 1, '교사 화면에 대기 신청 1개');
+  click(tw, '#bbody [data-ok]'); await tick(120);
+  ok(ords()[0].state === 'ok' && bal() === 8, '승인 → 장부 −30 (잔액 8)');
+  ok(Object.values(db.data.bank.sold.snack)[0] === 1, '이번 주 간식 재고 1개 사용');
+  // 모둠점수 품목 → 승인하면 오늘 보너스 자동
+  await tw.T.FB.update('', { ['bank/ledger/s04/t1']: { app: 'teacher', amt: 50, why: 'x', at: db.now, day: '2026-12-06', dn } });
+  const sw4 = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID4'));
+  await tick(100); click(sw4, '.name-btn[data-s="s04"]'); await tick(60);
+  '3691'.split('').forEach((k) => click(sw4, '.pad button[data-k="' + k + '"]')); await tick(40);
+  '3691'.split('').forEach((k) => click(sw4, '.pad button[data-k="' + k + '"]')); await tick(150);
+  click(sw4, '#tabs .tab[data-t="mkl"]'); await tick(80);
+  click(sw4, '[data-buy="group_point"]'); await confirmAsk(sw4); await tick(120);
+  const bonBefore = Object.keys((db.data.bonus || {})[today] || {}).length;
+  tw.T.render(); await tick(80);
+  click(tw, '#bbody [data-ok]'); await tick(120);
+  ok(Object.keys(db.data.bonus[today]).length === bonBefore + 1 && Object.values(db.data.bonus[today]).some((x) => x.s === 's04' && /MKL/.test(x.why)), '모둠점수 품목 승인 → 오늘 보너스 +1 자동');
+  // 상점 품목 추가·삭제
+  click(tw, '#bseg [data-v="shop"]'); await tick(60);
+  click(tw, '#add'); await tick();
+  tw.document.querySelector('.modal #nm').value = '칭찬 스티커'; tw.document.querySelector('.modal #pr').value = '15'; click(tw, '.modal #ok'); await tick(100);
+  ok(Object.values(db.data.bank.shop).some((x) => x.name === '칭찬 스티커' && x.price === 15), '상점 품목 추가 (칭찬 스티커 15)');
+  click(tw, '#bbody [data-d="game_choice"]'); await confirmAsk(tw); await tick(80);
+  ok(!db.data.bank.shop.game_choice, '상점 품목 삭제');
+  // 앱 상한 바꾸기
+  click(tw, '#bseg [data-v="apps"]'); await tick(60);
+  tw.document.querySelector('#bbody [data-c="wonri"]').value = '12'; click(tw, '#sv'); await tick(80);
+  ok(db.data.bank.apps.wonri.cap === 12, '원정 하루 상한 10 → 12');
+  // 목표·시즌 종료
+  click(tw, '#bseg [data-v="goal"]'); await tick(60);
+  tw.document.getElementById('gt').value = '영화 보기'; tw.document.getElementById('gn').value = '500'; click(tw, '#gs'); await tick(120);
+  ok(db.data.bank.goal && db.data.bank.goal.title === '영화 보기' && db.data.bank.goal.now > 0, '반 목표 저장 + 반 전체 합 계산(' + (db.data.bank.goal || {}).now + ')');
+  tw.document.getElementById('sk').value = 'S2026';
+  click(tw, '#end'); await confirmAsk(tw); await tick(60);
+  tw.document.querySelector('.modal #v').value = '시즌 종료'; click(tw, '.modal #ok'); await tick(150);
+  ok(!db.data.bank.ledger && db.data.archive && db.data.archive.S2026.bank.ledger.s01, '시즌 종료: 장부를 archive/S2026 으로 옮기고 비움');
+  ok(db.data.bank.shop && db.data.bank.apps, '상점·앱 상한은 그대로');
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');

@@ -85,3 +85,15 @@ label{font-weight:700}
 .fadein{animation:fadein .35s ease both}
 @keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media print{.noprint{display:none!important}body{background:#fff}}
+
+/* ---------- MKL 학급 은행 (교사·학생 공용) ---------- */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:10px}
+.shop-card{border:2px solid var(--line,#e5dccb);border-radius:16px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.shop-card.off{opacity:.45}.shop-card .ico{font-size:34px;line-height:1}.shop-card .price{font-weight:800;font-size:18px}
+.shop-card.cant{opacity:.6}
+.gauge{height:18px;border-radius:999px;background:#f1eadc;overflow:hidden;margin:8px 0}.gauge i{display:block;height:100%;background:linear-gradient(90deg,#ffd451,#ff8aa8)}
+.num{text-align:right;font-variant-numeric:tabular-nums}.neg{color:#d4536a}
+button.link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;min-height:0}
+.mkl-bal{font-size:44px;font-weight:900;line-height:1.1}.mkl-bal small{font-size:18px}
+.mkl-apps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mkl-led{list-style:none;padding:0;margin:0}.mkl-led li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed #eadfcb}.mkl-led li b{margin-left:auto}

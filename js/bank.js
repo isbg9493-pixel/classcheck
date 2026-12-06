@@ -1,0 +1,81 @@
+/**
+ * MKL 학급 은행 — 학생·교사 화면이 같이 쓰는 도구 (window.BANK)
+ *
+ * MKL = MKL WORLD 의 학급 코인. 체크보드·원리 원정·마음 쑥쑥·골든벨에서 벌고, 실물 상점에서 쓴다.
+ * 잔액 칸은 없다. 잔액 = 내 장부(bank/ledger/{sid}) 합계.  (자세한 설계: wonri-engine/PLAN.md §5)
+ *
+ *   bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on}       누구나 읽기, 교사만 쓰기
+ *   bank/ledger/{sid}/{eid}    {app, amt, why, at, day, ref?}                    학생: 자기 것만 읽기 + '적립 한 줄 추가'만
+ *   bank/daily/{sid}/{dn}/{app}  그날 그 앱에서 받은 합                          학생: 자기 것만, 늘리기만(상한까지)
+ *       dn = 날 번호 = floor((서버 시각 + 9시간) / 하루). 규칙이 서버 시각(now)과 대조해서, 날짜를 지어내 상한을 피할 수 없다.
+ *   bank/shop/{item}           {name, icon, price, stock(0=무제한), period, effect, order, on}   누구나 읽기
+ *   bank/sold/{item}/{기간키}   승인된 개수                                       누구나 읽기, 교사만 쓰기
+ *   bank/orders/{sid}/{oid}    {item, name, price, at, state:'wait'|'ok'|'no', pk}  학생: 자기 신청 추가·대기 중 취소
+ *   bank/goal                  {title, target, from, now, at}  반 목표 게이지         누구나 읽기
+ *   bank/perks/{sid}           {seatPick: 'YYYY-MM'}  상점 효과(자리선택 우선권)       교사만
+ */
+(function (root) {
+  'use strict';
+  const APPS = {
+    check: { name: '✅ 체크보드', cap: 3, max: 1, on: true, order: 1 },
+    wonri: { name: '🧭 원리 원정', cap: 10, max: 5, on: true, order: 2 },
+    writing: { name: '✍️ 마음 쑥쑥', cap: 5, max: 3, on: true, order: 3 },
+    goldenbell: { name: '🔔 골든벨', cap: 5, max: 5, on: true, order: 4 }
+  };
+  // 'teacher'(선생님 보너스·취소)와 'shop'(구매)은 교사만 쓰는 특별 항목이라 apps 에 넣지 않는다
+  const SPECIAL = { teacher: '🎁 선생님', shop: '🛒 상점' };
+  const SHOP = {
+    snack: { icon: '🍬', name: '간식(하리보)', price: 30, stock: 5, period: 'week', effect: '', order: 1, on: true },
+    group_point: { icon: '👥', name: '모둠점수 1점', price: 25, stock: 5, period: 'week', effect: 'groupPoint', order: 2, on: true },
+    game_choice: { icon: '🎮', name: '교실놀이 선정권', price: 120, stock: 1, period: 'week', effect: '', order: 3, on: true },
+    seat_choice: { icon: '🪑', name: '자리선택 우선권', price: 150, stock: 4, period: 'month', effect: 'seatPick', order: 4, on: true },
+    pe_time: { icon: '⚽', name: '선생님과 체육시간(목 4교시)', price: 300, stock: 1, period: 'month', effect: '', order: 5, on: true }
+  };
+  const EFFECTS = { '': '없음 (선생님이 직접 줘요)', groupPoint: '👥 승인하면 모둠 보너스 +1 자동', seatPick: '🪑 승인하면 다음 달 자리 우선권 표시' };
+  const PERIODS = { none: '제한 없음', week: '매주(월요일에 다시)', month: '매달(1일에 다시)' };
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const KST = 9 * 3600000, DAY = 86400000;
+  /** 날 번호(한국 시간 기준 날짜 하나 = 숫자 하나) */
+  const dayNo = (ms) => Math.floor((ms + KST) / DAY);
+  const dayOf = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+  /** 재고가 다시 차는 기간 키: week = 그 주 월요일, month = 'YYYY-MM', none = 'all' */
+  function periodKey(period, d) {
+    d = d ? new Date(d) : new Date();
+    if (period === 'week') { const k = d.getDay(), back = k === 0 ? 6 : k - 1; d.setDate(d.getDate() - back); return dayOf(d); }
+    if (period === 'month') return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    return 'all';
+  }
+  const list = (o) => Object.keys(o || {}).map((k) => Object.assign({ id: k }, o[k]));
+  const entries = (ledger) => list(ledger).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const balance = (ledger) => Object.values(ledger || {}).reduce((s, e) => s + (Number(e.amt) || 0), 0);
+  /** 기간 안에 번 MKL(+만, 상점·취소 제외) */
+  const earnedSince = (ledger, fromDay) => Object.values(ledger || {}).filter((e) => e.amt > 0 && e.day >= fromDay).reduce((s, e) => s + e.amt, 0);
+  const appName = (apps, a) => (apps && apps[a] && apps[a].name) || SPECIAL[a] || a;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const shopList = (shop) => list(shop).sort((a, b) => (a.order || 0) - (b.order || 0));
+
+  /**
+   * 학생 기기에서 MKL 적립. 상한을 넘으면 남은 만큼만 주고, 0이면 주지 않는다.
+   *  ctx = { FB, sid, apps, daily(bank/daily/{sid}), ledger(bank/ledger/{sid}) }
+   *  ref 가 같은 적립이 이미 있으면(같은 보드 오늘 두 번 등) 주지 않는다.
+   *  돌려줌: { got: 실제 받은 수, reason: 'ok'|'cap'|'dup'|'off' }
+   */
+  async function earn(ctx, app, amt, why, ref) {
+    const a = (ctx.apps || {})[app];
+    if (!a || a.on !== true) return { got: 0, reason: 'off' };
+    const now = ctx.FB.now(), day = dayOf(new Date(now)), dn = dayNo(now);
+    if (ref && Object.values(ctx.ledger || {}).some((e) => e.ref === ref && e.day === day)) return { got: 0, reason: 'dup' };
+    const cur = Number((((ctx.daily || {})[dn]) || {})[app]) || 0;
+    const give = Math.min(Number(amt) || 0, a.max, a.cap - cur);
+    if (give <= 0) return { got: 0, reason: 'cap' };
+    const e = { app, amt: give, why: String(why || '').slice(0, 40), at: now, day, dn };
+    if (ref) e.ref = String(ref).slice(0, 60);
+    await ctx.FB.update('', { ['bank/ledger/' + ctx.sid + '/' + newId()]: e, ['bank/daily/' + ctx.sid + '/' + dn + '/' + app]: cur + give });
+    return { got: give, reason: 'ok' };
+  }
+
+  /** 오늘 앱별로 받은 합 */
+  const todayByApp = (daily, ms) => (daily || {})[dayNo(ms || Date.now())] || {};
+  root.BANK = { APPS, SPECIAL, SHOP, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn };
+})(typeof window !== 'undefined' ? window : globalThis);

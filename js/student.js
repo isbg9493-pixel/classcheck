@@ -6,7 +6,8 @@
  *        ─▶ 이 기기가 이미 로그인? ─예─▶ main
  *                                 └아니오─▶ pick(이름 고르기) ─▶ PIN 있음? ─예─▶ pin(4자리) ─▶ main
  *                                                                     └아니오─▶ newPin(정하기·한 번 더) ─▶ main
- *   main: [보드 탭들 …] + [🏆 우리 모둠]  ·  로그아웃 → pick
+ *   main: [보드 탭들 …] + [🏆 우리 모둠] + [💰 MKL]  ·  로그아웃 → pick
+ *   MKL: 보드를 다 채우면 MKL 적립(앱 'check', 하루 상한), 통장·상점(구매 신청 → 선생님 승인)
  *
  * 보드 종류
  *   - 한 번 체크(hw): 큰 버튼. 체크 전 아이콘(icon) → 체크 뒤 아이콘(done) + 보드 소리(sound, 우유는 음메~)
@@ -22,7 +23,8 @@
   let FB = null;
   const S = {
     sid: null, meta: {}, roster: {}, boards: null, mine: {}, proof: {}, proofImg: {}, months: {}, pub: {},
-    tab: store.get('tab', null), offs: [], chkOffs: {}, today: todayStr()
+    tab: store.get('tab', null), offs: [], chkOffs: {}, today: todayStr(),
+    bank: { apps: {}, shop: {}, sold: {}, goal: null, ledger: {}, daily: {}, orders: {} }
   };
   const app = () => $('app');
   const month = () => (S.meta && S.meta.month) || monthKey();
@@ -118,6 +120,7 @@
     S.offs.forEach((f) => f && f()); S.offs = [];
     Object.values(S.chkOffs).forEach((f) => f && f()); S.chkOffs = {};
     S.mine = {}; S.proof = {}; S.proofImg = {}; S.boards = null;
+    S.bank = { apps: {}, shop: {}, sold: {}, goal: null, ledger: {}, daily: {}, orders: {} };
   }
 
   function startMain() {
@@ -139,6 +142,10 @@
     S.offs.push(FB.on('boards', (v) => { S.boards = v || {}; syncChecks(); renderAll(); }));
     S.offs.push(FB.on('months', (v) => { S.months = v || {}; renderAll(); }));
     S.offs.push(FB.on('pub', (v) => { S.pub = v || {}; renderAll(); }));
+    // MKL 학급 은행: 앱 상한·상점·재고·반 목표 + 내 장부·내 오늘 적립·내 구매 신청
+    const bk = (k, p) => S.offs.push(FB.on(p, (v) => { S.bank[k] = v || (k === 'goal' ? null : {}); if (S.tab === 'mkl' || k === 'ledger') renderAll(); }, () => {}));
+    bk('apps', 'bank/apps'); bk('shop', 'bank/shop'); bk('sold', 'bank/sold'); bk('goal', 'bank/goal');
+    bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
   }
 
   const chkPath = (b) => (b.daily ? 'days/' + b.bid + '/' + S.today + '/' + S.sid : 'checks/' + b.bid + '/' + S.sid);
@@ -167,14 +174,16 @@
     const me = S.roster[S.sid]; if (!me) return;
     $('who').innerHTML = '<span class="no">' + me.no + '</span><b>' + esc(me.name) + '</b><span class="muted small">' + esc(S.meta.name || '') + '</span>';
     const bs = visibleBoards();
-    if (!S.tab || (S.tab !== 'team' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
+    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     $('tabs').innerHTML = bs.map((b) => '<button class="tab' + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' +
       esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>').join('') +
-      '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>';
+      '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
+      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>';
     $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; store.set('tab', S.tab); renderAll(); }; });
     const on = $('tabs').querySelector('.tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
     if (S.tab === 'team') return teamView();
+    if (S.tab === 'mkl') return mklView();
     boardView(bs.find((x) => x.bid === S.tab), left);
   }
 
@@ -242,7 +251,14 @@
 
   function write(b, val) {
     S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
-    FB.set(chkPath(b), val).catch((e) => {
+    FB.set(chkPath(b), val).then(() => {
+      // 보드를 다 채우면 MKL (보드마다 하루 한 번, 체크보드 하루 상한까지)
+      const c = cellScore(b, val);
+      if (c.max > 0 && c.got === c.max) {
+        BANK.earn({ FB, sid: S.sid, apps: S.bank.apps, daily: S.bank.daily, ledger: S.bank.ledger }, 'check', 1, (b.emoji || '✅') + ' ' + b.title, 'board:' + b.bid)
+          .then((r) => { if (r.got) toast('💰 +' + r.got + ' MKL'); else if (r.reason === 'cap') toast('오늘 체크보드 MKL은 다 모았어요!'); }, () => {});
+      }
+    }, (e) => {
       toast(/permission/i.test(String(e && e.code)) ? '마감됐거나 로그인이 풀렸어요. 선생님께 말씀드려요.' : '저장하지 못했어요. 다시 눌러 주세요.');
     });
   }
@@ -284,7 +300,10 @@
         await FB.update('', up);
         if (img) S.proofImg[b.bid] = { src: img, at: meta.at };
         S.proof[b.bid] = meta;
-        if (andCheck) { S.mine[b.bid] = up[chkPath(b)]; SFX.play(b.sound || 'ding'); FX.confetti(70); } else SFX.pop();
+        if (andCheck) {
+          S.mine[b.bid] = up[chkPath(b)]; SFX.play(b.sound || 'ding'); FX.confetti(70);
+          BANK.earn({ FB, sid: S.sid, apps: S.bank.apps, daily: S.bank.daily, ledger: S.bank.ledger }, 'check', 1, (b.emoji || '✅') + ' ' + b.title, 'board:' + b.bid).then((r) => { if (r.got) toast('💰 +' + r.got + ' MKL'); }, () => {});
+        } else SFX.pop();
         toast('증빙을 올렸어요!'); close();
       } catch (er) { btn.disabled = false; btn.textContent = '다시 시도'; toast('올리지 못했어요. 마감됐거나 사진이 너무 커요.'); }
     };
@@ -314,5 +333,43 @@
       (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2><div class="mates">' + mates + '</div>'
         : '<p class="muted">' + esc(monthLabel(m)) + ' 모둠이 아직 정해지지 않았어요.</p>') +
       res + '</div>';
+  }
+
+  /* ---------- 💰 MKL 통장·상점 ---------- */
+  function mklView() {
+    const K = S.bank, bal = BANK.balance(K.ledger);
+    const pend = Object.values(K.orders || {}).filter((o) => o.state === 'wait').reduce((s, o) => s + o.price, 0);
+    const today = BANK.todayByApp(K.daily, FB.now());
+    const appsHtml = Object.keys(K.apps || {}).filter((a) => K.apps[a].on).sort((a, b) => (K.apps[a].order || 0) - (K.apps[b].order || 0))
+      .map((a) => '<span class="chip">' + esc(K.apps[a].name) + ' ' + (today[a] || 0) + '/' + K.apps[a].cap + '</span>').join('');
+    const g = K.goal;
+    const goalHtml = g && g.title ? '<h3 class="sec">🎯 ' + esc(g.title) + '</h3><div class="gauge"><i style="width:' + Math.min(100, Math.round(((g.now || 0) / (g.target || 1)) * 100)) + '%"></i></div><p class="small muted">반 전체 ' + (g.now || 0) + ' / ' + g.target + ' MKL</p>' : '';
+    const shop = BANK.shopList(K.shop).filter((it) => it.on);
+    const left = (it) => (it.stock ? it.stock - (Number(((K.sold[it.id] || {})[BANK.periodKey(it.period)])) || 0) : Infinity);
+    const shopHtml = shop.map((it) => {
+      const l = left(it), can = bal - pend >= it.price && l > 0;
+      return '<div class="shop-card' + (can ? '' : ' cant') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b><div class="price">' + it.price + ' MKL</div>' +
+        '<div class="small muted">' + (it.stock ? (l > 0 ? '남은 ' + l + '개' : '이번 ' + (it.period === 'week' ? '주' : '달') + ' 다 팔렸어요') : '') + '</div>' +
+        '<button class="btn sm' + (can ? ' primary' : '') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>' + (l > 0 ? (bal - pend >= it.price ? '사기' : (it.price - (bal - pend)) + ' MKL 더 모으기') : '품절') + '</button></div>';
+    }).join('');
+    const myOrders = Object.keys(K.orders || {}).map((k) => Object.assign({ oid: k }, K.orders[k])).sort((a, b) => b.at - a.at).slice(0, 8);
+    const ordHtml = myOrders.map((o) => '<li><span>' + (o.state === 'wait' ? '⏳' : o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(o.name) + '</span><span class="small muted">' + (o.state === 'wait' ? '선생님 확인 기다리는 중' : o.state === 'ok' ? '받았어요' : '돌려받았어요') + '</span>' +
+      (o.state === 'wait' ? '<button class="btn sm ghost" data-cancel="' + o.oid + '">취소</button>' : '') + '<b>' + o.price + '</b></li>').join('');
+    const led = BANK.entries(K.ledger).slice(0, 10).map((e) => '<li><span>' + esc(e.why) + '</span><span class="small muted">' + esc((e.day || '').slice(5).replace('-', '/')) + '</span><b class="' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</b></li>').join('');
+    $('view').innerHTML = '<div class="card fadein"><div class="mkl-bal">💰 ' + bal + ' <small>MKL</small></div>' + (pend ? '<p class="small muted">신청 중 ' + pend + ' MKL (선생님이 승인하면 빠져요)</p>' : '') +
+      '<p class="small muted">오늘 모은 MKL (앱마다 하루 상한이 있어요)</p><div class="mkl-apps">' + (appsHtml || '<span class="muted small">아직 설정 전이에요.</span>') + '</div>' + goalHtml +
+      '<h3 class="sec">🏪 상점</h3>' + (shopHtml ? '<div class="shop-grid">' + shopHtml + '</div>' : '<p class="muted small">상점이 아직 열리지 않았어요.</p>') +
+      (ordHtml ? '<h3 class="sec">🧾 내 구매 신청</h3><ul class="mkl-led">' + ordHtml + '</ul>' : '') +
+      '<h3 class="sec">📒 최근 기록</h3>' + (led ? '<ul class="mkl-led">' + led + '</ul>' : '<p class="muted small">체크보드를 다 채우거나 원정·글쓰기를 하면 MKL이 쌓여요!</p>') + '</div>';
+    $('view').querySelectorAll('[data-buy]').forEach((x) => (x.onclick = async () => {
+      const it = K.shop[x.dataset.buy];
+      if (!(await ask(it.icon + ' ' + it.name + '\n' + it.price + ' MKL로 살까요?\n선생님이 승인하면 MKL이 빠져요.', '사기'))) return;
+      const o = { item: x.dataset.buy, name: it.name, price: it.price, at: FB.now(), state: 'wait', pk: BANK.periodKey(it.period) };
+      FB.set('bank/orders/' + S.sid + '/' + BANK.newId(), o).then(() => { SFX.pop(); toast('신청했어요! 선생님이 확인해 주실 거예요.'); }, () => toast('신청하지 못했어요. 가격이 바뀌었거나 판매가 끝났어요.'));
+    }));
+    $('view').querySelectorAll('[data-cancel]').forEach((x) => (x.onclick = async () => {
+      if (!(await ask('구매 신청을 취소할까요?', '취소하기'))) return;
+      FB.remove('bank/orders/' + S.sid + '/' + x.dataset.cancel).then(() => toast('취소했어요.'), () => toast('이미 선생님이 처리했어요.'));
+    }));
   }
 })();

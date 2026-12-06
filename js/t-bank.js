@@ -1,0 +1,224 @@
+/**
+ * 교사 화면 ⑥ 💰 MKL 학급 은행
+ *   [학생 통장]  잔액·이번 주 적립·오늘 앱별 적립, 선생님 보너스 주기/빼기, 장부 보기(취소는 반대 줄을 더해서 — 기록은 지우지 않는다)
+ *   [구매 신청]  대기 중 신청 승인(잔액·재고 확인 → 장부 차감 + 효과)/반려, 최근 처리 내역
+ *   [상점]      품목 추가·수정·켜고 끄기·삭제·◀▶ 순서 (가격·재고·주기·효과)
+ *   [앱 상한]    앱마다 한 번 최대·하루 상한·켜기
+ *   [목표·시즌]  반 목표 게이지, 시즌 종료(장부를 archive 로 옮기고 비우기)
+ *
+ * 처음 열 때 bank/apps·bank/shop 이 비어 있으면 기본값(BANK.APPS·BANK.SHOP)을 넣는다.
+ */
+(function () {
+  'use strict';
+  let tab = store.get('btab', 'acct');
+  const B = () => T.d.bank || {};
+  const nowDay = () => todayStr();
+
+  T.pages.bank = {
+    render(el) {
+      if (el.querySelector('input:focus, select:focus')) return;   // 입력 중이면 다시 그리지 않는다
+      const b = B();
+      // 처음 쓰는 반: 기본 앱 상한·상점 품목 넣기
+      if (T._bankLoaded && !b.apps && !T._bankSeeded) { T._bankSeeded = true; T.FB.set('bank/apps', BANK.APPS).catch(() => {}); }
+      if (T._bankLoaded && !b.shop && !T._shopSeeded) { T._shopSeeded = true; T.FB.set('bank/shop', BANK.SHOP).catch(() => {}); }
+      const waits = waiting();
+      const seg = [['acct', '👛 학생 통장'], ['orders', '🛒 구매 신청' + (waits.length ? ' (' + waits.length + ')' : '')], ['shop', '🏪 상점'], ['apps', '⚖️ 앱 상한'], ['goal', '🎯 목표·시즌']];
+      el.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="seg" id="bseg">' + seg.map(([k, n]) => '<button data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div><div id="bbody"></div>';
+      el.querySelectorAll('#bseg button').forEach((x) => { x.onclick = () => { tab = x.dataset.v; store.set('btab', tab); T.render(); }; });
+      ({ acct, orders, shop, apps, goal })[tab]($('bbody'));
+    }
+  };
+
+  /* ---------- 공통 ---------- */
+  const ledgerOf = (sid) => (B().ledger || {})[sid] || {};
+  function waiting() {
+    const out = [];
+    Object.entries(B().orders || {}).forEach(([sid, os]) => Object.entries(os || {}).forEach(([oid, o]) => { if (o.state === 'wait') out.push(Object.assign({ sid, oid }, o)); }));
+    return out.sort((a, b) => a.at - b.at);
+  }
+  /** 선생님이 장부에 한 줄 쓰기 (보너스·취소·구매 차감) */
+  function teacherEntry(sid, amt, why, app, ref) {
+    const now = T.FB.now();
+    const e = { app: app || 'teacher', amt: Number(amt), why: String(why).slice(0, 40), at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now) };
+    if (ref) e.ref = String(ref).slice(0, 60);
+    return ['bank/ledger/' + sid + '/' + BANK.newId(), e];
+  }
+
+  /* ---------- 학생 통장 ---------- */
+  function acct(el) {
+    const weekFrom = BANK.periodKey('week');
+    const today = BANK.todayByApp;
+    const rows = T.students().map((s) => {
+      const L = ledgerOf(s.sid), bal = BANK.balance(L), wk = BANK.earnedSince(L, weekFrom);
+      const t = today(((B().daily || {})[s.sid]), T.FB.now());
+      const recent = Object.values(L).filter((e) => e.at > T.FB.now() - 10 * 60000 && e.amt > 0 && e.app !== 'teacher').length;
+      const chips = Object.keys(t).map((a) => '<span class="chip' + (t[a] >= ((B().apps || {})[a] || {}).cap ? ' warn' : '') + '">' + esc(BANK.appName(B().apps, a)) + ' ' + t[a] + '</span>').join('');
+      return '<tr><td>' + s.no + '</td><td><button class="link" data-h="' + s.sid + '">' + esc(s.name) + '</button>' + (recent >= 6 ? ' <span class="chip warn" title="10분 안에 적립이 많아요">⚠️ 몰림</span>' : '') + '</td>' +
+        '<td class="num"><b>' + bal + '</b></td><td class="num">' + (wk ? '+' + wk : '') + '</td><td>' + chips + '</td>' +
+        '<td><button class="btn sm" data-g="' + s.sid + '">± 주기</button></td></tr>';
+    }).join('');
+    el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">👛 학생 통장 (MKL)</h2><button class="btn" id="gAll">🎁 반 전체에 주기</button><button class="btn ghost" id="csvB">📥 CSV</button></div>' +
+      '<p class="small muted">잔액 = 장부 합계. 적립은 앱마다 하루 상한까지만 들어와요(⚖️ 앱 상한). 노란 칩 = 오늘 상한 도달.</p>' +
+      '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>잔액</th><th>이번 주</th><th>오늘 적립</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    el.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => giveModal([x.dataset.g])));
+    el.querySelectorAll('[data-h]').forEach((x) => (x.onclick = () => history(x.dataset.h)));
+    $('gAll').onclick = () => giveModal(T.students().map((s) => s.sid));
+    $('csvB').onclick = () => download('MKL_통장_' + nowDay() + '.csv', toCSV([['번호', '이름', '잔액', '이번 주 적립']].concat(T.students().map((s) => [s.no, s.name, BANK.balance(ledgerOf(s.sid)), BANK.earnedSince(ledgerOf(s.sid), weekFrom)]))), 'text/csv');
+  }
+  function giveModal(sids) {
+    const who = sids.length === 1 ? T.name(sids[0]) : '반 전체 ' + sids.length + '명';
+    const reasons = ['🙋 발표 참여', '🤝 친구 도움', '🧹 정리정돈', '💯 과제 우수', '📚 독서', '🌟 반 목표 달성'];
+    let pts = 2, why = reasons[0];
+    const m = T.modal('<h3>🎁 ' + esc(who) + '에게 MKL</h3>' +
+      '<div class="row" id="pt">' + [-5, -3, -1, 1, 2, 3, 5, 10].map((p) => '<button class="btn sm' + (p === pts ? ' primary' : '') + '" data-p="' + p + '">' + (p > 0 ? '+' : '') + p + '</button>').join('') + '</div>' +
+      '<div class="row" id="ws" style="margin-top:8px">' + reasons.map((w) => '<button class="btn sm ghost' + (w === why ? ' on' : '') + '" data-w="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>' +
+      '<input id="wt" maxlength="30" placeholder="직접 쓰기 (선택)" style="width:100%;margin-top:8px">' +
+      '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="ok">주기</button></div>', 'small');
+    m.querySelectorAll('#pt button').forEach((x) => (x.onclick = () => { pts = Number(x.dataset.p); m.querySelectorAll('#pt button').forEach((y) => y.classList.toggle('primary', y === x)); }));
+    m.querySelectorAll('#ws button').forEach((x) => (x.onclick = () => { why = x.dataset.w; m.querySelectorAll('#ws button').forEach((y) => y.classList.toggle('on', y === x)); }));
+    m.querySelector('#ok').onclick = async () => {
+      const w = m.querySelector('#wt').value.trim() || why;
+      const up = {}; sids.forEach((sid) => { const [p, e] = teacherEntry(sid, pts, w); up[p] = e; });
+      await T.upd('', up, who + ' ' + (pts > 0 ? '+' : '') + pts + ' MKL').catch(() => {});
+      m.close();
+    };
+  }
+  function history(sid) {
+    const L = ledgerOf(sid), list = BANK.entries(L);
+    const m = T.modal('<h3>📒 ' + esc(T.name(sid)) + ' 장부 · 잔액 ' + BANK.balance(L) + ' MKL</h3>' +
+      '<div style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>날짜</th><th>어디서</th><th>내용</th><th>MKL</th><th></th></tr></thead><tbody>' +
+      (list.map((e) => '<tr><td>' + esc((e.day || '').slice(5)) + '</td><td>' + esc(BANK.appName(B().apps, e.app)) + '</td><td>' + esc(e.why) + '</td><td class="num ' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</td>' +
+        '<td>' + (e.app !== 'shop' && !/^취소:/.test(e.why) ? '<button class="btn sm ghost" data-x="' + e.id + '">취소</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">아직 기록이 없어요.</td></tr>') +
+      '</tbody></table></div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    m.querySelectorAll('[data-x]').forEach((x) => (x.onclick = async () => {
+      const e = L[x.dataset.x];
+      if (!(await ask('"' + e.why + '" ' + (e.amt > 0 ? '+' : '') + e.amt + ' MKL 을 취소할까요?\n(지우지 않고 반대 기록을 더해요)', '취소하기'))) return;
+      const [p, v] = teacherEntry(sid, -e.amt, '취소: ' + e.why, 'teacher', x.dataset.x);
+      await T.upd('', { [p]: v }, '취소했어요.').catch(() => {}); m.close(); history(sid);
+    }));
+  }
+
+  /* ---------- 구매 신청 ---------- */
+  function orders(el) {
+    const shopD = B().shop || {}, sold = B().sold || {};
+    const w = waiting();
+    const done = [];
+    Object.entries(B().orders || {}).forEach(([sid, os]) => Object.entries(os || {}).forEach(([oid, o]) => { if (o.state !== 'wait') done.push(Object.assign({ sid, oid }, o)); }));
+    done.sort((a, b) => b.at - a.at);
+    const perks = B().perks || {};
+    const pk = Object.keys(perks).filter((s) => perks[s] && perks[s].seatPick).map((s) => esc(T.name(s)) + '(' + esc(perks[s].seatPick) + ')');
+    el.innerHTML = '<div class="card"><h2>🛒 대기 중인 구매 신청</h2>' +
+      (w.length ? '<table class="tbl"><thead><tr><th>신청</th><th>이름</th><th>품목</th><th>가격</th><th>잔액 → 승인 뒤</th><th>재고</th><th></th></tr></thead><tbody>' + w.map((o) => {
+        const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = Number(((sold[o.item] || {})[o.pk])) || 0;
+        const stockTxt = it.stock ? (it.stock - used) + '/' + it.stock : '∞';
+        return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + '</td><td class="num">' + o.price + '</td>' +
+          '<td class="num ' + (bal < o.price ? 'neg' : '') + '">' + bal + ' → ' + (bal - o.price) + '</td><td>' + stockTxt + '</td>' +
+          '<td><button class="btn sm primary" data-ok="' + o.sid + '|' + o.oid + '">승인</button> <button class="btn sm ghost" data-no="' + o.sid + '|' + o.oid + '">반려</button></td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="muted">대기 중인 신청이 없어요.</p>') +
+      (pk.length ? '<p class="small">🪑 자리선택 우선권: ' + pk.join(', ') + '</p>' : '') + '</div>' +
+      '<div class="card"><h3>최근 처리</h3>' + (done.slice(0, 15).map((o) => '<div class="small">' + (o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + ' · ' + o.price + ' MKL</div>').join('') || '<p class="muted small">아직 없어요.</p>') + '</div>';
+    el.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = () => approve(...x.dataset.ok.split('|'))));
+    el.querySelectorAll('[data-no]').forEach((x) => (x.onclick = async () => { const [sid, oid] = x.dataset.no.split('|'); await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {}); }));
+  }
+  async function approve(sid, oid) {
+    const o = ((B().orders || {})[sid] || {})[oid]; if (!o || o.state !== 'wait') return;
+    const it = (B().shop || {})[o.item] || {}, bal = BANK.balance(ledgerOf(sid));
+    const used = Number((((B().sold || {})[o.item]) || {})[o.pk]) || 0;
+    if (bal < o.price && !(await ask(T.name(sid) + ' 잔액이 ' + bal + ' MKL 이라 모자라요(' + o.price + ').\n그래도 승인할까요? 잔액이 마이너스가 돼요.', '그래도 승인', true))) return;
+    if (it.stock && used >= it.stock && !(await ask('이번 ' + (it.period === 'week' ? '주' : it.period === 'month' ? '달' : '') + ' 재고(' + it.stock + '개)를 다 썼어요. 그래도 승인할까요?', '그래도 승인', true))) return;
+    const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name, 'shop', oid);
+    const up = { [p]: e, ['bank/orders/' + sid + '/' + oid + '/state']: 'ok', ['bank/sold/' + o.item + '/' + o.pk]: used + 1 };
+    // 상점 효과
+    if (it.effect === 'groupPoint') up['bonus/' + todayStr() + '/' + BANK.newId()] = { s: sid, pts: 1, why: '🛒 MKL 모둠점수', at: T.FB.now() };
+    if (it.effect === 'seatPick') up['bank/perks/' + sid + '/seatPick'] = addMonth(monthKey(), 1);
+    await T.upd('', up, T.name(sid) + ' · ' + o.name + ' 승인' + (it.effect === 'groupPoint' ? ' (모둠 보너스 +1)' : '')).catch(() => {});
+  }
+
+  /* ---------- 상점 ---------- */
+  function shop(el) {
+    const list = BANK.shopList(B().shop);
+    el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🏪 MKL 상점</h2><button class="btn primary" id="add">＋ 품목 추가</button></div>' +
+      '<p class="small muted">가격은 보통 학생이 한 주에 40~60 MKL 버는 것을 기준으로 정했어요. 지운 품목의 지난 구매 기록은 남아요.</p>' +
+      '<div class="shop-grid">' + list.map((it, i) => '<div class="shop-card' + (it.on ? '' : ' off') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b>' +
+        '<div class="price">' + it.price + ' MKL</div><div class="small muted">' + (it.stock ? '재고 ' + it.stock + '개 · ' + esc(BANK.PERIODS[it.period]) : '재고 제한 없음') + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
+        '<div class="row"><button class="btn sm" data-l="' + i + '"' + (i ? '' : ' disabled') + '>◀</button><button class="btn sm" data-r="' + i + '"' + (i < list.length - 1 ? '' : ' disabled') + '>▶</button>' +
+        '<button class="btn sm" data-e="' + it.id + '">수정</button><button class="btn sm ghost" data-t="' + it.id + '">' + (it.on ? '끄기' : '켜기') + '</button><button class="btn sm ghost" data-d="' + it.id + '">삭제</button></div></div>').join('') + '</div></div>';
+    const move = (i, j) => { const a = list.slice(); [a[i], a[j]] = [a[j], a[i]]; const up = {}; a.forEach((x, k) => { up['bank/shop/' + x.id + '/order'] = k; }); T.upd('', up).catch(() => {}); };
+    el.querySelectorAll('[data-l]').forEach((x) => (x.onclick = () => move(+x.dataset.l, +x.dataset.l - 1)));
+    el.querySelectorAll('[data-r]').forEach((x) => (x.onclick = () => move(+x.dataset.r, +x.dataset.r + 1)));
+    el.querySelectorAll('[data-e]').forEach((x) => (x.onclick = () => editItem(x.dataset.e)));
+    el.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => T.save('bank/shop/' + x.dataset.t + '/on', !B().shop[x.dataset.t].on)));
+    el.querySelectorAll('[data-d]').forEach((x) => (x.onclick = async () => { if (await ask('"' + B().shop[x.dataset.d].name + '" 품목을 지울까요?', '지우기', true)) T.save('bank/shop/' + x.dataset.d, null, '지웠어요.'); }));
+    $('add').onclick = () => editItem(null);
+  }
+  function editItem(id) {
+    const it = id ? B().shop[id] : { icon: '🎁', name: '', price: 50, stock: 0, period: 'none', effect: '', on: true, order: 99 };
+    const m = T.modal('<h3>' + (id ? '품목 수정' : '품목 추가') + '</h3>' +
+      '<div class="row"><input id="ic" value="' + esc(it.icon || '') + '" maxlength="4" style="width:64px;font-size:24px;text-align:center"><input id="nm" class="grow" maxlength="30" placeholder="품목 이름" value="' + esc(it.name) + '"></div>' +
+      '<label class="field"><span>가격 (MKL)</span><input id="pr" type="number" min="1" max="100000" value="' + it.price + '"></label>' +
+      '<label class="field"><span>재고 (0 = 제한 없음)</span><input id="st" type="number" min="0" max="999" value="' + it.stock + '"></label>' +
+      '<label class="field"><span>재고가 다시 차는 때</span><select id="pe">' + Object.entries(BANK.PERIODS).map(([k, v]) => '<option value="' + k + '"' + (it.period === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
+      '<label class="field"><span>승인했을 때 자동 효과</span><select id="ef">' + Object.entries(BANK.EFFECTS).map(([k, v]) => '<option value="' + k + '"' + ((it.effect || '') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
+      '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>', 'small');
+    m.querySelector('#ok').onclick = async () => {
+      const v = { icon: m.querySelector('#ic').value.trim() || '🎁', name: m.querySelector('#nm').value.trim(), price: Math.round(Number(m.querySelector('#pr').value)), stock: Math.max(0, Math.round(Number(m.querySelector('#st').value) || 0)), period: m.querySelector('#pe').value, effect: m.querySelector('#ef').value, on: it.on !== false, order: it.order == null ? 99 : it.order };
+      if (!v.name) return toast('품목 이름을 써 주세요.');
+      if (!(v.price >= 1)) return toast('가격은 1 이상이에요.');
+      await T.save('bank/shop/' + (id || 'i' + BANK.newId().slice(-8)), v, '저장했어요.').catch(() => {});
+      m.close();
+    };
+  }
+
+  /* ---------- 앱 상한 ---------- */
+  function apps(el) {
+    const a = B().apps || {};
+    const keys = Object.keys(a).sort((x, y) => (a[x].order || 0) - (a[y].order || 0));
+    el.innerHTML = '<div class="card"><h2>⚖️ 앱별 MKL 상한</h2><p class="small muted">학생 기기에서 들어오는 MKL은 앱마다 <b>한 번 최대</b>·<b>하루 상한</b>까지만 받아요(보안 규칙이 막아요). 선생님 보너스는 제한이 없어요.</p>' +
+      '<table class="tbl"><thead><tr><th>앱</th><th>한 번 최대</th><th>하루 상한</th><th>켜기</th></tr></thead><tbody>' + keys.map((k) =>
+        '<tr><td>' + esc(a[k].name) + '</td><td><input type="number" min="1" max="100" data-m="' + k + '" value="' + a[k].max + '" style="width:72px"></td><td><input type="number" min="0" max="100" data-c="' + k + '" value="' + a[k].cap + '" style="width:72px"></td>' +
+        '<td><input type="checkbox" data-o="' + k + '"' + (a[k].on ? ' checked' : '') + '></td></tr>').join('') + '</tbody></table>' +
+      '<div class="row end"><button class="btn ghost" id="def">기본값으로</button><button class="btn primary" id="sv">저장</button></div></div>';
+    $('sv').onclick = () => {
+      const up = {};
+      keys.forEach((k) => {
+        const mx = Math.max(1, Math.round(Number(el.querySelector('[data-m="' + k + '"]').value) || 1)), cp = Math.max(0, Math.round(Number(el.querySelector('[data-c="' + k + '"]').value) || 0));
+        up['bank/apps/' + k] = Object.assign({}, a[k], { max: Math.min(mx, 100), cap: Math.min(cp, 100), on: el.querySelector('[data-o="' + k + '"]').checked });
+      });
+      T.upd('', up, '상한을 저장했어요.').catch(() => {});
+    };
+    $('def').onclick = () => T.save('bank/apps', BANK.APPS, '기본값으로 되돌렸어요.');
+  }
+
+  /* ---------- 목표·시즌 ---------- */
+  function goal(el) {
+    const g = B().goal || {};
+    const from = g.from || BANK.periodKey('month');
+    const sum = T.students().reduce((s, x) => s + BANK.earnedSince(ledgerOf(x.sid), from), 0);
+    // 학생은 남의 장부를 못 읽으니, 교사 기기가 반 전체 합을 계산해서 올려 준다
+    if (g.title && g.now !== sum && !T._goalW) { T._goalW = true; T.FB.update('bank/goal', { now: sum, at: T.FB.now() }).finally(() => { T._goalW = false; }); }
+    const pct = g.target ? Math.min(100, Math.round((sum / g.target) * 100)) : 0;
+    el.innerHTML = '<div class="two-col"><div class="card"><h2>🎯 반 목표</h2>' +
+      '<label class="field"><span>목표 이름</span><input id="gt" maxlength="30" value="' + esc(g.title || '') + '" placeholder="예) 반 전체 MKL 1000 모으면 영화 보기"></label>' +
+      '<label class="field"><span>목표 MKL (반 전체 합)</span><input id="gn" type="number" min="1" value="' + (g.target || 1000) + '"></label>' +
+      '<label class="field"><span>세기 시작한 날</span><input id="gf" type="date" value="' + esc(from) + '"></label>' +
+      '<div class="gauge"><i style="width:' + pct + '%"></i></div><p><b>' + sum + '</b> / ' + (g.target || '-') + ' MKL (' + pct + '%)</p>' +
+      '<div class="row end"><button class="btn ghost" id="gx">목표 끄기</button><button class="btn primary" id="gs">저장</button></div></div>' +
+      '<div class="card"><h2>🏁 시즌 종료</h2><p class="small muted">새 학년이 되면 "시즌 종료 → 뉴 시즌". 장부·구매·목표를 <b>archive</b>로 옮겨 보관하고 비워요. 상점 품목과 앱 상한은 그대로 남아요.</p>' +
+      '<label class="field"><span>보관 이름</span><input id="sk" value="S' + (new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear()) + '"></label>' +
+      '<button class="btn red" id="end">시즌 종료하기</button></div></div>';
+    $('gs').onclick = () => T.save('bank/goal', { title: $('gt').value.trim() || '반 목표', target: Math.max(1, Number($('gn').value) || 1), from: $('gf').value || from, now: sum, at: T.FB.now() }, '목표를 저장했어요.');
+    $('gx').onclick = () => T.save('bank/goal', null, '목표를 껐어요.');
+    $('end').onclick = async () => {
+      const key = $('sk').value.trim().replace(/[.#$\[\]\/]/g, '');
+      if (!key) return toast('보관 이름을 써 주세요.');
+      if (!(await ask('시즌 "' + key + '"을(를) 끝낼까요?\n모든 학생의 MKL 장부·구매 기록이 보관함으로 옮겨지고 0부터 다시 시작해요.', '다음 단계', true))) return;
+      const v = await T.askText('확인을 위해 "시즌 종료"라고 써 주세요', '', 10);
+      if (v !== '시즌 종료') return toast('취소했어요.');
+      const b = B();
+      await T.upd('', {
+        ['archive/' + key + '/bank']: { ledger: b.ledger || null, daily: b.daily || null, orders: b.orders || null, sold: b.sold || null, goal: b.goal || null, perks: b.perks || null, at: T.FB.now() },
+        'bank/ledger': null, 'bank/daily': null, 'bank/orders': null, 'bank/sold': null, 'bank/goal': null, 'bank/perks': null
+      }, '시즌 ' + key + ' 보관 완료! 뉴 시즌 시작 🎉').catch(() => {});
+    };
+  }
+})();
