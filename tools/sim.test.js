@@ -241,6 +241,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await db.client('evil').update('', { 'pins/s01': '9999', 'pinset/s01': true, 'bind/evil': { s: 's01', p: '9999' } }).catch(() => { denied = true; });
   ok(denied && db.data.pins.s01 === '2580', '이미 정한 PIN은 다른 기기가 못 바꿈');
   ok(sw.document.querySelectorAll('#tabs .tab').length === 5, '탭 5개 (보드 3 + 우리 모둠 + MKL)');
+  ok(sw.document.querySelectorAll('#hub .hub-btn').length === 3 && /mindwriting/.test(sw.document.querySelector('#hub .hub-btn').href), '🚀 바로가기 3개(글쓰기·몽몽 카드섬·골든벨 연습)');
   // 우유 (매일)
   click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(40);
   ok(/🐄/.test(sw.document.getElementById('bc').textContent), '체크 전 🐄');
@@ -523,6 +524,10 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(db.data.bank.shop && db.data.bank.apps, '상점·앱 상한은 그대로');
 
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
+  console.log('⑪ 바로가기 설정');
+  await tw.T.save('meta/hub/bell', false); await tw.T.save('meta/hub/code', 'ABC'); await tick(150);
+  const hubs = [...sw.document.querySelectorAll('#hub .hub-btn')];
+  ok(hubs.length === 2 && hubs.some((a) => /monstudy\/\?code=ABC/.test(a.href)), '골든벨 숨김 + 몽몽 카드섬 반 코드 붙음');
   console.log('⑩ 쉬는 날');
   const tday = tw.todayStr();
   await tw.T.save('meta/allowOff', null); await tw.T.save('meta/off', tday + ' 재량휴업일'); await tick(200);

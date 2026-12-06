@@ -28,6 +28,9 @@
         '<textarea id="offTx" rows="3" placeholder="재량휴업일·방학 (한 줄에 하나)&#10;2027-03-02 재량휴업일&#10;2027-01-05~2027-02-28 겨울방학">' + esc(T.d.meta.off || '') + '</textarea>' +
         '<div class="row"><button class="btn sm primary" id="offOk">쉬는 날 저장</button><span class="small muted" id="offNow"></span></div>' +
         '<p class="small muted">2028년부터는 설날·추석·부처님오신날·선거일을 위 칸에 직접 더해 주세요 (양력 공휴일·대체공휴일은 자동).</p></div>' +
+        '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
+        [['writing', '✍️ 마음 쑥쑥 글쓰기'], ['island', '🏝️ 몽몽 카드섬'], ['bell', '🔔 골든벨 혼자 연습']].map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
+        '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
         '<div id="qr" class="qr"></div>' +
@@ -44,6 +47,8 @@
         '</div></div>';
 
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
+      document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
+      $('hubCodeOk').onclick = () => { const v = $('hubCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); T.save('meta/hub/code', v || null, v ? '몽몽 카드섬 반 코드를 저장했어요.' : '반 코드를 비웠어요.'); };
       $('alw').onchange = () => T.save('meta/allowOff', $('alw').checked ? true : null, $('alw').checked ? '주말·공휴일에도 체크를 받아요.' : '주말·공휴일에는 체크를 막아요.');
       $('offOk').onclick = () => {
         const tx = $('offTx').value.trim(), bad = tx.split(/[\n,]/).map((l) => l.trim()).filter((l) => l && !/^\d{4}-\d{2}-\d{2}/.test(l));

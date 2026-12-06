@@ -127,7 +127,7 @@
     stopAll();
     app().innerHTML =
       '<header class="s-bar"><div class="who" id="who"></div><button class="btn ghost sm" id="out">로그아웃</button></header>' +
-      '<nav class="tabs" id="tabs"></nav><section id="view"></section>';
+      '<nav class="hub" id="hub"></nav><nav class="tabs" id="tabs"></nav><section id="view"></section>';
     $('out').onclick = async () => {
       if (!(await ask('로그아웃할까요?\n다시 들어올 때 비밀번호가 필요해요.', '로그아웃'))) return;
       await FB.remove('bind/' + FB.uid).catch(() => {});
@@ -181,6 +181,7 @@
     if (!S.sid || !$('tabs') || S.boards === null) return;   // 보드를 아직 못 받았으면 기다린다
     if (document.querySelector('.modal-bg')) return;          // 증빙 창을 쓰는 중이면 다시 그리지 않는다
     const me = S.roster[S.sid]; if (!me) return;
+    hubView();
     $('who').innerHTML = '<span class="no">' + me.no + '</span><b>' + esc(me.name) + '</b><span class="muted small">' + esc(S.meta.name || '') + '</span>';
     const bs = visibleBoards();
     if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
@@ -194,6 +195,26 @@
     if (S.tab === 'team') return teamView();
     if (S.tab === 'mkl') return mklView();
     boardView(bs.find((x) => x.bid === S.tab), left);
+  }
+
+  /* ---------- 🚀 바로가기 (MKL WORLD 접속 허브) ----------
+   * 체크보드가 아이들의 '첫 화면'이 되게: 글쓰기·몽몽 카드섬·골든벨 혼자 연습으로 바로 간다.
+   * 같은 GitHub Pages 주소 아래 형제 저장소라서 '../저장소/' 로 잇는다. 선생님이 설정에서 끄고 켠다(meta.hub). */
+  const HUB_APPS = [
+    { k: 'writing', icon: '✍️', name: '마음 쑥쑥 글쓰기', path: '../mindwriting/' },
+    { k: 'island', icon: '🏝️', name: '몽몽 카드섬', path: '../monstudy/' },
+    { k: 'bell', icon: '🔔', name: '골든벨 혼자 연습', path: '../goldenbell/practice.html' },
+  ];
+  function hubView() {
+    const el = $('hub'); if (!el) return;
+    const h = S.meta.hub || {};
+    const on = HUB_APPS.filter((a) => h[a.k] !== false);
+    el.hidden = !on.length;
+    el.innerHTML = on.map((a) => {
+      let url = new URL(a.path, location.href).href;
+      if (a.k === 'island' && h.code) url += '?code=' + encodeURIComponent(h.code);
+      return '<a class="hub-btn" href="' + esc(url) + '" target="_blank" rel="noopener"><i>' + a.icon + '</i><span>' + esc(a.name) + '</span></a>';
+    }).join('');
   }
 
   /* ---------- 보드 한 장 ---------- */

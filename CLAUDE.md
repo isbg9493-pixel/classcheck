@@ -10,7 +10,7 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) |
+| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 🚀 바로가기(글쓰기·몽몽 카드섬·골든벨 혼자 연습, 새 탭) + 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) — 아이들의 **MKL WORLD 접속 허브** |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
 | `js/t-boards.js` | ① 체크보드 탭(◀ ▶ 순서 바꾸기)·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
@@ -56,7 +56,7 @@
 ```
 secret/pin                 교사 비밀번호 (아무도 못 읽음)
 hosts/{uid}                이 기기가 입력한 비밀번호 → 규칙이 secret/pin과 비교해 '교사'로 인정
-meta                       {name: 반 이름, month: 기준 달 'YYYY-MM', grade: 우리 반 학년 1~6, off: 선생님이 정한 쉬는 날 글('2027-03-02 재량휴업일' / 'a~b 겨울방학', 한 줄에 하나), allowOff: true면 쉬는 날에도 체크}   누구나 읽기 (grade 는 MKL WORLD 가 '이보다 낮은 학년은 보상 없음' 기준으로 읽는다 — 설정 메뉴)
+meta                       {name: 반 이름, month: 기준 달 'YYYY-MM', grade: 우리 반 학년 1~6, off: 선생님이 정한 쉬는 날 글('2027-03-02 재량휴업일' / 'a~b 겨울방학', 한 줄에 하나), allowOff: true면 쉬는 날에도 체크, hub: {writing|island|bell: false면 숨김, code: 몽몽 카드섬 반 코드 → '../monstudy/?code=' }}   누구나 읽기 (grade 는 MKL WORLD 가 '이보다 낮은 학년은 보상 없음' 기준으로 읽는다 — 설정 메뉴)
 types/{tid}                체크 종류 {name, icon(전), done(후), sound, kind, daily, proof, items[], order}   누구나 읽기
                            처음 교사 화면을 열 때 비어 있으면 DEFAULT_TYPES(우유·잔반 통과·과제 제출·가정통신문)로 채움
 roster/{sid}               {no, name, active}  sid = 's' + 두 자리 번호           누구나 읽기 (이름 고르기용)

@@ -79,3 +79,9 @@
 .pf-img img,.pf-prev img{max-width:100%;max-height:320px;border-radius:12px;display:block}
 .pf-prev{margin:10px 0}
 .rank .pts{font-size:20px;min-width:64px;text-align:right}
+
+/* 🚀 바로가기 (글쓰기·몽몽 카드섬·골든벨 연습) */
+.hub { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+.hub-btn { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 14px; border-radius: 16px; background: #fff; border: 2px solid var(--line, #e3dcc6); box-shadow: 0 3px 0 rgba(0,0,0,.08); text-decoration: none; color: inherit; font-weight: 800; white-space: nowrap; }
+.hub-btn i { font-style: normal; font-size: 26px; }
+.hub-btn:active { transform: translateY(2px); box-shadow: none; }
