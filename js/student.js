@@ -193,10 +193,18 @@
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
       '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>';
     $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; store.set('tab', S.tab); renderAll(); }; });
-    const on = $('tabs').querySelector('.tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-    if (S.tab === 'team') return teamView();
-    if (S.tab === 'mkl') return mklView();
-    boardView(bs.find((x) => x.bid === S.tab), left);
+    // 고른 탭이 보이게 '탭 줄만' 옆으로 민다 (scrollIntoView 는 화면 전체를 위로 끌어올려서 퀴즈를 풀다가 맨 위로 튀었음)
+    const tabsEl = $('tabs'), on = tabsEl.querySelector('.tab.on');
+    if (on && S.lastTab !== S.tab) tabsEl.scrollLeft = Math.max(0, on.offsetLeft - (tabsEl.clientWidth - on.offsetWidth) / 2);
+    const sameTab = S.lastTab === S.tab;
+    S.lastTab = S.tab;
+    // 같은 탭을 다시 그릴 때(답 고르기·저장 알림 등)는 보던 자리를 그대로 둔다
+    const y = window.scrollY;
+    S.anim = !sameTab;   // 탭을 바꿀 때만 스르륵 나타나기(같은 탭을 다시 그릴 때 깜빡이지 않게)
+    if (S.tab === 'team') teamView();
+    else if (S.tab === 'mkl') mklView();
+    else boardView(bs.find((x) => x.bid === S.tab), left);
+    if (sameTab && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
 
   /* ---------- 🚀 바로가기 (MKL WORLD 접속 허브) ----------
@@ -276,7 +284,7 @@
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
       : off && !memoOk ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
-    $('view').innerHTML = '<div class="card b-card fadein">' + head + body + proofHtml + foot + '</div>';
+    $('view').innerHTML = '<div class="card b-card' + (S.anim ? ' fadein' : '') + '">' + head + body + proofHtml + foot + '</div>';
 
     if (pf && pf.img) loadImg(b.bid);
     if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
@@ -469,7 +477,7 @@
     if (S.pub[m]) res += list('🗓️ ' + esc(monthLabel(m)) + ' 누적', S.pub[m]);
     if (res) res += '<p class="muted small">체크 점수(만점 10점) + 선생님 보너스예요.</p>';
     else res = '<div class="secret"><b>🔒</b><p>모둠 점수는 <b>선생님이 발표할 때</b> 볼 수 있어요.<br>모둠 친구들과 함께 오늘 체크를 모두 채워 봐요!</p></div>';
-    $('view').innerHTML = '<div class="card fadein">' +
+    $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' +
       (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2><div class="mates">' + mates + '</div>'
         : '<p class="muted">' + esc(monthLabel(m)) + ' 모둠이 아직 정해지지 않았어요.</p>') +
       res + '</div>';
@@ -498,7 +506,7 @@
     const led = BANK.entries(K.ledger).slice(0, 10).map((e) => '<li><span>' + esc(e.why) + '</span><span class="small muted">' + esc((e.day || '').slice(5).replace('-', '/')) + '</span><b class="' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</b></li>').join('');
     const notice = S.bankErr ? '<p class="b-foot">🔐 MKL을 아직 쓸 수 없어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>'
       : !Object.keys(K.apps || {}).length ? '<p class="b-foot">⏳ 선생님이 MKL을 준비하고 있어요. 선생님 화면이 한 번 열리면 시작돼요.</p>' : '';
-    $('view').innerHTML = '<div class="card fadein">' + notice + '<div class="mkl-bal">💰 ' + bal + ' <small>MKL</small></div>' + (pend ? '<p class="small muted">신청 중 ' + pend + ' MKL (선생님이 승인하면 빠져요)</p>' : '') +
+    $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' + notice + '<div class="mkl-bal">💰 ' + bal + ' <small>MKL</small></div>' + (pend ? '<p class="small muted">신청 중 ' + pend + ' MKL (선생님이 승인하면 빠져요)</p>' : '') +
       '<p class="small muted">오늘 모은 MKL (앱마다 하루 상한이 있어요)</p><div class="mkl-apps">' + (appsHtml || '<span class="muted small">아직 설정 전이에요.</span>') + '</div>' + goalHtml +
       '<h3 class="sec">🏪 상점</h3>' + (shopHtml ? '<div class="shop-grid">' + shopHtml + '</div>' : '<p class="muted small">상점이 아직 열리지 않았어요.</p>') +
       (ordHtml ? '<h3 class="sec">🧾 내 구매 신청</h3><ul class="mkl-led">' + ordHtml + '</ul>' : '') +
