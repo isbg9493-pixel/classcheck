@@ -18,7 +18,7 @@
 | `js/t-roster.js` | ③ 명단 올리기(붙여넣기·CSV·xlsx)·PIN·전학·월별 모둠 |
 | `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·책상 수 −/＋·저장·기록표·자리로 모둠) |
 | `js/t-bank.js` | ⑥ 💰 MKL: 학생 통장(보너스·장부·취소)·구매 신청 승인/반려(효과: 모둠점수·자리 우선권)·상점 관리·앱 상한·반 목표·시즌 종료 |
-| `js/bank.js` | 학생·교사 공용 MKL 도구 `window.BANK`: 기본 앱 상한·기본 상점·`earn()`·잔액·기간 키·날 번호(dn) |
+| `js/bank.js` | 학생·교사 공용 MKL 도구 `window.BANK`: 기본 앱 상한·기본 상점·`earn()`·잔액·기간 키·날 번호(dn). **다른 앱용 쌍둥이: `wonri-engine/v1/bank-client.js`** — 적립 규약을 바꾸면 둘 다 고친다 |
 | `js/t-settings.js` | ⑦ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
 | `js/seating.js` | 짝 배치 알고리즘 (화면 없음, node 시험 가능) |
 | `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores/studentRate` + 기본 체크 종류 `DEFAULT_TYPES` + 효과음 `SFX`(음메·냠냠·딩동·슥·뽁·빰빠밤, 파일 없이 WebAudio) + 사진 줄이기 `shrinkImage` |
