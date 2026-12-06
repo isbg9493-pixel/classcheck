@@ -20,6 +20,9 @@
       el.innerHTML = '<div class="two-col">' +
         '<div class="card"><h2>🏫 우리 반</h2>' +
         '<label class="field"><span>반 이름 (학생 화면 위쪽에 보여요)</span><div class="row"><input id="nm" class="grow" maxlength="20" value="' + esc(T.d.meta.name || '') + '" placeholder="예) 5학년 1반"><button class="btn primary" id="nmOk">저장</button></div></label>' +
+        '<label class="field"><span>우리 반 학년 (MKL WORLD에서 이보다 낮은 학년 문제는 연습만 — 별사탕·MKL 없음)</span><div class="row"><select id="gr">' +
+        ['<option value="">정하지 않음</option>'].concat([1, 2, 3, 4, 5, 6].map((g) => '<option value="' + g + '"' + (+T.d.meta.grade === g ? ' selected' : '') + '>' + g + '학년</option>')).join('') +
+        '</select></div></label>' +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
         '<div id="qr" class="qr"></div>' +
@@ -36,6 +39,7 @@
         '</div></div>';
 
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
+      $('gr').onchange = () => T.save('meta/grade', $('gr').value ? +$('gr').value : null, $('gr').value ? $('gr').value + '학년으로 저장했어요.' : '학년을 비웠어요.');
       $('cp').onclick = () => navigator.clipboard.writeText(url).then(() => toast('복사했어요!'), () => toast('복사가 막혔어요. 주소를 길게 눌러 복사해 주세요.'));
       $('qrB').onclick = () => showQR(url, true);
       showQR(url, false);

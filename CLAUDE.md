@@ -56,7 +56,7 @@
 ```
 secret/pin                 교사 비밀번호 (아무도 못 읽음)
 hosts/{uid}                이 기기가 입력한 비밀번호 → 규칙이 secret/pin과 비교해 '교사'로 인정
-meta                       {name: 반 이름, month: 기준 달 'YYYY-MM'}            누구나 읽기
+meta                       {name: 반 이름, month: 기준 달 'YYYY-MM', grade: 우리 반 학년 1~6}   누구나 읽기 (grade 는 MKL WORLD 가 '이보다 낮은 학년은 보상 없음' 기준으로 읽는다 — 설정 메뉴)
 types/{tid}                체크 종류 {name, icon(전), done(후), sound, kind, daily, proof, items[], order}   누구나 읽기
                            처음 교사 화면을 열 때 비어 있으면 DEFAULT_TYPES(우유·잔반 통과·과제 제출·가정통신문)로 채움
 roster/{sid}               {no, name, active}  sid = 's' + 두 자리 번호           누구나 읽기 (이름 고르기용)
