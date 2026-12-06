@@ -227,11 +227,13 @@
     const useProof = b.proof && b.proof !== 'none';
     // 주말·공휴일·선생님이 정한 쉬는 날은 체크를 막는다(마감과 같이 단추를 잠금)
     const off = offDay(S.today, S.meta);
-    const lock = b.closed || !!off;
+    // 📢 알림장은 집에서 읽는 것이라 쉬는 날에도 확인할 수 있다 (우유·과제 같은 체크만 잠금)
+    const memoOk = b.kind === 'memo';
+    const lock = b.closed || (!!off && !memoOk);
     const head = '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
-      (off && !b.closed ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
+      (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
       (b.memo && b.kind !== 'memo' ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
     let body = '';
     if (b.kind === 'memo') {
@@ -272,7 +274,7 @@
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
-      : off ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
+      : off && !memoOk ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
     $('view').innerHTML = '<div class="card b-card fadein">' + head + body + proofHtml + foot + '</div>';
 
@@ -356,7 +358,7 @@
   function iraOf(w) { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이라' : '라'; }
   function write(b, val) {
     const off = offDay(S.today, S.meta);
-    if (off) { toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙'); return; }
+    if (off && b.kind !== 'memo') { toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙'); return; }
     const was = isDone(b);
     S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
     FB.set(chkPath(b), val).then(() => {
@@ -374,8 +376,6 @@
    * 2) 문제마다 quizOk/{bid}/{sid}/{q} = true 를 써 본다 → 규칙이 방금 낸 답과 정답(quizKey, 학생은 못 읽음)이 같을 때만 받아 줌 = 채점
    * 3) 모두 맞으면 checks/{bid}/{sid} = {d:true, n} (규칙이 다시 한 번 모든 답과 n 을 확인) → MKL 적립은 보통 보드와 같다 */
   async function submitQuiz(b) {
-    const off = offDay(S.today, S.meta);
-    if (off) return toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙');
     const qz = memoQuiz(b), pick = S.qa[b.bid] || {};
     if (qz.some((q) => pick[q.k] == null)) return toast('모든 문제에 답을 골라 주세요.');
     if (S.qBusy) return;

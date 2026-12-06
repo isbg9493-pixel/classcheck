@@ -179,7 +179,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -580,6 +580,38 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(/3번 만에 통과/.test(sw.document.querySelector('.quiz-pass').textContent), '학생 화면: 3번 만에 통과!');
   tw.T.render(); await tick(60);
   ok(/3번째 통과/.test(tw.document.querySelector('.stu[data-s="s01"]').textContent) && /한 번에 통과 0명/.test(tw.document.body.textContent), '선생님 화면: 몇 번째 통과 + 한 번에 통과 수');
+
+  // ⑬ 알림장 붙여 넣기 → 퀴즈 자동(가짜 Gemini) → 제목·날짜 자동 → 올리면 지난 알림장은 보관
+  console.log('⑬ 알림장 퀴즈 자동 만들기');
+  let aiCalls = 0, aiBody = '';
+  tw.fetch = async (url, opt) => {
+    aiCalls++; aiBody = String(opt && opt.body || '');
+    const qs = [{ type: 'mc', q: '월요일 1교시는 무엇일까요?', options: ['체육', '국어', '영어', '수학'], answer: 0 },
+      { type: 'ox', q: '방송 조회는 8시 45분에 시작한다.', answer: true }, { type: 'ox', q: '기침은 손바닥으로 가린다.', answer: false }];
+    return { ok: /generativelanguage/.test(url), status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ questions: qs }) }] } }] }) };
+  };
+  tw.T.memoPost(); await tick();
+  let md2 = tw.document.querySelector('.modal');
+  fire(md2.querySelector('#bmL'), '12월 4일 금요일\n1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
+  await tick(1500);
+  ok(aiCalls === 0 && /Gemini API 키/.test(md2.querySelector('#aiSt').textContent), '키가 없으면 AI 를 부르지 않고 안내');
+  click(tw, '.modal [data-close]'); await tick();
+  await tw.T.save('tsecret/gemini', 'AIzaTESTKEY_0123456789abcdefghij'); await tick(60);
+  let sneak = false; await db.client('stuUID1').get('tsecret/gemini').catch(() => { sneak = true; });
+  ok(sneak, '학생은 Gemini 키를 못 읽음');
+  tw.T.memoPost(); await tick();
+  md2 = tw.document.querySelector('.modal');
+  fire(md2.querySelector('#bmL'), '12월 4일 금요일\n1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
+  await tick(1600);
+  ok(aiCalls === 1 && /월요일 시간표/.test(aiBody), '붙여 넣으면 자동으로 한 번 만들기 (알림장 글만 보냄)');
+  ok(md2.querySelectorAll('.qz-item').length === 3 && md2.querySelector('.qz-item .qq').value === '월요일 1교시는 무엇일까요?', '퀴즈 3문제가 편집 칸에 들어옴');
+  ok(md2.querySelector('#bt').value === '12월 4일 알림장' && /-12-04$/.test(md2.querySelector('#bd').value), '제목·날짜를 알림장 첫머리에서 자동으로');
+  click(tw, '.modal #ok'); await tick(150);
+  const mb2 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 4일 알림장');
+  const k2 = db.data.quizKey[mb2] || {}, qz2 = db.data.boards[mb2].quiz;
+  ok(qz2.q1.o[k2.q1] === '체육' && k2.q2 === 0 && k2.q3 === 1, '정답이 맞게 저장 (보기를 섞어도 정답 따라감)');
+  ok(db.data.boards[mb].archived === true && !db.data.boards[mb2].archived, '새 알림장을 올리면 지난 알림장은 보관');
+  ok(aiCalls === 1, '저장할 때 다시 부르지 않음 (한 번 만든 퀴즈를 모두에게)');
 
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
   console.log('⑪ 바로가기 설정');

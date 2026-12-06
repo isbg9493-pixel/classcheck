@@ -33,7 +33,7 @@
         const n = st.filter((s) => doneOf(b, s.sid)).length;
         return '<button class="tab' + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
           (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + '</button>';
-      }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button></nav>';
+      }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button><button class="tab add memo-add" id="addM">📢 알림장 올리기</button></nav>';
 
       if (!st.length) {
         el.innerHTML = '<div class="card empty"><b>👥</b>먼저 <b>명단·모둠</b>에서 학생 명단을 올려 주세요.<br><br><button class="btn primary" id="goR">명단 올리러 가기</button></div>';
@@ -44,7 +44,7 @@
         el.innerHTML = tabs + '<div class="card empty"><b>📋</b>아직 체크보드가 없어요. 종류를 골라 바로 만들어요.<br><br>' +
           '<div class="row" style="justify-content:center">' + ty.map((t) => '<button class="btn" data-ty="' + t.tid + '">' + esc(t.icon) + ' ' + esc(t.name) + (t.daily ? ' (매일)' : '') + '</button>').join('') + '</div>' +
           '<p><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button>' + (Object.keys(T.d.boards || {}).length ? ' <button class="btn ghost sm" id="arch">📦 보관한 보드 보기</button>' : '') + '</p></div>';
-        $('addB').onclick = () => editor();
+        $('addB').onclick = () => editor(); $('addM').onclick = memoPost;
         el.querySelectorAll('[data-ty]').forEach((x) => { x.onclick = () => editor(null, x.dataset.ty); });
         $('mgr').onclick = typesManager;
         if ($('arch')) $('arch').onclick = () => { showArch = true; T.render(); };
@@ -110,7 +110,7 @@
         '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
 
       el.querySelectorAll('.tab[data-b]').forEach((t) => { t.onclick = () => { sel = t.dataset.b; store.set('bsel', sel); T.render(); }; });
-      $('addB').onclick = () => editor();
+      $('addB').onclick = () => editor(); $('addM').onclick = memoPost;
       $('mgr').onclick = typesManager;
       $('sa').onclick = () => { showArch = !showArch; T.render(); };
       if ($('day')) $('day').onchange = () => { day = $('day').value || todayStr(); T.render(); };
@@ -243,6 +243,14 @@
   }
   function wireSound(m) { m.querySelector('.snd-play').onclick = () => { SFX.unlock(); SFX.play(m.querySelector('.snd').value); }; }
 
+  /** 📢 알림장 올리기: 알림장 종류로 새 보드 창을 바로 연다 (내용을 붙여 넣으면 제목·날짜·퀴즈가 자동) */
+  function memoPost() {
+    const t = types().find((x) => x.kind === 'memo');
+    if (t) return editor(null, t.tid);
+    editor({ kind: 'memo', title: '', emoji: '📢', done: '📗', sound: 'ding', daily: false, proof: 'none', items: {} });
+  }
+  T.memoPost = memoPost;
+
   /** 새 보드 / 수정 창. tid를 주면 그 종류로 미리 채운다 */
   function editor(b, tid) {
     const isNew = !b || !b.bid;
@@ -269,8 +277,11 @@
       '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
       '<label class="field" id="bmBox"><span>메모 (학생 화면에 보여요, 선택)</span><input id="bm" maxlength="80" value="' + esc(b.kind === 'memo' ? '' : b.memo || '') + '" placeholder="예) 내일까지 · 부모님 서명 꼭!"></label>' +
-      '<label class="field" id="memoBox"><span>📢 알림장 내용 (학생이 읽어요)</span><textarea id="bmL" maxlength="1000" rows="6" placeholder="1. 내일 준비물: 리코더, 색연필&#10;2. 수학 익힘책 52~53쪽&#10;3. 금요일 현장체험학습 동의서 내기">' + esc(b.kind === 'memo' ? b.memo || '' : '') + '</textarea></label>' +
-      '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span><div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button></div>' +
+      '<label class="field" id="memoBox"><span>📢 알림장 내용 (학생이 읽어요)</span><textarea id="bmL" maxlength="3000" rows="6" placeholder="1. 내일 준비물: 리코더, 색연필&#10;2. 수학 익힘책 52~53쪽&#10;3. 금요일 현장체험학습 동의서 내기">' + esc(b.kind === 'memo' ? b.memo || '' : '') + '</textarea></label>' +
+      '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span>' +
+        '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
+        '<div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button>' +
+        (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로)</label>' : '') + '</div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
@@ -310,6 +321,42 @@
       m.querySelector('#addQ').disabled = qs.length >= 3;
     };
     m.querySelector('#addQ').onclick = () => { if (qs.length < 3) { qs.push({ q: '', t: 'ox', o: ['', '', '', ''], a: 0 }); drawQuiz(); } };
+    // ✨ 알림장 글 → Gemini 가 퀴즈 3문제 (한 번 만들어 저장 → 모든 학생이 같은 문제)
+    const quizEmpty = () => !qs.some((x) => String(x.q).trim());
+    let aiBusy = null;
+    const fillTitle = () => {   // 제목·날짜가 비어 있으면 알림장 첫머리 '12월 4일'에서 가져온다
+      const md = T.ai.memoDate(m.querySelector('#bmL').value);
+      if (!md) return;
+      const cur = m.querySelector('#bt').value.trim();   // 비었거나 종류 이름('알림장')·예전 자동 제목이면 바꾼다
+      if (!cur || cur === '알림장' || /^\d{1,2}월 \d{1,2}일 알림장$/.test(cur)) m.querySelector('#bt').value = md.title;
+      if (isNew) m.querySelector('#bd').value = md.date;
+    };
+    const runAi = (quiet) => {
+      if (aiBusy) return aiBusy;
+      const text = m.querySelector('#bmL').value.trim();
+      if (text.length < 10) { if (!quiet) toast('알림장 내용을 먼저 넣어 주세요.'); return Promise.resolve(false); }
+      const btn = m.querySelector('#aiQ'), stEl = m.querySelector('#aiSt');
+      btn.disabled = true; stEl.textContent = '✨ 퀴즈를 만드는 중… (5~15초)';
+      aiBusy = T.ai.quizFromMemo(text).then((list) => {
+        qs = list; drawQuiz(); fillTitle();
+        stEl.textContent = '✅ ' + list.length + '문제를 만들었어요. 정답(동그라미)을 한 번 확인해 주세요.';
+        return true;
+      }, (e) => {
+        stEl.innerHTML = e.message === 'NOKEY' ? '⚠️ 설정 메뉴에서 <b>Gemini API 키</b>를 넣으면 자동으로 만들어요. 지금은 직접 써 주세요.' : '⚠️ ' + esc(e.message) + ' (직접 써도 돼요)';
+        return false;
+      }).finally(() => { btn.disabled = false; aiBusy = null; });
+      return aiBusy;
+    };
+    m.querySelector('#aiQ').onclick = () => {
+      if (!quizEmpty() && !confirm('지금 퀴즈를 지우고 새로 만들까요?')) return;
+      runAi(false);
+    };
+    // 붙여 넣거나 다 쓰고 잠깐 멈추면(1.2초) 퀴즈가 비어 있을 때만 자동으로 만든다
+    let aiT = 0;
+    m.querySelector('#bmL').addEventListener('input', () => {
+      clearTimeout(aiT);
+      aiT = setTimeout(() => { fillTitle(); if (st.kind === 'memo' && quizEmpty() && m.querySelector('#bmL').value.trim().length >= 30) runAi(true); }, 1200);
+    });
     const draw = () => {
       m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
       m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
@@ -339,7 +386,7 @@
     if (m.querySelector('#tmgr')) m.querySelector('#tmgr').onclick = () => { m.close(); typesManager(); };
     m.querySelector('#addI').onclick = () => { if (items.length < 5) { items.push({ k: null, v: '' }); drawItems(); m.querySelectorAll('#items input')[items.length - 1].focus(); } };
     drawItems(); drawQuiz(); draw();
-    setTimeout(() => m.querySelector('#bt').focus(), 50);
+    setTimeout(() => (st.kind === 'memo' ? m.querySelector('#bmL') : m.querySelector('#bt')).focus(), 50);
 
     m.querySelector('#ok').onclick = async () => {
       const title = m.querySelector('#bt').value.trim();
@@ -364,6 +411,10 @@
       let quizKey = null;
       if (st.kind === 'memo') {
         if (!nb.memo) return toast('알림장 내용을 넣어 주세요.');
+        if (quizEmpty()) {   // 퀴즈를 안 만들었으면 지금 자동으로 (키가 없으면 안내)
+          if (aiBusy) await aiBusy; else await runAi(false);
+          if (quizEmpty()) return toast('확인 퀴즈를 만들지 못했어요. 직접 써 주세요.');
+        }
         const list = qs.filter((x) => String(x.q).trim());
         if (!list.length) return toast('확인 퀴즈를 한 문제 이상 넣어 주세요.');
         nb.quiz = {}; quizKey = {};
@@ -383,6 +434,10 @@
       const bid = isNew ? 'b' + Date.now().toString(36) : b.bid;
       const up = { ['boards/' + bid]: nb };
       if (quizKey) up['quizKey/' + bid] = quizKey;
+      // 새 알림장을 올리면 지난 알림장은 보관함으로 (학생 탭에 하나만 — 점수 계산에는 그대로 들어감)
+      if (isNew && st.kind === 'memo' && m.querySelector('#archOld') && m.querySelector('#archOld').checked) {
+        Object.keys(T.d.boards || {}).forEach((ob) => { const o = T.d.boards[ob]; if (o && o.kind === 'memo' && !o.archived) up['boards/' + ob + '/archived'] = true; });
+      }
       else if (!isNew && b.kind === 'memo') { up['quizKey/' + bid] = null; up['quizTry/' + bid] = null; up['quizOk/' + bid] = null; }
       if (!isNew) {
         if (!!b.daily !== daily) { up['checks/' + bid] = null; up['days/' + bid] = null; }
