@@ -18,9 +18,14 @@
     render(el) {
       if (el.querySelector('input:focus, select:focus')) return;   // 입력 중이면 다시 그리지 않는다
       const b = B();
-      // 처음 쓰는 반: 기본 앱 상한·상점 품목 넣기
-      if (T._bankLoaded && !b.apps && !T._bankSeeded) { T._bankSeeded = true; T.FB.set('bank/apps', BANK.APPS).catch(() => {}); }
-      if (T._bankLoaded && !b.shop && !T._shopSeeded) { T._shopSeeded = true; T.FB.set('bank/shop', BANK.SHOP).catch(() => {}); }
+      if (T.bankDenied) {
+        el.innerHTML = '<div class="card"><h2>🔐 보안 규칙을 새로 게시해 주세요</h2><p>MKL 장부를 읽을 수 없어요. Firebase 프로젝트의 보안 규칙이 MKL이 생기기 전 것이에요.</p>' +
+          '<ol><li>Firebase 콘솔 → 이 프로젝트 → <b>Realtime Database</b> → <b>규칙</b> 탭</li><li>아래 [규칙 복사]를 눌러 규칙 칸을 통째로 바꾸고 <b>게시</b></li><li>이 화면을 새로고침</li></ol>' +
+          '<div class="row"><button class="btn primary" id="cpR">📋 규칙 복사</button><a class="btn ghost" href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase 콘솔 열기</a></div>' +
+          '<p class="small muted">규칙을 게시하기 전에 학생이 채운 보드는, 게시 뒤 학생 화면을 다시 열면 MKL이 소급해서 들어와요(하루 상한까지).</p></div>';
+        $('cpR').onclick = () => fetch('database.rules.json?v=' + Date.now()).then((r) => r.text()).then((t) => navigator.clipboard.writeText(t)).then(() => toast('규칙을 복사했어요!'), () => toast('복사가 막혔어요. 저장소의 database.rules.json 을 열어 복사해 주세요.'));
+        return;
+      }
       const waits = waiting();
       const seg = [['acct', '👛 학생 통장'], ['orders', '🛒 구매 신청' + (waits.length ? ' (' + waits.length + ')' : '')], ['shop', '🏪 상점'], ['apps', '⚖️ 앱 상한'], ['goal', '🎯 목표·시즌']];
       el.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="seg" id="bseg">' + seg.map(([k, n]) => '<button data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div><div id="bbody"></div>';
@@ -217,7 +222,9 @@
       const b = B();
       await T.upd('', {
         ['archive/' + key + '/bank']: { ledger: b.ledger || null, daily: b.daily || null, orders: b.orders || null, sold: b.sold || null, goal: b.goal || null, perks: b.perks || null, at: T.FB.now() },
-        'bank/ledger': null, 'bank/daily': null, 'bank/orders': null, 'bank/sold': null, 'bank/goal': null, 'bank/perks': null
+        'bank/ledger': null, 'bank/daily': null, 'bank/orders': null, 'bank/sold': null, 'bank/goal': null, 'bank/perks': null,
+        // 뉴 시즌 시작 시각: 학생 화면의 '소급 적립'은 이 시각 뒤에 채운 보드만 센다(예전에 채운 보드로 다시 받지 않게)
+        'bank/season': { last: key, start: T.FB.now() }
       }, '시즌 ' + key + ' 보관 완료! 뉴 시즌 시작 🎉').catch(() => {});
     };
   }

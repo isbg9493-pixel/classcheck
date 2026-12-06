@@ -13,6 +13,7 @@
  *   bank/orders/{sid}/{oid}    {item, name, price, at, state:'wait'|'ok'|'no', pk}  학생: 자기 신청 추가·대기 중 취소
  *   bank/goal                  {title, target, from, now, at}  반 목표 게이지         누구나 읽기
  *   bank/perks/{sid}           {seatPick: 'YYYY-MM'}  상점 효과(자리선택 우선권)       교사만
+ *   bank/season                {last, start}  지난 시즌 이름·뉴 시즌 시작 시각               누구나 읽기
  */
 (function (root) {
   'use strict';
@@ -58,20 +59,27 @@
   /**
    * 학생 기기에서 MKL 적립. 상한을 넘으면 남은 만큼만 주고, 0이면 주지 않는다.
    *  ctx = { FB, sid, apps, daily(bank/daily/{sid}), ledger(bank/ledger/{sid}) }
-   *  ref 가 같은 적립이 이미 있으면(같은 보드 오늘 두 번 등) 주지 않는다.
-   *  돌려줌: { got: 실제 받은 수, reason: 'ok'|'cap'|'dup'|'off' }
+   *  ref: 같은 ref 로는 한 번만 준다. opts.perDay=true 면 '하루에 한 번'(우유·잔반 같은 매일 보드), 아니면 '평생 한 번'(과제·통신문)
+   *  성공하면 ctx.ledger·ctx.daily 에도 바로 반영한다(듣기 결과가 늦게 와도 연달아 적립할 때 틀리지 않게)
+   *  돌려줌: { got: 실제 받은 수, reason: 'ok'|'cap'|'dup'|'off'|'denied' }
    */
-  async function earn(ctx, app, amt, why, ref) {
+  async function earn(ctx, app, amt, why, ref, opts) {
+    opts = opts || {};
     const a = (ctx.apps || {})[app];
     if (!a || a.on !== true) return { got: 0, reason: 'off' };
     const now = ctx.FB.now(), day = dayOf(new Date(now)), dn = dayNo(now);
-    if (ref && Object.values(ctx.ledger || {}).some((e) => e.ref === ref && e.day === day)) return { got: 0, reason: 'dup' };
+    if (ref && Object.values(ctx.ledger || {}).some((e) => e.ref === ref && (!opts.perDay || e.day === day))) return { got: 0, reason: 'dup' };
     const cur = Number((((ctx.daily || {})[dn]) || {})[app]) || 0;
     const give = Math.min(Number(amt) || 0, a.max, a.cap - cur);
     if (give <= 0) return { got: 0, reason: 'cap' };
     const e = { app, amt: give, why: String(why || '').slice(0, 40), at: now, day, dn };
     if (ref) e.ref = String(ref).slice(0, 60);
-    await ctx.FB.update('', { ['bank/ledger/' + ctx.sid + '/' + newId()]: e, ['bank/daily/' + ctx.sid + '/' + dn + '/' + app]: cur + give });
+    const id = newId();
+    try {
+      await ctx.FB.update('', { ['bank/ledger/' + ctx.sid + '/' + id]: e, ['bank/daily/' + ctx.sid + '/' + dn + '/' + app]: cur + give });
+    } catch (er) { return { got: 0, reason: 'denied', error: er }; }
+    if (ctx.ledger) ctx.ledger[id] = e;
+    if (ctx.daily) { ctx.daily[dn] = Object.assign({}, ctx.daily[dn], { [app]: cur + give }); }
     return { got: give, reason: 'ok' };
   }
 

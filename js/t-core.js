@@ -99,7 +99,12 @@
     ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
-        if (k === 'bank') T._bankLoaded = true;   // MKL 은행: 처음 받은 뒤에야 기본값을 넣을지 판단한다
+        if (k === 'bank') {
+          // MKL 은행: 처음 받았을 때 앱 상한·상점이 비어 있으면 기본값을 넣는다(💰 MKL 메뉴를 안 열어도 학생 적립이 되게)
+          T._bankLoaded = true; T.bankDenied = false;
+          if (!T.d.bank.apps && !T._bankSeeded) { T._bankSeeded = true; T.FB.set('bank/apps', BANK.APPS).catch(() => {}); }
+          if (!T.d.bank.shop && !T._shopSeeded) { T._shopSeeded = true; T.FB.set('bank/shop', BANK.SHOP).catch(() => {}); }
+        }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'meta') {
@@ -109,7 +114,11 @@
           T._monthSet = true;
         }
         T.render();
-      }, (e) => toast('읽기 권한이 없어요. 다시 로그인해 주세요.'));
+      }, (e) => {
+        // bank 만 막히면 = Firebase 콘솔의 보안 규칙이 옛날 것(MKL 경로 없음)
+        if (k === 'bank') { T.bankDenied = true; T.render(); toast('💰 MKL을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (💰 MKL 메뉴 안내 참고)', 6000); return; }
+        toast('읽기 권한이 없어요. 다시 로그인해 주세요.');
+      });
     });
     $('month').value = T.M;
     $('month').onchange = () => {

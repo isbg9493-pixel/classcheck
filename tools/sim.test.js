@@ -90,7 +90,7 @@ function makeDB() {
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
-    if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg'].indexOf(k[0]) >= 0 ? k[2] : null);
@@ -382,22 +382,43 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.T.go('bank'); await tick(120);
   ok(db.data.bank && db.data.bank.apps && db.data.bank.apps.check.cap === 3, '처음 열면 앱 상한 기본값 (체크 3/원정 10/글쓰기 5/골든벨 5)');
   ok(Object.keys(db.data.bank.shop || {}).length === 5 && db.data.bank.shop.snack.price === 30, '상점 기본 품목 5개 (간식 30 MKL)');
-  // 학생: 새 통신문 보드를 다 채우면 +1 MKL
+  // 학생: 보드를 다 채우면 +1 MKL — ④에서 채운 우유·과제 (통신문은 3개 중 1개만 남아 덜 채움)
+  await tick(900);
+  const L1 = () => Object.values((db.data.bank.ledger || {}).s01 || {});
+  await tick(150);
+  ok(L1().filter((e) => e.app === 'check').length === 2 && L1().reduce((t, e) => t + e.amt, 0) === 2, '보드를 다 채우면 +1 MKL (우유·과제 = 2, 통신문은 아직 덜 채움)');
+  ok(L1().some((e) => e.ref === 'board:' + milk) && L1().some((e) => e.ref === 'board:' + hw + ':once'), '매일 보드는 하루 한 번, 한 번짜리 보드는 평생 한 번 표시(ref)');
+  const fakeFB = { now: () => db.now, update: () => Promise.resolve() };
+  const apps0 = db.data.bank.apps;
+  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:x:once', day: '2000-01-01' } } }, 'check', 1, 't', 'board:x:once')).reason === 'dup', '한 번짜리 보드는 다음 날 껐다 켜도 다시 안 줌');
+  ok((await sw.BANK.earn({ FB: fakeFB, sid: 's01', apps: apps0, daily: {}, ledger: { a: { ref: 'board:m', day: '2000-01-01' } } }, 'check', 1, 't', 'board:m', { perDay: true })).reason === 'ok', '매일 보드는 다음 날 다시 줌');
+  // 새 학생(6번): 새 통신문 보드를 다 채우면 +1, 껐다 켜도 한 번만
   tw.T.go('boards'); await tick(60);
   tw.T.boardEditor(null, 'notice'); await tick();
   tw.document.querySelector('.modal #bt').value = '독서록'; click(tw, '.modal #ok'); await tick(100);
   const nb = Object.keys(db.data.boards).find((b) => db.data.boards[b].title === '독서록');
-  await tick(80);
-  click(sw, '#tabs .tab[data-t="' + nb + '"]'); await tick(60);
-  sw.document.querySelectorAll('.item')[0].click(); await tick(200);
-  const L1 = () => Object.values((db.data.bank.ledger || {}).s01 || {});
-  ok(L1().length === 1 && L1()[0].app === 'check' && L1()[0].amt === 1, '보드를 다 채우면 +1 MKL (체크보드)');
-  sw.document.querySelectorAll('.item')[0].click(); await tick(120); sw.document.querySelectorAll('.item')[0].click(); await tick(200);
-  ok(L1().length === 1, '같은 보드를 껐다 켜도 하루 한 번만');
-  // 상한: 체크보드 하루 3
-  const ctx = () => ({ FB: db.client('stuUID1'), sid: 's01', apps: db.data.bank.apps, daily: (db.data.bank.daily || {}).s01, ledger: (db.data.bank.ledger || {}).s01 });
-  for (let i = 0; i < 4; i++) await sw.BANK.earn(ctx(), 'check', 1, '시험', 'x' + i).catch(() => {});
-  ok(L1().filter((e) => e.app === 'check').reduce((t, e) => t + e.amt, 0) === 3, '체크보드 하루 상한 3에서 멈춤');
+  const sw6 = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID6'));
+  await tick(100); click(sw6, '.name-btn[data-s="s06"]'); await tick(60);
+  '2468'.split('').forEach((k) => click(sw6, '.pad button[data-k="' + k + '"]')); await tick(40);
+  '2468'.split('').forEach((k) => click(sw6, '.pad button[data-k="' + k + '"]')); await tick(200);
+  click(sw6, '#tabs .tab[data-t="' + nb + '"]'); await tick(60);
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(200);
+  const L6 = () => Object.values((db.data.bank.ledger || {}).s06 || {});
+  ok(L6().length === 1 && L6()[0].app === 'check' && L6()[0].amt === 1, '6번: 새 보드를 다 채우면 +1 MKL');
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(120); sw6.document.querySelectorAll('.item')[0].click(); await tick(200);
+  ok(L6().length === 1, '같은 보드를 껐다 켜도 한 번만');
+  // MKL이 꺼져 있을 때(= 규칙 게시 전·준비 전) 채운 보드는, 켜지면 소급 적립
+  await tw.T.FB.set('bank/apps/check/on', false); await tick(60);
+  tw.T.boardEditor(null, 'notice'); await tick();
+  tw.document.querySelector('.modal #bt').value = '일기'; click(tw, '.modal #ok'); await tick(100);
+  const db2 = Object.keys(db.data.boards).find((b) => db.data.boards[b].title === '일기');
+  await tick(80); click(sw6, '#tabs .tab[data-t="' + db2 + '"]'); await tick(60);
+  sw6.document.querySelectorAll('.item')[0].click(); await tick(1000);
+  ok(L6().length === 1, 'MKL이 꺼져 있으면 적립 안 됨');
+  await tw.T.FB.set('bank/apps/check/on', true); await tick(1100);
+  ok(L6().length === 2 && L6().some((e) => /일기/.test(e.why)), 'MKL이 켜지면 오늘 채운 보드를 소급 적립');
+  const c1 = () => ({ FB: db.client('stuUID1'), sid: 's01', apps: db.data.bank.apps, daily: (db.data.bank.daily || {}).s01, ledger: (db.data.bank.ledger || {}).s01 });
+  ok((await sw.BANK.earn(c1(), 'check', 1, '시험', 'x9')).reason === 'ok' && (await sw.BANK.earn(c1(), 'check', 1, '시험', 'x10')).reason === 'cap', '1번: 세 번째까지 받고, 하루 상한(3)에서 멈춤');
   // 위조 시도
   const dn = Math.floor((db.now + 32400000) / 86400000), sc = db.client('stuUID1');
   const tryUp = async (up) => { let no = false; await sc.update('', up).catch(() => { no = true; }); return no; };
@@ -466,6 +487,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.document.getElementById('sk').value = 'S2026';
   click(tw, '#end'); await confirmAsk(tw); await tick(60);
   tw.document.querySelector('.modal #v').value = '시즌 종료'; click(tw, '.modal #ok'); await tick(150);
+  await tick(1000);
   ok(!db.data.bank.ledger && db.data.archive && db.data.archive.S2026.bank.ledger.s01, '시즌 종료: 장부를 archive/S2026 으로 옮기고 비움');
   ok(db.data.bank.shop && db.data.bank.apps, '상점·앱 상한은 그대로');
 
