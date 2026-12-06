@@ -85,3 +85,88 @@
 .hub-btn { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 14px; border-radius: 16px; background: #fff; border: 2px solid var(--line, #e3dcc6); box-shadow: 0 3px 0 rgba(0,0,0,.08); text-decoration: none; color: inherit; font-weight: 800; white-space: nowrap; }
 .hub-btn i { font-style: normal; font-size: 26px; }
 .hub-btn:active { transform: translateY(2px); box-shadow: none; }
+
+/* 📱 휴대폰 (집에서 폰으로 들어올 때) — 기준 폭 390px.
+   아이패드 크기는 그대로 두고, 좁은 화면에서만 글자·여백·큰 단추를 줄여 한 화면에 들어오게 한다. */
+@media (max-width:560px){
+  #app{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
+  .card{padding:16px;border-radius:16px}
+  /* 이름 고르기: 두 줄씩 */
+  .s-top{margin:8px 0 12px}
+  .s-top h1{font-size:26px}
+  .name-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .name-btn{min-height:54px;font-size:17px;padding:8px 10px;gap:8px}
+  .name-btn b{min-width:28px;height:28px;font-size:14px}
+  /* PIN 숫자판 */
+  .pin-wrap{margin:4px auto}
+  .pin-wrap h2{font-size:24px}
+  .dots{margin:14px 0 4px}
+  .pad{gap:10px}
+  .pad button{height:62px;font-size:24px}
+  /* 위 띠: 반 이름은 길면 줄임 */
+  .s-bar{gap:8px;margin-bottom:8px}
+  .who{font-size:17px;gap:6px;min-width:0;flex:1}
+  .who .no{min-width:30px;height:30px;font-size:14px}
+  .who b{white-space:nowrap}
+  .who .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .s-bar .btn{flex:0 0 auto}
+  /* 바로가기: 세 칸 나란히, 그림 위·글자 아래 */
+  .hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;overflow:visible;padding:2px 0 8px}
+  .hub-btn{flex-direction:column;justify-content:center;gap:2px;min-height:62px;padding:6px 4px;font-size:13px;border-radius:14px;white-space:normal;text-align:center;line-height:1.2;word-break:keep-all}
+  .hub-btn i{font-size:24px}
+  /* 탭 */
+  .tab{min-height:40px;padding:6px 13px;font-size:15px}
+  /* 보드 */
+  .b-card{padding:16px}
+  .b-head{gap:10px}
+  .b-emoji{font-size:34px}
+  .b-head h2{font-size:21px;word-break:keep-all}
+  .b-memo{padding:10px 12px;margin-top:10px}
+  .big-check{min-height:190px;margin-top:14px;border-radius:20px}
+  .big-check b{font-size:27px}
+  .big-check small{font-size:14px}
+  .big-ico{font-size:72px}
+  .stamp{width:150px;height:150px;font-size:32px;padding:14px}
+  .items{margin-top:14px;gap:8px}
+  .item{min-height:58px;padding:10px 12px;font-size:17px;gap:10px;border-radius:14px}
+  .item .box{width:30px;height:30px;font-size:19px}
+  .item .st{font-size:13px}
+  .proof-box{padding:12px;margin-top:14px}
+  .pf-img img,.pf-prev img{max-height:260px}
+  /* 우리 모둠 */
+  .team-name{font-size:24px}
+  .mate{padding:6px 11px;font-size:15px}
+  .sec{font-size:17px}
+  .rank li{padding:8px 10px;gap:8px}
+  .rank .rk{min-width:36px;font-size:19px}
+  .rank .gn{min-width:0}
+  .rank .pts{font-size:17px;min-width:52px}
+  .secret{padding:20px 8px}
+  .secret>b{font-size:36px}
+  /* 💰 MKL */
+  .mkl-bal{font-size:36px}
+  .shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .shop-card{padding:10px}
+  .shop-card .ico{font-size:28px}
+  .shop-card .price{font-size:16px}
+  /* 증빙 창: 화면 아래에서 올라오는 넓은 창 */
+  .modal-bg{padding:8px;align-items:flex-end}
+  .modal{padding:16px;border-radius:20px;max-height:92vh}
+  .modal .row.end .btn{flex:1}
+  .toast{bottom:calc(16px + env(safe-area-inset-bottom));font-size:15px}
+}
+/* 아주 좁은 폰(작은 안드로이드·아이폰 SE 1세대) */
+@media (max-width:360px){
+  .name-btn{font-size:16px}
+  .pad button{height:56px}
+  .big-check{min-height:160px}
+  .big-ico{font-size:60px}
+  .hub-btn{font-size:12px}
+  .shop-grid{grid-template-columns:1fr}
+}
+/* 폰을 가로로 눕혔을 때: 높이가 낮으니 큰 체크 단추만 낮춘다 */
+@media (max-height:500px) and (orientation:landscape){
+  .big-check{min-height:150px}
+  .big-ico{font-size:60px}
+  .pad button{height:48px}
+}

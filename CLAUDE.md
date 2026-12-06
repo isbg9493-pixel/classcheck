@@ -158,6 +158,7 @@ archive/{시즌}/bank        시즌 종료 때 옮긴 장부·주문·목표    
 - 교사 비밀번호도 마찬가지 → 4자리 숫자보다 긴 비밀번호 권장.
 - 같은 기기를 여러 학생이 쓰면 쓸 때마다 로그아웃해야 한다.
 - 글꼴(Pretendard·Jua), QR·엑셀 도구는 CDN에서 불러온다 — 인터넷 필요.
+- 학생 화면 📱 휴대폰 대응(2026-12-06): `css/student.css` 끝의 `@media (max-width:560px)`·`(max-width:360px)`·가로 눕힘. 기준 폭 390px — 이름 두 줄, 숫자판·큰 체크 단추·제목 축소, 바로가기 세 칸(그림 위·글자 아래), 상점 두 칸, 증빙 창은 아래에서. 아이패드 크기는 그대로.
 
 ## 7. 배포
 GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
