@@ -5,6 +5,7 @@
  *  - 데이터 도구: arr, monthKey, monthLabel, todayStr, pad2, sidOf
  *  - 명단 읽기: parseRoster(글) → [{no, name, g, grp}]
  *  - 모둠 점수: dayScores(하루: 체크 10점 + 보너스) · monthScores(누적) · calcScores(달성률, 옛 방식) — 교사 기기가 계산해서 발표할 때만 pub에 올린다
+ *  - 쉬는 날: offDay('YYYY-MM-DD', meta) → 주말·공휴일·선생님이 정한 쉬는 날이면 이유 글, 아니면 null (학생은 그날 체크 못 함)
  *  - 효과: SFX(딩동), FX.confetti()
  *
  * 계산 함수(parseRoster, calcScores 등)는 node 시험(tools/test.js)에서도 불러 쓰므로 DOM을 쓰지 않는다.
@@ -236,7 +237,56 @@
     return { rows: rank(rows), days: dl };
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS };
+  /* ---------- 쉬는 날 (주말·공휴일·재량휴업일) ----------
+   * 학생 화면은 쉬는 날 체크를 막는다. 음력 명절·선거일은 해마다 달라서 연도별 표로 넣고(우주항공청 월력요항 기준),
+   * 표가 없는 해는 양력 공휴일 + 대체공휴일만 계산한다. 그 밖의 날은 선생님이 설정에서 '쉬는 날'로 더한다(meta.off). */
+  const HOLI = {
+    2026: { '01-01': '신정', '02-16': '설날 연휴', '02-17': '설날', '02-18': '설날 연휴', '03-01': '삼일절', '03-02': '대체공휴일', '05-01': '노동절', '05-05': '어린이날',
+      '05-24': '부처님오신날', '05-25': '대체공휴일', '06-03': '지방선거일', '06-06': '현충일', '07-17': '제헌절', '08-15': '광복절', '08-17': '대체공휴일',
+      '09-24': '추석 연휴', '09-25': '추석', '09-26': '추석 연휴', '10-03': '개천절', '10-05': '대체공휴일', '10-09': '한글날', '12-25': '성탄절' },
+    2027: { '01-01': '신정', '02-06': '설날 연휴', '02-07': '설날', '02-08': '설날 연휴', '02-09': '대체공휴일', '03-01': '삼일절', '05-01': '노동절', '05-03': '대체공휴일',
+      '05-05': '어린이날', '05-13': '부처님오신날', '06-06': '현충일', '07-17': '제헌절', '07-19': '대체공휴일', '08-15': '광복절', '08-16': '대체공휴일',
+      '09-14': '추석 연휴', '09-15': '추석', '09-16': '추석 연휴', '10-03': '개천절', '10-04': '대체공휴일', '10-09': '한글날', '10-11': '대체공휴일', '12-25': '성탄절', '12-27': '대체공휴일' },
+  };
+  // 표가 없는 해: 양력 공휴일(신정·현충일은 대체공휴일 없음) + 주말이면 다음 평일을 대체공휴일로
+  const SOLAR = [['01-01', '신정', 0], ['03-01', '삼일절', 1], ['05-01', '노동절', 1], ['05-05', '어린이날', 1], ['06-06', '현충일', 0], ['07-17', '제헌절', 1], ['08-15', '광복절', 1], ['10-03', '개천절', 1], ['10-09', '한글날', 1], ['12-25', '성탄절', 1]];
+  const holiCache = {};
+  function holidaysOf(y) {
+    if (HOLI[y]) return HOLI[y];
+    if (holiCache[y]) return holiCache[y];
+    const h = {};
+    SOLAR.forEach(([md, n]) => { h[md] = n; });
+    SOLAR.forEach(([md, , sub]) => {
+      if (!sub) return;
+      const d = new Date(y, +md.slice(0, 2) - 1, +md.slice(3));
+      if (d.getDay() !== 0 && d.getDay() !== 6) return;
+      do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6 || h[pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())]);
+      h[pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())] = '대체공휴일';
+    });
+    return (holiCache[y] = h);
+  }
+  /** 선생님이 정한 쉬는 날 글 → [시작, 끝] 목록. 한 줄(또는 쉼표)에 하나: '2027-03-02' 또는 '2027-01-05~2027-02-28 겨울방학' */
+  function parseOff(txt) {
+    return String(txt || '').split(/[\n,]/).map((l) => l.trim()).filter(Boolean).map((l) => {
+      const m = l.match(/(\d{4}-\d{2}-\d{2})(?:\s*~\s*(\d{4}-\d{2}-\d{2}))?\s*(.*)/);
+      return m ? { a: m[1], b: m[2] || m[1], why: m[3].trim() } : null;
+    }).filter(Boolean);
+  }
+  /** 그날이 쉬는 날이면 이유 글, 아니면 null. meta.allowOff === true 면 늘 체크 가능 */
+  function offDay(ds, meta) {
+    meta = meta || {};
+    if (meta.allowOff === true || !/^\d{4}-\d{2}-\d{2}$/.test(ds || '')) return null;
+    const d = new Date(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8));
+    const own = parseOff(meta.off).find((r) => ds >= r.a && ds <= r.b);
+    if (own) return own.why || '학교 쉬는 날';
+    const h = holidaysOf(d.getFullYear())[ds.slice(5)];
+    if (h) return h;
+    if (d.getDay() === 0) return '일요일';
+    if (d.getDay() === 6) return '토요일';
+    return null;
+  }
+
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

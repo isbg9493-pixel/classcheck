@@ -202,30 +202,35 @@
     const done = isDone(b);
     const pf = S.proof[b.bid];
     const useProof = b.proof && b.proof !== 'none';
+    // 주말·공휴일·선생님이 정한 쉬는 날은 체크를 막는다(마감과 같이 단추를 잠금)
+    const off = offDay(S.today, S.meta);
+    const lock = b.closed || !!off;
     const head = '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
+      (off && !b.closed ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
       (b.memo ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
     let body = '';
     if (b.kind === 'notice') {
       const items = Object.keys(b.items || {});
       const i = c.i || {};
-      body = '<div class="items">' + items.map((k) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (b.closed ? ' disabled' : '') + '>' +
+      body = '<div class="items">' + items.map((k) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (lock ? ' disabled' : '') + '>' +
         '<span class="box">' + (i[k] ? esc(b.done || '✓') : '') + '</span><span class="lbl">' + esc(b.items[k]) + '</span><span class="st">' + (i[k] ? '냈어요' : '아직') + '</span></button>').join('') + '</div>';
     } else {
-      body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (b.closed ? ' disabled' : '') + '>' +
+      body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (lock ? ' disabled' : '') + '>' +
         (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
           : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>' + (b.proof === 'req' ? '증빙 내고 체크하기' : '다 했어요!') + '</b><small>' + (b.proof === 'req' ? '사진이나 링크를 올려요' : '눌러서 체크해요') + '</small>') + '</button>';
     }
     let proofHtml = '';
     if (useProof) {
-      proofHtml = '<div class="proof-box"><div class="row"><b class="grow">📎 내 증빙</b>' + (b.closed ? '' : '<button class="btn sm" id="pfBtn">' + (pf ? '고치기' : '올리기') + '</button>') + '</div>' +
+      proofHtml = '<div class="proof-box"><div class="row"><b class="grow">📎 내 증빙</b>' + (lock ? '' : '<button class="btn sm" id="pfBtn">' + (pf ? '고치기' : '올리기') + '</button>') + '</div>' +
         (pf ? '<div class="proof-view">' + (pf.img ? '<div class="pf-img" id="pfImg">사진 불러오는 중…</div>' : '') +
           (pf.url ? '<a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a>' : '') +
           (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') + '</div>';
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
+      : off ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
     $('view').innerHTML = '<div class="card b-card fadein">' + head + body + proofHtml + foot + '</div>';
 
@@ -295,7 +300,11 @@
     FB.get('proofImg/' + bid + '/' + S.sid).then((src) => { S.proofImg[bid] = { src, at: (S.proof[bid] || {}).at }; show(src); }, () => show(''));
   }
 
+  // '추석 연휴' → '라', '신정' → '이라' (받침에 맞는 말)
+  function iraOf(w) { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이라' : '라'; }
   function write(b, val) {
+    const off = offDay(S.today, S.meta);
+    if (off) { toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙'); return; }
     const was = isDone(b);
     S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
     FB.set(chkPath(b), val).then(() => {

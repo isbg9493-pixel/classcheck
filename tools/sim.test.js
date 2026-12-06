@@ -219,6 +219,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
 
   console.log('④ 학생: 처음 PIN 정하기·체크·증빙');
+  // 쉬는 날 계산: 시험 날짜가 주말·공휴일이어도 흐름 시험이 돌게 일단 '쉬는 날에도 체크 받기'를 켜 둔다(끝에서 잠금 시험)
+  const offV = tw.offDay(tw.todayStr(), {});
+  ok(tw.offDay('2026-12-25', {}) === '성탄절' && tw.offDay('2027-02-09', {}) === '대체공휴일' && tw.offDay('2026-12-05', {}) === '토요일' && tw.offDay('2026-12-07', {}) === null, '쉬는 날 계산(공휴일·대체공휴일·주말·평일)');
+  ok(tw.offDay('2027-01-20', { off: '2027-01-05~2027-02-28 겨울방학' }) === '겨울방학' && tw.offDay('2026-12-05', { allowOff: true }) === null, '선생님이 정한 쉬는 날·쉬는 날에도 받기');
+  db.data.meta = Object.assign(db.data.meta || {}, { allowOff: true });
   const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID1'));
   await tick(100);
   ok(sw.document.querySelectorAll('.name-btn').length === 11, '이름 버튼 11개');
@@ -516,6 +521,17 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await tick(1000);
   ok(!db.data.bank.ledger && db.data.archive && db.data.archive.S2026.bank.ledger.s01, '시즌 종료: 장부를 archive/S2026 으로 옮기고 비움');
   ok(db.data.bank.shop && db.data.bank.apps, '상점·앱 상한은 그대로');
+
+  // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
+  console.log('⑩ 쉬는 날');
+  const tday = tw.todayStr();
+  await tw.T.save('meta/allowOff', null); await tw.T.save('meta/off', tday + ' 재량휴업일'); await tick(200);
+  click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(80);
+  const offBefore = JSON.stringify(db.data.days || {});
+  const bcEl = sw.document.getElementById('bc');
+  ok(!bcEl || bcEl.disabled || /쉬는 날/.test(sw.document.body.textContent), '쉬는 날: 학생 체크 단추 잠김·안내 (' + (offV || '평일') + ')');
+  if (bcEl) { bcEl.disabled = false; bcEl.click(); await tick(80); }
+  ok(JSON.stringify(db.data.days || {}) === offBefore, '쉬는 날: 눌러도 저장 안 됨');
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');

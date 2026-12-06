@@ -15,7 +15,7 @@
 
   T.pages.settings = {
     render(el) {
-      if (el.querySelector('#nm') && el.contains(document.activeElement)) return;   // 입력 중이면 다시 그리지 않는다
+      if (el.querySelector('#nm') && el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // 입력 중이면 다시 그리지 않는다
       const url = T.studentURL();
       el.innerHTML = '<div class="two-col">' +
         '<div class="card"><h2>🏫 우리 반</h2>' +
@@ -23,6 +23,11 @@
         '<label class="field"><span>우리 반 학년 (MKL WORLD에서 이보다 낮은 학년 문제는 연습만 — 별사탕·MKL 없음)</span><div class="row"><select id="gr">' +
         ['<option value="">정하지 않음</option>'].concat([1, 2, 3, 4, 5, 6].map((g) => '<option value="' + g + '"' + (+T.d.meta.grade === g ? ' selected' : '') + '>' + g + '학년</option>')).join('') +
         '</select></div></label>' +
+        '<div class="field"><span>🌙 쉬는 날 — 주말·공휴일에는 학생이 체크할 수 없어요 (2026~2027년 설·추석·대체공휴일 포함)</span>' +
+        '<label class="row"><input type="checkbox" id="alw"' + (T.d.meta.allowOff === true ? ' checked' : '') + '> 주말·공휴일에도 학생 체크 받기</label>' +
+        '<textarea id="offTx" rows="3" placeholder="재량휴업일·방학 (한 줄에 하나)&#10;2027-03-02 재량휴업일&#10;2027-01-05~2027-02-28 겨울방학">' + esc(T.d.meta.off || '') + '</textarea>' +
+        '<div class="row"><button class="btn sm primary" id="offOk">쉬는 날 저장</button><span class="small muted" id="offNow"></span></div>' +
+        '<p class="small muted">2028년부터는 설날·추석·부처님오신날·선거일을 위 칸에 직접 더해 주세요 (양력 공휴일·대체공휴일은 자동).</p></div>' +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
         '<div id="qr" class="qr"></div>' +
@@ -39,6 +44,13 @@
         '</div></div>';
 
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
+      $('alw').onchange = () => T.save('meta/allowOff', $('alw').checked ? true : null, $('alw').checked ? '주말·공휴일에도 체크를 받아요.' : '주말·공휴일에는 체크를 막아요.');
+      $('offOk').onclick = () => {
+        const tx = $('offTx').value.trim(), bad = tx.split(/[\n,]/).map((l) => l.trim()).filter((l) => l && !/^\d{4}-\d{2}-\d{2}/.test(l));
+        if (bad.length) return toast('날짜는 2027-03-02 처럼 써 주세요: ' + esc(bad[0]));
+        T.save('meta/off', tx || null, '쉬는 날을 저장했어요.');
+      };
+      const od = offDay(todayStr(), T.d.meta); $('offNow').textContent = od ? '오늘은 ' + od + ' — 학생 체크가 잠겨 있어요' : '오늘은 학생이 체크할 수 있어요';
       $('gr').onchange = () => T.save('meta/grade', $('gr').value ? +$('gr').value : null, $('gr').value ? $('gr').value + '학년으로 저장했어요.' : '학년을 비웠어요.');
       $('cp').onclick = () => navigator.clipboard.writeText(url).then(() => toast('복사했어요!'), () => toast('복사가 막혔어요. 주소를 길게 눌러 복사해 주세요.'));
       $('qrB').onclick = () => showQR(url, true);
