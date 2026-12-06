@@ -99,7 +99,7 @@
   /* ---------- 체크 종류 (교사가 추가·수정·삭제) ---------- */
   /**
    * 기본 체크 종류. 처음 교사 화면을 열 때 types가 비어 있으면 이것으로 채운다.
-   *  kind  'hw' = 한 번 체크 / 'notice' = 항목별(통신문, 최대 5개)
+   *  kind  'hw' = 한 번 체크 / 'notice' = 항목별(통신문, 최대 5개) / 'memo' = 📢 알림장(읽고 확인 퀴즈를 맞혀야 체크, 맞힐 때까지 다시)
    *  daily true = 매일 새로 체크 (우유·잔반처럼 한 번 만들어 두면 날마다 새 칸)
    *  proof 'none' | 'opt'(선택) | 'req'(필수) — 사진·영상 링크·메모 증빙
    *  icon 체크 전 아이콘 / done 체크 뒤 아이콘 / sound 체크할 때 소리
@@ -108,9 +108,16 @@
     milk: { name: '우유', icon: '🐄', done: '🥛', sound: 'moo', kind: 'hw', daily: true, proof: 'none', order: 1 },
     lunch: { name: '잔반 통과', icon: '🍱', done: '😋', sound: 'yum', kind: 'hw', daily: true, proof: 'none', order: 2 },
     hw: { name: '과제 제출', icon: '📝', done: '💯', sound: 'ding', kind: 'hw', daily: false, proof: 'req', order: 3 },
-    notice: { name: '가정통신문', icon: '📄', done: '📨', sound: 'paper', kind: 'notice', daily: false, proof: 'none', order: 4, items: ['동의서'] }
+    notice: { name: '가정통신문', icon: '📄', done: '📨', sound: 'paper', kind: 'notice', daily: false, proof: 'none', order: 4, items: ['동의서'] },
+    memo: { name: '알림장', icon: '📢', done: '📗', sound: 'ding', kind: 'memo', daily: false, proof: 'none', order: 5 }
   };
   const SOUNDS = { moo: '🐄 음메~', yum: '😋 냠냠', ding: '🔔 딩동', paper: '📨 슥 (종이)', pop: '🫧 뽁', fanfare: '🎺 빰빠밤', none: '🔇 소리 없음' };
+
+  /** 📢 알림장 확인 퀴즈 → [{k:'q1', q:'질문', o:['보기',…]}] (정답은 quizKey/{bid} — 선생님만 읽음, 채점은 보안 규칙이 한다) */
+  function memoQuiz(board) {
+    const qz = (board && board.quiz) || {};
+    return ['q1', 'q2', 'q3'].filter((k) => qz[k] && qz[k].q).map((k) => ({ k, q: String(qz[k].q), o: arr(qz[k].o).map(String) }));
+  }
 
   /* ---------- 체크 계산 ---------- */
   function boardItems(board) { return board && board.kind === 'notice' ? Object.keys(board.items || {}) : null; }
@@ -286,7 +293,7 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, memoQuiz, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

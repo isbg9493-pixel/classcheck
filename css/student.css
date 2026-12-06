@@ -86,6 +86,23 @@
 .hub-btn i { font-style: normal; font-size: 26px; }
 .hub-btn:active { transform: translateY(2px); box-shadow: none; }
 
+/* 📢 알림장 + 확인 퀴즈 */
+.memo-text{margin-top:16px;padding:18px 20px;border-radius:18px;background:#fffdf4;border:2px solid #f3e3b0;font-size:20px;line-height:1.7;white-space:pre-line;word-break:keep-all}
+.quiz{margin-top:18px;display:flex;flex-direction:column;gap:12px}
+.qz-q{padding:14px;border-radius:16px;background:var(--paper);border:2px solid transparent}
+.qz-q.ok{background:var(--ok-soft);border-color:var(--ok)}
+.qz-q.no{background:var(--warn-soft);border-color:var(--warn)}
+.qz-t{margin:0 0 10px;font-size:19px;font-weight:700;word-break:keep-all}
+.qz-mark{font-size:15px;white-space:nowrap}
+.qz-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.qz-o{min-height:56px;padding:10px 14px;border-radius:14px;background:#fff;border:2px solid var(--line);font-size:18px;text-align:left}
+.qz-o.on{border-color:var(--pri);background:var(--pri-soft);color:#1d45b8}
+.qz-q.ok .qz-o.on{border-color:var(--ok);background:#fff;color:#0d6b40}
+.qz-q.ok .qz-o.on:disabled{opacity:1}
+.qz-go{align-self:center;min-width:220px}
+.quiz-pass{margin-top:18px;padding:22px;border-radius:20px;background:var(--ok-soft);border:3px solid var(--ok);color:#0d6b40;text-align:center;display:flex;flex-direction:column;gap:4px}
+.quiz-pass b{font-family:Jua,Pretendard,sans-serif;font-weight:400;font-size:30px}
+
 /* 📱 휴대폰 (집에서 폰으로 들어올 때) — 기준 폭 390px.
    아이패드 크기는 그대로 두고, 좁은 화면에서만 글자·여백·큰 단추를 줄여 한 화면에 들어오게 한다. */
 @media (max-width:560px){
@@ -143,6 +160,12 @@
   .rank .pts{font-size:17px;min-width:52px}
   .secret{padding:20px 8px}
   .secret>b{font-size:36px}
+  /* 📢 알림장 */
+  .memo-text{font-size:17px;padding:14px 16px}
+  .qz-t{font-size:17px}
+  .qz-opts{grid-template-columns:1fr}
+  .qz-o{min-height:50px;font-size:16px}
+  .quiz-pass b{font-size:24px}
   /* 💰 MKL */
   .mkl-bal{font-size:36px}
   .shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

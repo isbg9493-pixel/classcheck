@@ -158,3 +158,14 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 
 /* 설정: 쉬는 날 입력칸 */
 .field textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px 10px; border: 2px solid var(--line, #d8d2c0); border-radius: 10px; margin: 6px 0; resize: vertical; }
+
+/* 📢 알림장 확인 퀴즈 */
+.memo-prev{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#fffdf4;border:1.5px solid #f3e3b0}
+.memo-prev .memo-text{margin:0 0 6px;white-space:pre-line}
+.memo-prev ol{margin:6px 0;padding-left:22px}
+.by.try{color:var(--warn)}
+.qz-item{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.qz-item .qa{gap:14px}
+.qopts{display:flex;flex-direction:column;gap:4px}
+.qopts label{align-items:center}
+textarea#bmL{min-height:140px}

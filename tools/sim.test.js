@@ -50,13 +50,29 @@ function makeDB() {
     if (k[0] === 'bind' && k.length === 2) return k[1] === uid && (v == null || nd('pins/' + v.s) === v.p);
     if (k[0] === 'checks' && k.length === 3) {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/daily') === true) return false;
-      if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by'].indexOf(x) < 0)) return false;
+      if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by', 'n'].indexOf(x) < 0)) return false;
+      // 📢 알림장: 학생이 d 를 쓰려면 퀴즈 답이 모두 맞고 n 이 도전 번호와 같아야 (database.rules.json 과 같게)
+      if (getAt('boards/' + k[1] + '/kind') === 'memo' && v && v.d != null) {
+        const key = getAt('quizKey/' + k[1]), tr = getAt('quizTry/' + k[1] + '/' + k[2]) || {};
+        if (!key || v.n !== tr.n) return false;
+        if (['q1', 'q2', 'q3'].some((q) => key[q] != null && (tr.ans || {})[q] !== key[q])) return false;
+      }
       if (v && v.i && Object.keys(v.i).some((it) => !getAt('boards/' + k[1] + '/items/' + it))) return false;
       return true;
     }
     if (k[0] === 'days' && k.length === 4) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k[2])) return false;
       return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by'].indexOf(x) >= 0));
+    }
+    if (k[0] === 'quizTry' && k.length === 3) {
+      if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/kind') !== 'memo' || !v) return false;
+      const old = getAt(p);
+      if (Object.keys(v).some((x) => ['n', 'ans', 'at'].indexOf(x) < 0) || typeof v.at !== 'number' || !v.ans) return false;
+      return v.n === (old ? old.n + 1 : 1);
+    }
+    if (k[0] === 'quizOk' && k.length === 4) {
+      const key = getAt('quizKey/' + k[1] + '/' + k[3]);
+      return me(k[2]) && v === true && key != null && ((getAt('quizTry/' + k[1] + '/' + k[2]) || {}).ans || {})[k[3]] === key;
     }
     if (k[0] === 'proofs' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (!v || Object.keys(v).every((x) => ['at', 'img', 'url', 'memo'].indexOf(x) >= 0));
     if (k[0] === 'proofImg' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (v == null || (typeof v === 'string' && v.indexOf('data:image/') === 0 && v.length <= 700000));
@@ -98,7 +114,7 @@ function makeDB() {
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
-    const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg'].indexOf(k[0]) >= 0 ? k[2] : null);
+    const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
   }
@@ -187,7 +203,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   const r = db.data.roster || {};
   ok(Object.keys(r).length === 11, '11명 반영 (' + Object.keys(r).length + ')');
   ok(!db.data.pins, 'PIN은 자동으로 안 만듦 (학생이 정함)');
-  ok(Object.keys(db.data.types || {}).length === 4, '기본 체크 종류 4개 (우유·잔반·과제·통신문)');
+  ok(Object.keys(db.data.types || {}).length === 5, '기본 체크 종류 5개 (우유·잔반·과제·통신문·알림장)');
   const M = tw.T.M;
   ok(Object.keys(((db.data.months || {})[M] || {}).groups || {}).length === 3, M + ' 모둠 3개');
   ok(tw.document.querySelectorAll('#p-roster tbody tr').length === 11, '명단 표 11줄');
@@ -522,6 +538,48 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await tick(1000);
   ok(!db.data.bank.ledger && db.data.archive && db.data.archive.S2026.bank.ledger.s01, '시즌 종료: 장부를 archive/S2026 으로 옮기고 비움');
   ok(db.data.bank.shop && db.data.bank.apps, '상점·앱 상한은 그대로');
+
+
+  // ⑫ 📢 알림장 확인 퀴즈: 맞힐 때까지 + 몇 번째에 통과했는지
+  console.log('⑫ 알림장 확인 퀴즈');
+  tw.T.go('boards'); await tick(60);
+  tw.T.boardEditor(null, 'memo'); await tick();
+  const md = tw.document.querySelector('.modal');
+  const fire = (el, v, ev) => { el.value = v; el.dispatchEvent(new tw.Event(ev || 'input')); };
+  ok(!md.querySelector('#quizBox').classList.contains('hidden') && md.querySelector('#bmBox').classList.contains('hidden'), '알림장 종류: 내용 칸·퀴즈 칸이 보임');
+  md.querySelector('#bt').value = '12월 7일 알림장';
+  md.querySelector('#bmL').value = '1. 내일 준비물: 리코더\n2. 수학 익힘책 52쪽';
+  fire(md.querySelector('.qz-item[data-n="0"] .qq'), '내일 리코더를 가져와야 한다.');
+  click(tw, '.modal #addQ'); await tick();
+  click(tw, '.modal .qz-item[data-n="1"] .qt button[data-t="mc"]'); await tick();
+  fire(md.querySelector('.qz-item[data-n="1"] .qq'), '수학 익힘책 몇 쪽을 풀까요?');
+  ['50쪽', '51쪽', '52쪽'].forEach((v, i) => fire(md.querySelector('.qz-item[data-n="1"] .qo[data-i="' + i + '"]'), v));
+  const r2 = md.querySelector('.qz-item[data-n="1"] input[type=radio][value="2"]'); r2.checked = true; r2.dispatchEvent(new tw.Event('change'));
+  click(tw, '.modal #ok'); await tick(120);
+  const mb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 7일 알림장');
+  ok(mb && db.data.boards[mb].kind === 'memo' && /리코더/.test(db.data.boards[mb].memo), '알림장 보드 만들기');
+  ok(JSON.stringify(db.data.quizKey[mb]) === JSON.stringify({ q1: 0, q2: 2 }) && db.data.boards[mb].quiz.q2.o.length === 3 && !('a' in db.data.boards[mb].quiz.q1), '정답은 quizKey 에만 (보드에는 보기만)');
+  let peek = false; await db.client('stuUID1').get('quizKey/' + mb).catch(() => { peek = true; });
+  ok(peek, '학생은 정답(quizKey)을 못 읽음');
+  await tick(120);
+  click(sw, '#tabs .tab[data-t="' + mb + '"]'); await tick(80);
+  ok(/리코더/.test(sw.document.querySelector('.memo-text').textContent) && sw.document.querySelectorAll('.qz-q').length === 2, '학생: 알림장 내용 + 퀴즈 2문제');
+  const pickA = (q, i) => click(sw, '.qz-q[data-q="' + q + '"] .qz-o[data-i="' + i + '"]');
+  pickA('q1', 0); await tick(); pickA('q2', 0); await tick();
+  click(sw, '#qzGo'); await tick(250);
+  ok(db.data.quizTry[mb].s01.n === 1 && !(db.data.checks[mb] || {}).s01, '1번째: 하나 틀리면 체크 안 됨');
+  ok(sw.document.querySelector('.qz-q[data-q="q1"]').classList.contains('ok') && sw.document.querySelector('.qz-q[data-q="q2"]').classList.contains('no'), '맞은 문제는 ⭕, 틀린 문제는 다시 고르기');
+  let cheat = false; await db.client('stuUID1').set('checks/' + mb + '/s01', { d: true, n: 1, at: 5, by: 's' }).catch(() => { cheat = true; });
+  ok(cheat, '틀린 답으로 체크를 직접 쓰면 규칙이 거절');
+  let down = false; await db.client('stuUID1').set('quizTry/' + mb + '/s01', { n: 1, ans: { q1: 0, q2: 2 }, at: 5 }).catch(() => { down = true; });
+  ok(down, '도전 횟수를 줄여 쓸 수 없음');
+  pickA('q2', 1); await tick(); click(sw, '#qzGo'); await tick(250);
+  ok(db.data.quizTry[mb].s01.n === 2 && !(db.data.checks[mb] || {}).s01, '2번째도 틀림');
+  pickA('q2', 2); await tick(); click(sw, '#qzGo'); await tick(300);
+  ok(db.data.checks[mb].s01.d === true && db.data.checks[mb].s01.n === 3 && db.data.quizTry[mb].s01.n === 3, '3번째에 다 맞혀 통과 (n=3 기록)');
+  ok(/3번 만에 통과/.test(sw.document.querySelector('.quiz-pass').textContent), '학생 화면: 3번 만에 통과!');
+  tw.T.render(); await tick(60);
+  ok(/3번째 통과/.test(tw.document.querySelector('.stu[data-s="s01"]').textContent) && /한 번에 통과 0명/.test(tw.document.body.textContent), '선생님 화면: 몇 번째 통과 + 한 번에 통과 수');
 
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
   console.log('⑪ 바로가기 설정');

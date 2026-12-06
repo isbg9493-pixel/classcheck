@@ -119,7 +119,7 @@
   function stopAll() {
     S.offs.forEach((f) => f && f()); S.offs = [];
     Object.values(S.chkOffs).forEach((f) => f && f()); S.chkOffs = {};
-    S.mine = {}; S.proof = {}; S.proofImg = {}; S.boards = null;
+    S.mine = {}; S.proof = {}; S.proofImg = {}; S.boards = null; S.qtry = {}; S.qa = {}; S.qres = {}; S.qBusy = false;
     S.bank = { apps: {}, shop: {}, sold: {}, goal: null, ledger: {}, daily: {}, orders: {}, season: {} };
   }
 
@@ -164,6 +164,8 @@
     const want = {};
     visibleBoards().forEach((b) => {
       want['c:' + b.bid] = () => FB.on(chkPath(b), (v) => { S.mine[b.bid] = v || null; renderAll(); syncEarn(); }, lost);
+      // 📢 알림장: 내 퀴즈 도전 기록(몇 번째인지)
+      if (b.kind === 'memo') want['q:' + b.bid] = () => FB.on('quizTry/' + b.bid + '/' + S.sid, (v) => { S.qtry[b.bid] = v || null; renderAll(); }, lost);
       if (b.proof && b.proof !== 'none') want['p:' + b.bid] = () => FB.on('proofs/' + b.bid + '/' + S.sid, (v) => { S.proof[b.bid] = v || null; renderAll(); }, lost);
     });
     Object.keys(S.chkOffs).forEach((k) => { if (!want[k]) { S.chkOffs[k](); delete S.chkOffs[k]; } });
@@ -230,9 +232,28 @@
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (off && !b.closed ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
-      (b.memo ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
+      (b.memo && b.kind !== 'memo' ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
     let body = '';
-    if (b.kind === 'notice') {
+    if (b.kind === 'memo') {
+      // 📢 알림장: 읽고 → 확인 퀴즈를 다 맞혀야 체크. 틀린 문제는 다시 골라 맞힐 때까지
+      const qz = memoQuiz(b), tr = S.qtry[b.bid] || {}, pick = S.qa[b.bid] || {}, res = S.qres[b.bid] || {};
+      body = '<div class="memo-text">' + esc(b.memo || '') + '</div>';
+      if (done) {
+        body += '<div class="quiz-pass pop">' + (c.by === 's' && c.n ? '<b>🎉 ' + c.n + '번 만에 통과!</b><small>알림장을 꼼꼼히 읽었어요.</small>' : '<b>✅ 확인했어요</b><small>선생님이 확인해 주셨어요.</small>') + '</div>';
+      } else if (!qz.length) {
+        body += '<p class="b-foot">선생님이 확인 퀴즈를 준비하고 있어요.</p>';
+      } else {
+        body += '<div class="quiz"><h3 class="sec">📝 확인 퀴즈' + (tr.n ? ' <small class="muted">· 지금까지 ' + tr.n + '번 도전</small>' : '') + '</h3>' +
+          '<p class="muted small">알림장을 읽고 답을 골라요. 모두 맞혀야 "읽었어요"로 체크돼요.</p>' +
+          qz.map((q, n) => {
+            const r = res[q.k];
+            return '<div class="qz-q' + (r === 'ok' ? ' ok' : r === 'no' ? ' no' : '') + '" data-q="' + q.k + '"><p class="qz-t"><b>' + (n + 1) + '.</b> ' + esc(q.q) +
+              (r === 'ok' ? ' <span class="qz-mark">⭕ 맞았어요</span>' : r === 'no' ? ' <span class="qz-mark">🔎 다시 읽어 보고 골라요</span>' : '') + '</p>' +
+              '<div class="qz-opts">' + q.o.map((o, i) => '<button class="qz-o' + (pick[q.k] === i ? ' on' : '') + '" data-i="' + i + '"' + (lock || r === 'ok' || S.qBusy ? ' disabled' : '') + '>' + esc(o) + '</button>').join('') + '</div></div>';
+          }).join('') +
+          '<button class="btn primary big qz-go" id="qzGo"' + (lock || S.qBusy ? ' disabled' : '') + '>' + (S.qBusy ? '확인하는 중…' : tr.n ? '고쳐서 다시 내기' : '다 골랐어요') + '</button></div>';
+      }
+    } else if (b.kind === 'notice') {
       const items = Object.keys(b.items || {});
       const i = c.i || {};
       body = '<div class="items">' + items.map((k) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (lock ? ' disabled' : '') + '>' +
@@ -257,7 +278,17 @@
 
     if (pf && pf.img) loadImg(b.bid);
     if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
-    if (b.kind === 'notice') {
+    if (b.kind === 'memo') {
+      $('view').querySelectorAll('.qz-o').forEach((el) => {
+        el.onclick = () => {
+          const k = el.closest('.qz-q').dataset.q;
+          S.qa[b.bid] = Object.assign({}, S.qa[b.bid], { [k]: +el.dataset.i });
+          if (S.qres[b.bid] && S.qres[b.bid][k] === 'no') delete S.qres[b.bid][k];
+          SFX.play('pop'); renderAll();
+        };
+      });
+      if ($('qzGo')) $('qzGo').onclick = () => submitQuiz(b);
+    } else if (b.kind === 'notice') {
       $('view').querySelectorAll('.item').forEach((el) => {
         el.onclick = () => {
           const k = el.dataset.k;
@@ -336,6 +367,40 @@
     }, (e) => {
       toast(/permission/i.test(String(e && e.code)) ? '마감됐거나 로그인이 풀렸어요. 선생님께 말씀드려요.' : '저장하지 못했어요. 다시 눌러 주세요.');
     });
+  }
+
+  /* ---------- 📢 알림장 확인 퀴즈 ----------
+   * 1) quizTry/{bid}/{sid} = {n: 몇 번째, ans} 를 쓴다 (규칙: n 은 앞 기록 + 1 만 — 도전 횟수를 줄여 쓸 수 없음)
+   * 2) 문제마다 quizOk/{bid}/{sid}/{q} = true 를 써 본다 → 규칙이 방금 낸 답과 정답(quizKey, 학생은 못 읽음)이 같을 때만 받아 줌 = 채점
+   * 3) 모두 맞으면 checks/{bid}/{sid} = {d:true, n} (규칙이 다시 한 번 모든 답과 n 을 확인) → MKL 적립은 보통 보드와 같다 */
+  async function submitQuiz(b) {
+    const off = offDay(S.today, S.meta);
+    if (off) return toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙');
+    const qz = memoQuiz(b), pick = S.qa[b.bid] || {};
+    if (qz.some((q) => pick[q.k] == null)) return toast('모든 문제에 답을 골라 주세요.');
+    if (S.qBusy) return;
+    S.qBusy = true; renderAll();
+    try {
+      const n = ((S.qtry[b.bid] || {}).n || 0) + 1, ans = {};
+      qz.forEach((q) => { ans[q.k] = pick[q.k]; });
+      await FB.set('quizTry/' + b.bid + '/' + S.sid, { n, ans, at: FB.now() });
+      S.qtry[b.bid] = { n, ans };
+      const res = {};
+      for (const q of qz) res[q.k] = await FB.set('quizOk/' + b.bid + '/' + S.sid + '/' + q.k, true).then(() => 'ok', () => 'no');
+      S.qres[b.bid] = res;
+      if (qz.every((q) => res[q.k] === 'ok')) {
+        SFX.play(b.sound || 'ding'); FX.confetti(90);
+        S.qBusy = false;
+        write(b, { d: true, n, at: FB.now(), by: 's' });
+        toast('🎉 ' + n + '번 만에 통과! 알림장을 잘 읽었어요.');
+      } else {
+        SFX.undo();
+        qz.forEach((q) => { if (res[q.k] === 'no') delete S.qa[b.bid][q.k]; });
+        toast('틀린 문제가 있어요. 알림장을 다시 읽고 골라 봐요! 📖');
+      }
+    } catch (e) {
+      toast(/permission/i.test(String(e && (e.code || e.message))) ? '마감됐거나 로그인이 풀렸어요. 선생님께 말씀드려요.' : '저장하지 못했어요. 다시 눌러 주세요.');
+    } finally { S.qBusy = false; renderAll(); }
   }
 
   /* ---------- 증빙 올리기 ---------- */

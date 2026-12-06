@@ -6,7 +6,9 @@
  *   - 증빙 보드: 📎 표시를 누르면 학생 증빙(사진·링크·메모), [증빙 모아보기]
  *   - '안 한 학생만' 보기, 큰 화면으로 안 한 학생 띄우기, 마감·보관·수정·삭제
  *   - [체크 종류 관리]: 종류 추가·수정·삭제 (아이콘 전/후, 소리, 매일 여부, 증빙, 통신문 기본 항목)
- * 데이터: types/{tid} · boards/{bid} = {title, kind, items, memo, date, month, emoji, done, sound, daily, proof, type, closed, archived, created}
+ * 데이터: types/{tid} · boards/{bid} = {title, kind, items, memo, date, month, emoji, done, sound, daily, proof, type, closed, archived, created, quiz}
+ *         📢 알림장(kind 'memo'): memo = 알림장 내용(긴 글), quiz = {q1:{q, o[]}} (정답 없음) · quizKey/{bid} = {q1: 정답 번호} (선생님만)
+ *         quizTry/{bid}/{sid} = {n: 몇 번째 도전, ans, at} — 학생이 맞힐 때까지. 통과하면 checks/{bid}/{sid}.n = 통과한 도전 번호
  *         checks/{bid}/{sid} (보통) · days/{bid}/{날짜}/{sid} (매일) · proofs/{bid}/{sid} + proofImg/{bid}/{sid}
  */
 (function () {
@@ -19,6 +21,8 @@
   const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
   const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid)); return c.max > 0 && c.got === c.max; };
+  const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
+  const OX = ['⭕ 맞아요', '❌ 아니에요'];   // O·X 문제의 보기 (알림장 퀴즈)
   const types = () => Object.keys(T.d.types || {}).map((k) => Object.assign({ tid: k }, T.d.types[k])).sort((a, b) => (a.order || 99) - (b.order || 99));
 
   T.pages.boards = {
@@ -54,6 +58,15 @@
         const c = st.filter((s) => ((chk(b, s.sid) || {}).i || {})[k]).length;
         return '<span class="chip ' + (c === total ? 'ok' : '') + '">' + '①②③④⑤'[n] + ' ' + esc(b.items[k]) + ' ' + c + '/' + total + '</span>';
       }).join('') + '</div>' : '';
+      let memoStat = '';
+      if (b.kind === 'memo') {
+        const passN = st.map((s) => chk(b, s.sid)).filter((c) => c && c.d === true && c.by === 's' && c.n);
+        const first = passN.filter((c) => c.n === 1).length, avg = passN.length ? (passN.reduce((t, c) => t + c.n, 0) / passN.length) : 0;
+        const qz = memoQuiz(b), key = (T.d.quizKey || {})[b.bid] || {};
+        memoStat = '<div class="memo-prev"><p class="memo-text">' + esc(b.memo || '') + '</p>' +
+          '<ol class="small">' + qz.map((q) => '<li>' + esc(q.q) + ' <span class="muted">→ ' + esc(q.o[key[q.k]] != null ? q.o[key[q.k]] : '정답 없음') + '</span></li>').join('') + '</ol>' +
+          '<p class="small"><b>✅ 한 번에 통과 ' + first + '명</b> · 통과 ' + passN.length + '명 평균 ' + (avg ? avg.toFixed(1) : '-') + '번째' + (!Object.keys(key).length ? ' · <b class="closed">⚠️ 정답이 없어요. ✏️ 수정에서 정답을 골라 주세요</b>' : '') + '</p></div>';
+      }
       const proofN = useProof ? st.filter((s) => ((T.d.proofs || {})[b.bid] || {})[s.sid]).length : 0;
 
       const shown = st.filter((s) => filter === 'all' || !doneOf(b, s.sid));
@@ -61,7 +74,11 @@
         const c = chk(b, s.sid) || {};
         const dn = doneOf(b, s.sid);
         const pf = useProof && ((T.d.proofs || {})[b.bid] || {})[s.sid];
-        const by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
+        let by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
+        if (b.kind === 'memo') {   // 📢 알림장: 몇 번째에 통과했는지 / 아직 도전 중이면 몇 번 했는지
+          const tr = ((T.d.quizTry || {})[b.bid] || {})[s.sid];
+          by = dn ? (c.by === 's' ? '<em class="by s">' + (c.n || '?') + '번째 통과</em>' : '<em class="by t">선생님</em>') : (tr && tr.n ? '<em class="by try">도전 ' + tr.n + '번</em>' : '');
+        }
         const pills = items ? '<div class="pills">' + items.map((k, n) => '<button class="pill' + ((c.i || {})[k] ? ' on' : '') + '" data-s="' + s.sid + '" data-k="' + k + '" title="' + esc(b.items[k]) + '">' + (n + 1) + '</button>').join('') + '</div>' : '';
         return '<div class="stu' + (dn ? ' done' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
           (!items ? '<span class="ico' + (dn ? ' on' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
@@ -71,13 +88,13 @@
       el.innerHTML = tabs +
         '<div class="card board">' +
         '<div class="board-head"><div class="grow"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + ' ' +
-        '<span class="chip ' + (b.kind === 'notice' ? 'pri' : '') + '">' + (b.kind === 'notice' ? '항목별' : '한 번 체크') + '</span>' +
+        '<span class="chip ' + (b.kind !== 'hw' ? 'pri' : '') + '">' + kindLabel(b.kind) + '</span>' +
         (b.daily ? ' <span class="chip warn">📅 매일</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
-        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo ? ' · ' + esc(b.memo) : '') + '</p></div>' +
+        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p></div>' +
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
-        '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat +
+        '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat + memoStat +
         '<div class="row tools noprint">' +
         '<div class="seg"><button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">모두</button><button data-f="todo" class="' + (filter === 'todo' ? 'on' : '') + '">안 한 학생만</button></div>' +
         '<span class="grow"></span>' +
@@ -115,7 +132,7 @@
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
         if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
-        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null }, '지웠어요.');
+        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null }, '지웠어요.');
       };
       el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
       // 학생 칸 누르기
@@ -244,14 +261,16 @@
       (isNew && ty.length ? '<div class="field"><span>종류</span><div class="row type-chips">' + ty.map((t) => '<button type="button" class="btn sm' + (t.tid === st.type ? ' on' : '') + '" data-t="' + t.tid + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>').join('') +
         '<button type="button" class="btn sm ghost" id="tmgr">🧩 종류 관리</button></div></div>' : '') +
       '<label class="field"><span>제목</span><input id="bt" maxlength="30" value="' + esc(b.title) + '" placeholder="예) 수학 익힘책 52~53쪽"></label>' +
-      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button></div></div>' +
+      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button><button data-k="memo">📢 알림장 (확인 퀴즈)</button></div></div>' +
       '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label></div>' +
       '<div class="field" id="proofBox"><span>증빙 (사진·영상 링크·메모)</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
       '<label class="field" id="dateBox"><span>검사 날짜 (이날 모둠 점수에 들어가요)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div>' +
       '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
-      '<label class="field"><span>메모 (학생 화면에 보여요, 선택)</span><input id="bm" maxlength="80" value="' + esc(b.memo || '') + '" placeholder="예) 내일까지 · 부모님 서명 꼭!"></label>' +
+      '<label class="field" id="bmBox"><span>메모 (학생 화면에 보여요, 선택)</span><input id="bm" maxlength="80" value="' + esc(b.kind === 'memo' ? '' : b.memo || '') + '" placeholder="예) 내일까지 · 부모님 서명 꼭!"></label>' +
+      '<label class="field" id="memoBox"><span>📢 알림장 내용 (학생이 읽어요)</span><textarea id="bmL" maxlength="1000" rows="6" placeholder="1. 내일 준비물: 리코더, 색연필&#10;2. 수학 익힘책 52~53쪽&#10;3. 금요일 현장체험학습 동의서 내기">' + esc(b.kind === 'memo' ? b.memo || '' : '') + '</textarea></label>' +
+      '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span><div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
@@ -263,18 +282,49 @@
       m.querySelectorAll('#items [data-x]').forEach((x) => { x.onclick = () => { if (items.length > 1) { items.splice(+x.dataset.x, 1); drawItems(); } }; });
       m.querySelector('#addI').disabled = items.length >= 5;
     };
+    // 📢 알림장 확인 퀴즈: [{q, t:'ox'|'mc', o:[4칸], a:정답 번호}] — 정답은 quizKey/{bid} 에 따로(학생은 못 읽음)
+    const oldKey = (!isNew && (T.d.quizKey || {})[b.bid]) || {};
+    let qs = memoQuiz(b).map((x) => {
+      const isOx = x.o.length === 2 && x.o[0] === OX[0] && x.o[1] === OX[1];
+      const o = isOx ? ['', '', '', ''] : x.o.concat(['', '', '', '']).slice(0, 4);
+      return { q: x.q, t: isOx ? 'ox' : 'mc', o, a: Number(oldKey[x.k]) || 0 };
+    });
+    if (!qs.length) qs = [{ q: '', t: 'ox', o: ['', '', '', ''], a: 0 }];
+    const drawQuiz = () => {
+      m.querySelector('#qz').innerHTML = qs.map((x, n) => '<div class="qz-item" data-n="' + n + '">' +
+        '<div class="row"><b>' + '①②③'[n] + '</b><input class="grow qq" maxlength="60" value="' + esc(x.q) + '" placeholder="' + (x.t === 'ox' ? '예) 내일 리코더를 가져와야 한다.' : '예) 수학 익힘책 몇 쪽을 풀어야 할까요?') + '">' +
+        '<div class="seg qt"><button type="button" data-t="ox" class="' + (x.t === 'ox' ? 'on' : '') + '">O·X</button><button type="button" data-t="mc" class="' + (x.t === 'mc' ? 'on' : '') + '">고르기</button></div>' +
+        '<button type="button" class="btn sm ghost qx">✕</button></div>' +
+        (x.t === 'ox'
+          ? '<div class="row qa">정답: ' + OX.map((lb, i) => '<label class="row small"><input type="radio" name="qa' + n + '" value="' + i + '"' + (x.a === i ? ' checked' : '') + '> ' + lb + '</label>').join(' ') + '</div>'
+          : '<div class="qopts">' + x.o.map((v, i) => '<label class="row small"><input type="radio" name="qa' + n + '" value="' + i + '"' + (x.a === i ? ' checked' : '') + ' title="정답"><input class="grow qo" data-i="' + i + '" maxlength="30" value="' + esc(v) + '" placeholder="보기 ' + (i + 1) + (i < 2 ? '' : ' (비워도 돼요)') + '"></label>').join('') + '<p class="small muted">동그라미를 누른 보기가 정답이에요.</p></div>') +
+        '</div>').join('');
+      m.querySelectorAll('.qz-item').forEach((el) => {
+        const x = qs[+el.dataset.n];
+        el.querySelector('.qq').oninput = (e) => { x.q = e.target.value; };
+        el.querySelectorAll('.qt button').forEach((bt) => { bt.onclick = () => { x.t = bt.dataset.t; x.a = 0; drawQuiz(); }; });
+        el.querySelector('.qx').onclick = () => { if (qs.length > 1) { qs.splice(+el.dataset.n, 1); drawQuiz(); } };
+        el.querySelectorAll('input[type=radio]').forEach((r) => { r.onchange = () => { x.a = +r.value; }; });
+        el.querySelectorAll('.qo').forEach((o) => { o.oninput = () => { x.o[+o.dataset.i] = o.value; }; });
+      });
+      m.querySelector('#addQ').disabled = qs.length >= 3;
+    };
+    m.querySelector('#addQ').onclick = () => { if (qs.length < 3) { qs.push({ q: '', t: 'ox', o: ['', '', '', ''], a: 0 }); drawQuiz(); } };
     const draw = () => {
       m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
       m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
       m.querySelector('#daily').checked = st.daily;
-      const hw = st.kind === 'hw';
-      m.querySelector('#itemsBox').classList.toggle('hidden', hw);
+      const hw = st.kind === 'hw', memo = st.kind === 'memo';
+      m.querySelector('#itemsBox').classList.toggle('hidden', st.kind !== 'notice');
+      m.querySelector('#bmBox').classList.toggle('hidden', memo);
+      m.querySelector('#memoBox').classList.toggle('hidden', !memo);
+      m.querySelector('#quizBox').classList.toggle('hidden', !memo);
       m.querySelector('#optRow').classList.toggle('hidden', !hw);
       m.querySelector('#proofBox').classList.toggle('hidden', !hw || st.daily);
       m.querySelector('#dateBox').classList.toggle('hidden', hw && st.daily);
       m.querySelectorAll('.type-chips [data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === st.type));
     };
-    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind === 'notice') st.daily = false; draw(); }; });
+    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind !== 'hw') { st.daily = false; st.proof = 'none'; } draw(); }; });
     m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
     m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
     m.querySelectorAll('.type-chips [data-t]').forEach((x) => {
@@ -288,7 +338,7 @@
     });
     if (m.querySelector('#tmgr')) m.querySelector('#tmgr').onclick = () => { m.close(); typesManager(); };
     m.querySelector('#addI').onclick = () => { if (items.length < 5) { items.push({ k: null, v: '' }); drawItems(); m.querySelectorAll('#items input')[items.length - 1].focus(); } };
-    drawItems(); draw();
+    drawItems(); drawQuiz(); draw();
     setTimeout(() => m.querySelector('#bt').focus(), 50);
 
     m.querySelector('#ok').onclick = async () => {
@@ -297,7 +347,7 @@
       const daily = st.kind === 'hw' && st.daily;
       const date = daily ? (b.date || todayStr()) : (m.querySelector('#bd').value || todayStr());
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
-        proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: m.querySelector('#bm').value.trim(),
+        proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: (st.kind === 'memo' ? m.querySelector('#bmL').value : m.querySelector('#bm').value).trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
       // 순서: 고칠 때는 그대로, 새 보드는 맨 앞
       if (b.order != null) nb.order = b.order;
@@ -310,11 +360,30 @@
         let n = 1; nb.items = {};
         its.forEach((x) => { if (!x.k) { while (used['i' + n]) n++; x.k = 'i' + n; used[x.k] = 1; } nb.items[x.k] = x.v; });
       }
+      // 📢 알림장: 내용 + 퀴즈(보기만) + 정답(quizKey, 따로)
+      let quizKey = null;
+      if (st.kind === 'memo') {
+        if (!nb.memo) return toast('알림장 내용을 넣어 주세요.');
+        const list = qs.filter((x) => String(x.q).trim());
+        if (!list.length) return toast('확인 퀴즈를 한 문제 이상 넣어 주세요.');
+        nb.quiz = {}; quizKey = {};
+        for (let n = 0; n < list.length; n++) {
+          const x = list[n], k = 'q' + (n + 1);
+          if (x.t === 'ox') { nb.quiz[k] = { q: x.q.trim(), o: OX.slice() }; quizKey[k] = x.a === 1 ? 1 : 0; continue; }
+          const opts = x.o.map((v, i) => ({ v: String(v).trim(), i })).filter((y) => y.v);
+          if (opts.length < 2) return toast((n + 1) + '번 문제의 보기를 두 개 이상 넣어 주세요.');
+          const ai = opts.findIndex((y) => y.i === x.a);
+          if (ai < 0) return toast((n + 1) + '번 문제의 정답(동그라미)을 글이 있는 보기에서 골라 주세요.');
+          nb.quiz[k] = { q: x.q.trim(), o: opts.map((y) => y.v) }; quizKey[k] = ai;
+        }
+      }
       if (!isNew && !!b.daily !== daily && (Object.keys((T.d.checks || {})[b.bid] || {}).length || Object.keys((T.d.days || {})[b.bid] || {}).length)) {
         if (!(await ask('"매일 새로 체크"를 바꾸면 지금까지의 체크 기록이 지워져요. 계속할까요?', '바꾸기', true))) return;
       }
       const bid = isNew ? 'b' + Date.now().toString(36) : b.bid;
       const up = { ['boards/' + bid]: nb };
+      if (quizKey) up['quizKey/' + bid] = quizKey;
+      else if (!isNew && b.kind === 'memo') { up['quizKey/' + bid] = null; up['quizTry/' + bid] = null; up['quizOk/' + bid] = null; }
       if (!isNew) {
         if (!!b.daily !== daily) { up['checks/' + bid] = null; up['days/' + bid] = null; }
         else if (!daily) {
@@ -322,7 +391,7 @@
           const old = (T.d.checks || {})[bid] || {};
           Object.keys(old).forEach((sid) => {
             const c = old[sid] || {};
-            if (st.kind === 'hw' && c.i) up['checks/' + bid + '/' + sid + '/i'] = null;
+            if (st.kind !== 'notice' && c.i) up['checks/' + bid + '/' + sid + '/i'] = null;
             if (st.kind === 'notice') {
               if (c.d != null) up['checks/' + bid + '/' + sid + '/d'] = null;
               Object.keys(c.i || {}).forEach((k) => { if (!nb.items[k]) up['checks/' + bid + '/' + sid + '/i/' + k] = null; });
@@ -342,7 +411,7 @@
     const draw = () => {
       const ty = types();
       m.querySelector('#tl').innerHTML = ty.map((t) => '<div class="type-row"><span class="t-ico">' + esc(t.icon) + '→' + esc(t.done) + '</span><b class="grow">' + esc(t.name) + '</b>' +
-        '<span class="chip">' + (t.kind === 'notice' ? '항목별' : '한 번') + '</span>' + (t.daily ? '<span class="chip warn">매일</span>' : '') +
+        '<span class="chip">' + kindLabel(t.kind) + '</span>' + (t.daily ? '<span class="chip warn">매일</span>' : '') +
         (t.proof && t.proof !== 'none' ? '<span class="chip">증빙 ' + (t.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         '<span class="chip">' + esc(SOUNDS[t.sound] || '') + '</span><button class="btn sm ghost" data-ed="' + t.tid + '">✏️</button><button class="btn sm ghost" data-dl="' + t.tid + '">🗑</button></div>').join('') ||
         '<p class="muted">종류가 없어요.</p>';
@@ -355,10 +424,10 @@
       });
     };
     const m = T.modal('<h3>🧩 체크 종류 관리</h3><p class="small muted">새 보드를 만들 때 고르는 종류예요. 고쳐도 이미 만든 보드는 바뀌지 않아요(보드는 ✏️ 수정에서 따로 고쳐요).</p>' +
-      '<div id="tl" class="type-list"></div><div class="row"><button class="btn primary sm" id="addT">＋ 새 종류</button><button class="btn ghost sm" id="rst">기본 4가지 다시 넣기</button><span class="grow"></span><button class="btn" data-close>닫기</button></div>', 'wide');
+      '<div id="tl" class="type-list"></div><div class="row"><button class="btn primary sm" id="addT">＋ 새 종류</button><button class="btn ghost sm" id="rst">기본 종류 다시 넣기</button><span class="grow"></span><button class="btn" data-close>닫기</button></div>', 'wide');
     m.querySelector('#addT').onclick = () => typeEditor(null, null, draw);
     m.querySelector('#rst').onclick = async () => {
-      if (!(await ask('우유·잔반 통과·과제 제출·가정통신문을 기본 설정으로 다시 넣을까요?\n(같은 이름의 기본 종류는 기본값으로 바뀌고, 선생님이 만든 종류는 그대로예요)', '넣기'))) return;
+      if (!(await ask('우유·잔반 통과·과제 제출·가정통신문·알림장을 기본 설정으로 다시 넣을까요?\n(같은 이름의 기본 종류는 기본값으로 바뀌고, 선생님이 만든 종류는 그대로예요)', '넣기'))) return;
       await T.upd('types', DEFAULT_TYPES); draw();
     };
     draw();
@@ -368,7 +437,7 @@
     let st = { kind: t.kind, daily: !!t.daily, proof: t.proof || 'none' };
     const m = T.modal('<h3>' + (tid ? '종류 고치기' : '새 종류') + '</h3>' +
       '<label class="field"><span>이름</span><input id="tn" maxlength="15" value="' + esc(t.name) + '" placeholder="예) 양치, 줄넘기, 독서록"></label>' +
-      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button></div></div>' +
+      '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button><button data-k="memo">📢 알림장 (확인 퀴즈)</button></div></div>' +
       '<label class="row small" id="dRow"><input type="checkbox" id="daily"> 📅 매일 새로 체크</label>' +
       '<div class="field" id="pBox"><span>증빙</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
       '<label class="field" id="iBox"><span>기본 항목 (쉼표로 나눠요, 최대 5개)</span><input id="ti" value="' + esc(arr(t.items).join(', ')) + '" placeholder="동의서, 설문"></label>' +
@@ -384,7 +453,7 @@
       m.querySelector('#pBox').classList.toggle('hidden', st.kind !== 'hw' || st.daily);
       m.querySelector('#iBox').classList.toggle('hidden', st.kind !== 'notice');
     };
-    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind === 'notice') st.daily = false; draw(); }; });
+    m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind !== 'hw') { st.daily = false; st.proof = 'none'; } draw(); }; });
     m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
     m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
     draw();

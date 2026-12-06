@@ -70,7 +70,7 @@
       "$bid": {
         "$sid": {
           ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
-          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() !== true",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() !== true && (root.child('boards/' + $bid + '/kind').val() !== 'memo' || !newData.child('d').exists() || (root.child('quizKey/' + $bid).exists() && newData.child('n').val() === root.child('quizTry/' + $bid + '/' + $sid + '/n').val() && (!root.child('quizKey/' + $bid + '/q1').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q1').val() === root.child('quizKey/' + $bid + '/q1').val()) && (!root.child('quizKey/' + $bid + '/q2').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q2').val() === root.child('quizKey/' + $bid + '/q2').val()) && (!root.child('quizKey/' + $bid + '/q3').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q3').val() === root.child('quizKey/' + $bid + '/q3').val())))",
           ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
           "i": {
             "$it": {
@@ -88,6 +88,9 @@
           },
           "at": {
             ".validate": "newData.isNumber()"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
           }
         }
       }
@@ -277,6 +280,53 @@
     "archive": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
+    },
+    "quizKey": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$q": {
+          ".validate": "$q.matches(/^q[1-3]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+        }
+      }
+    },
+    "quizTry": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/kind').val() === 'memo' && newData.exists() && ((!data.exists() && newData.child('n').val() === 1) || (data.exists() && newData.child('n').val() === data.child('n').val() + 1))",
+          ".validate": "newData.hasChildren(['n', 'ans', 'at'])",
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "ans": {
+            "$q": {
+              ".validate": "$q.matches(/^q[1-3]$/) && newData.isNumber()"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "quizOk": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
+          "$q": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('quizKey/' + $bid + '/' + $q).exists() && root.child('quizTry/' + $bid + '/' + $sid + '/ans/' + $q).val() === root.child('quizKey/' + $bid + '/' + $q).val()",
+            ".validate": "$q.matches(/^q[1-3]$/) && newData.isBoolean()"
+          }
+        }
+      }
     }
   }
 }

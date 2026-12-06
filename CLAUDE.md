@@ -13,7 +13,7 @@
 | `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 🚀 바로가기(글쓰기·몽몽 카드섬·골든벨 혼자 연습, 새 탭) + 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) — 아이들의 **MKL WORLD 접속 허브** |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
-| `js/t-boards.js` | ① 체크보드 탭(◀ ▶ 순서 바꾸기)·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
+| `js/t-boards.js` | ① 체크보드 탭(📢 알림장 + 확인 퀴즈 만들기 포함)(◀ ▶ 순서 바꾸기)·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
 | `js/t-score.js` | ② 점수: 하루 점수(체크 10점 + 🎁 보너스) 매일 발표·이번 달 누적·큰 화면 발표·CSV |
 | `js/t-roster.js` | ③ 명단 올리기(붙여넣기·CSV·xlsx)·PIN·전학·월별 모둠 |
 | `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·책상 수 −/＋·저장·기록표·자리로 모둠) |
@@ -77,6 +77,9 @@ bonus/{YYYY-MM-DD}/{id}    {g: 모둠 | s: 학생, pts(-10~10), why, at}        
 pub/{YYYY-MM-DD}           {at, kind:'day', rows:[{gid,name,members,check,bonusPts,bonus[이유 글],total,rank}]}   누구나 읽기 (교사가 발표할 때만 씀)
 pub/{YYYY-MM}              {at, kind:'month', rows:[…, days]}                    이 달 누적 발표
 seats/{달}                 {cols, pairs:['s01|s02','s05|'], at}                  교사만
+quizKey/{bid}              {q1: 정답 번호, q2, q3}  📢 알림장 확인 퀴즈 정답 — 교사만 (학생은 못 읽고, 보안 규칙이 채점에만 씀)
+quizTry/{bid}/{sid}        {n: 몇 번째 도전, ans:{q1:번호…}, at}  학생: 자기 것, n 은 앞 기록 + 1 만(처음 1) — 도전 횟수를 줄일 수 없음
+quizOk/{bid}/{sid}/{q}     true  학생이 써 보는 '채점 칸': 방금 낸 답(quizTry.ans)이 정답과 같을 때만 규칙이 받아 줌 → 문제마다 맞음/틀림
 bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell
 bank/ledger/{sid}/{eid}    {app, amt, why, at, day, dn, ref?}                     학생: 자기 것 읽기 + '적립 한 줄 추가'만 / 교사: 전부
 bank/ledger/{sid}/u_{eid}  {…, amt: −그 줄 amt, undo: eid}  되돌리기 줄(체크를 풀 때). 학생도 '자기가 받은 그 줄'만 정확히 반대로, 줄마다 한 번
@@ -89,6 +92,13 @@ bank/perks/{sid}           {seatPick:'YYYY-MM'}  자리선택 우선권         
 bank/season                {last, start}  지난 시즌 이름·뉴 시즌 시작 시각(소급 적립 기준)   누구나 읽기
 archive/{시즌}/bank        시즌 종료 때 옮긴 장부·주문·목표                        교사만
 ```
+### 📢 알림장 확인 퀴즈 (2026-12-06, 보드 kind 'memo')
+- 보드: `memo` = 알림장 내용(최대 1000자), `quiz` = {q1:{q, o[]}} 1~3문제(O·X 는 보기 '⭕ 맞아요'/'❌ 아니에요', 고르기는 2~4개). 정답은 `quizKey/{bid}` 에 따로.
+- 학생: 읽고 고름 → [다 골랐어요] → ① quizTry 에 n+1 과 답 ② 문제마다 quizOk 써 보기(받아지면 ⭕, 거절되면 '다시 읽어 보고 골라요' + 그 답 지움) ③ 모두 ⭕ 면 checks = {d:true, n} — 규칙이 퀴즈 답·n 을 다시 확인. 맞힐 때까지 반복, 통과하면 'n번 만에 통과!'.
+- 점수·MKL 은 '한 번 체크' 보드와 같다(1칸, 평생 한 번 +1). 선생님 대리 체크는 퀴즈 없이 가능(by 't', n 없음).
+- 선생님: 학생 칸에 'n번째 통과' / '도전 n번', 보드 위에 알림장 내용·정답·한 번에 통과 수·평균 몇 번째. 보드를 지우거나 다른 방식으로 바꾸면 quizKey·quizTry·quizOk 도 지움.
+- 예전 반: 교사 화면이 열리면 '알림장' 종류를 한 번 넣어 줌(meta/seed/memo, 지우면 다시 안 넣음). 규칙이 옛것이면 교사 화면에 '규칙 새로 게시' 안내.
+
 ### MKL 규칙 (보안 규칙이 직접 막는 것)
 - 잔액 칸은 없다. 잔액 = 장부 합계(`BANK.balance`). 취소는 지우지 않고 반대 줄을 더한다.
 - 학생 적립 한 줄은 **같은 update 안에서** `bank/daily/{sid}/{dn}/{app}` 을 정확히 `옛 값 + amt` 로 올려야 통과하고, 그 값은 `cap` 이하.
@@ -132,7 +142,7 @@ archive/{시즌}/bank        시즌 종료 때 옮긴 장부·주문·목표    
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + `node tools/test.js` (배치 12달·명단·점수·규칙 JSON)
-2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음) — ⑨ MKL: 적립·상한·위조 거절 6종·보너스·구매·승인·효과·상점 편집·시즌 종료
+2. `npm i jsdom` 후 `node tools/sim.test.js` → "모두 통과" (node_modules는 커밋하지 않음) — ⑨ MKL: 적립·상한·위조 거절 6종·보너스·구매·승인·효과·상점 편집·시즌 종료 · ⑫ 알림장 퀴즈: 틀리면 체크 안 됨·정답 못 읽음·위조 거절·n번째 통과
 
 ## 5. 엣지케이스 (처리됨)
 - 쉬는 날(주말·공휴일·meta.off) → 학생 체크 단추 잠금·안내, 저장도 막음(`offDay()`, common.js). 공휴일은 2026~2027년 표(설·추석·부처님오신날·선거일·대체공휴일 포함, 우주항공청 월력요항), 표가 없는 해는 양력 공휴일+대체공휴일만 계산 → 음력 명절은 선생님이 설정에 더함. 선생님 대리 체크는 막지 않음. 날짜는 학생 기기 기준

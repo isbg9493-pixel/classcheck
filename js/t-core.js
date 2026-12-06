@@ -94,9 +94,19 @@
     location.reload();
   };
 
+  /** 📢 알림장(확인 퀴즈) 종류가 없는 반(예전부터 쓰던 반)에 한 번만 넣어 준다. 선생님이 지우면 다시 넣지 않는다(meta/seed/memo) */
+  function seedMemoType() {
+    if (T._memoSeeded || !T.d.types || !T.d.meta || !Object.keys(T.d.types).length) return;
+    if ((T.d.meta.seed || {}).memo || Object.values(T.d.types).some((t) => t && t.kind === 'memo')) return;
+    T._memoSeeded = true;
+    const order = Math.max(0, ...Object.values(T.d.types).map((t) => Number(t && t.order) || 0)) + 1;
+    const key = T.d.types.memo ? 'memo_' + Date.now().toString(36) : 'memo';
+    T.FB.update('', { ['types/' + key]: Object.assign({}, DEFAULT_TYPES.memo, { order }), 'meta/seed/memo': true }).catch(() => {});
+  }
+
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -107,6 +117,7 @@
         }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
+        if (k === 'types' || k === 'meta') seedMemoType();
         if (k === 'meta') {
           $('className').textContent = T.d.meta.name || '우리반 체크보드';
           document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';
@@ -116,6 +127,8 @@
         T.render();
       }, (e) => {
         // bank 만 막히면 = Firebase 콘솔의 보안 규칙이 옛날 것(MKL 경로 없음)
+        // 알림장 퀴즈 경로만 막히면 = 보안 규칙이 옛것(퀴즈 경로 없음). 다른 기능은 그대로 쓴다
+        if (k === 'quizKey' || k === 'quizTry') { T.d[k] = {}; if (!T._quizWarned) { T._quizWarned = true; toast('📢 알림장 확인 퀴즈를 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)', 6000); } return; }
         if (k === 'bank') { T.bankDenied = true; T.render(); toast('💰 MKL을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (💰 MKL 메뉴 안내 참고)', 6000); return; }
         toast('읽기 권한이 없어요. 다시 로그인해 주세요.');
       });
