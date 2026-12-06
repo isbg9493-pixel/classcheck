@@ -93,5 +93,15 @@ ${text}`;
     return { title: mo + '월 ' + d + '일 알림장', date: y + '-' + pad2(mo) + '-' + pad2(d) };
   }
 
-  T.ai = { quizFromMemo, memoDate, getKey, OX };
+  /** 키 확인: 모델 목록을 불러 본다 → true | 오류 글 */
+  async function testKey(key) {
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(key));
+      if (res.ok) return true;
+      const out = await res.json().catch(() => ({}));
+      return (out.error && out.error.message) || ('HTTP ' + res.status);
+    } catch (e) { return '인터넷 연결을 확인해 주세요'; }
+  }
+
+  T.ai = { quizFromMemo, memoDate, getKey, testKey, OX };
 })();

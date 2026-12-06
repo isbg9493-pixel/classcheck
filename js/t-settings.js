@@ -37,7 +37,7 @@
         '<p class="small muted">학생은 주소(QR) → 자기 이름 → PIN 4자리로 들어와요. 한 번 들어오면 그 기기는 계속 로그인돼 있어요.</p></div>' +
 
         '<div class="field"><span>📢 알림장 퀴즈 자동 만들기 — Gemini API 키 (선생님 기기에만 쓰여요, 학생은 못 읽어요)</span>' +
-        '<div class="row"><input id="gk" type="password" class="grow" autocomplete="off" placeholder="' + (T.hasGemini ? '저장돼 있어요 · 바꾸려면 새 키를 넣어요' : 'AIza… (Google AI Studio에서 받은 키)') + '"><button class="btn sm primary" id="gkOk">저장</button>' + (T.hasGemini ? '<button class="btn sm ghost" id="gkDel">지우기</button>' : '') + '</div>' +
+        '<div class="row"><input id="gk" type="password" class="grow" autocomplete="off" placeholder="' + (T.hasGemini ? '저장돼 있어요 · 바꾸려면 새 키를 넣어요' : 'Google AI Studio에서 받은 키 (마음 쑥쑥 키 그대로)') + '"><button class="btn sm primary" id="gkOk">저장</button>' + (T.hasGemini ? '<button class="btn sm ghost" id="gkDel">지우기</button>' : '') + '</div>' +
         '<p class="small muted">키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (마음 쑥쑥에 쓰는 키를 같이 써도 돼요). 알림장 글만 보내요 — 학생 이름은 넣지 마세요.</p></div>' +
         '<div class="card"><h2>🔐 관리</h2>' +
         '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
@@ -61,9 +61,13 @@
       const od = offDay(todayStr(), T.d.meta); $('offNow').textContent = od ? '오늘은 ' + od + ' — 학생 체크가 잠겨 있어요' : '오늘은 학생이 체크할 수 있어요';
       if (T.hasGemini == null) T.FB.get('tsecret/gemini').then((v) => { T.hasGemini = !!v; T.render(); }, () => { T.hasGemini = false; });
       $('gkOk').onclick = async () => {
-        const v = $('gk').value.trim();
-        if (!/^AIza[0-9A-Za-z_\-]{20,}$/.test(v)) return toast('키 모양이 달라요. AIza로 시작하는 키를 넣어 주세요.');
-        await T.save('tsecret/gemini', v, '저장했어요. 이제 알림장을 붙여 넣으면 퀴즈가 자동으로 만들어져요.'); T.hasGemini = true; $('gk').value = ''; T.render();
+        // 키 모양은 따지지 않는다(구글이 키 형식을 바꾸기도 함). 복사할 때 딸려 온 따옴표·띄어쓰기만 빼고, 저장한 뒤 진짜로 불러 봐서 확인
+        const v = $('gk').value.replace(/[\s"'`]/g, '');
+        if (v.length < 20) return toast('키가 너무 짧아요. 복사한 키를 통째로 붙여 넣어 주세요.');
+        await T.save('tsecret/gemini', v); T.hasGemini = true; $('gk').value = ''; T.render();
+        toast('저장했어요. 키가 되는지 확인하는 중…');
+        const ok = await T.ai.testKey(v);
+        toast(ok === true ? '✅ 키가 잘 돼요! 이제 알림장을 붙여 넣으면 퀴즈가 자동으로 만들어져요.' : '⚠️ 저장은 했지만 Gemini 가 이 키를 받지 않았어요: ' + ok, 7000);
       };
       if ($('gkDel')) $('gkDel').onclick = async () => { await T.save('tsecret/gemini', null, '키를 지웠어요.'); T.hasGemini = false; T.render(); };
       $('gr').onchange = () => T.save('meta/grade', $('gr').value ? +$('gr').value : null, $('gr').value ? $('gr').value + '학년으로 저장했어요.' : '학년을 비웠어요.');
