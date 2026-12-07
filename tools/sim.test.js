@@ -711,6 +711,10 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.T.go('score'); await tick(80);
   const asel = tw.document.getElementById('sarc');
   ok(asel && asel.querySelectorAll('option[value="' + today + '"]').length === 1, '점수 화면에 📚 지난 점수 드롭다운');
+  asel.focus(); tw.T.render(); await tick(60);
+  ok(tw.document.getElementById('sarc') === asel, '드롭다운을 연 동안에는 화면을 다시 그리지 않음 (목록이 안 닫힘)');
+  const arcW = JSON.stringify(db.data.scoreArc); await tick(1300);
+  ok(JSON.stringify(db.data.scoreArc) === arcW, '바뀐 게 없으면 점수 기록을 다시 쓰지 않음');
   asel.value = today; asel.dispatchEvent(new tw.Event('change')); await tick(60);
   ok(/점수 기록/.test(tw.document.getElementById('p-score').textContent) && tw.document.querySelectorAll('#p-score .score-row').length === 3, '드롭다운에서 고르면 그날 기록 보기');
   // 보드·보너스가 지워져도(새 학년 초기화 흉내) 기록은 남는다

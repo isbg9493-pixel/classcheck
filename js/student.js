@@ -258,7 +258,8 @@
     const dual = isDual(b);
     // ✨ 완료 아이콘 '톡' 효과는 방금 다 된 순간에만. 화면은 데이터가 올 때마다 다시 그려져서, 늘 붙이면 계속 깜빡인다
     const seenKey = b.bid + '|' + (b.daily ? S.today : '');
-    const P = done && (S.doneSeen = S.doneSeen || {})[seenKey] === false ? ' pop' : '';
+    S.doneSeen = S.doneSeen || {};
+    const P = done && S.doneSeen[seenKey] === false ? ' pop' : '';
     S.doneSeen[seenKey] = done;
     const pf = S.proof[b.bid];
     const useProof = b.proof && b.proof !== 'none';

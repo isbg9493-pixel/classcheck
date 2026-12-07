@@ -44,6 +44,18 @@
       T._raf = requestAnimationFrame(() => {
         T._raf = 0;
         const p = T.pages[T.page]; const el = $('p-' + T.page);
+        // 드롭다운(select)·날짜 칸을 열어 둔 동안 다시 그리면 그 칸이 새로 만들어져 펼친 목록이 바로 닫힌다
+        // → 고르기가 끝날 때(change·blur)까지 미뤘다가 그린다
+        const a = document.activeElement;
+        const fresh = Date.now() - (T._changedAt || 0) < 600;   // 방금 골랐으면(change) 바로 그린다
+        if (!fresh && el && a && el.contains(a) && (a.tagName === 'SELECT' || /^(date|month)$/.test(a.type || ''))) {
+          if (!a._waitRender) {
+            a._waitRender = true;
+            const go = () => { a._waitRender = false; a.removeEventListener('blur', go); a.removeEventListener('change', go); setTimeout(() => T.render(), 0); };
+            a.addEventListener('blur', go); a.addEventListener('change', go);
+          }
+          return;
+        }
         if (p && el && !T.hold) {
           // 페이지를 다시 그리면 옆으로 미는 줄(보드 탭·안쪽 탭·표·교실)이 새로 만들어져 맨 왼쪽으로 돌아간다(휴대폰에서 탭을 누를 때마다 튐)
           // → 다시 그리기 전 가로 위치를 적어 두었다가 돌려놓고, 고른 탭이 화면 밖이면 그 탭이 보이게 줄만 민다
@@ -69,6 +81,7 @@
   window.fbReady.then(async (FB) => {
     T.FB = FB;
     document.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+    document.addEventListener('change', () => { T._changedAt = Date.now(); }, true);   // 드롭다운에서 고른 순간 (render 미루기 풀기)
     const ok = await FB.get('students').then(() => true, () => false);
     if (ok) start(); else loginScreen();
   }, (e) => {

@@ -137,6 +137,8 @@
    * 여러 듣기가 연달아 오므로 1초 모았다가 한 번. 규칙이 옛것(scoreArc 막힘)이면 조용히 쉰다.
    */
   let arcT = 0, arcBusy = false;
+  // Firebase 는 빈 배열·빈 칸을 저장하지 않는다 → 비교할 때도 빼야 '같은 기록'을 계속 다시 쓰지 않는다(다시 그리기가 이어져 드롭다운이 닫혔음)
+  const canon = (x) => JSON.stringify(x, (k, v) => (Array.isArray(v) && !v.length) || v === '' || v == null ? undefined : (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((n) => /^\d+$/.test(n)) && Object.keys(v).length ? arr(v) : v));
   T.arcSync = () => { clearTimeout(arcT); arcT = setTimeout(arcRun, 1000); };
   function arcRun() {
     if (arcBusy || T.arcDenied || !T.d.scoreArc || !T.d.boards || !T.d.bonus || !T.d.days || !T.d.checks || !T.d.months || !T.d.roster) return;
@@ -152,7 +154,7 @@
         const v = { rows: arcRows(rows) }, pub = (T.d.pub || {})[d];
         if (pub) v.pub = true;
         const old = A[d] || {};
-        if (JSON.stringify(arr(old.rows)) === JSON.stringify(v.rows) && !!old.pub === !!v.pub) return;
+        if (canon(arr(old.rows)) === canon(v.rows) && !!old.pub === !!v.pub) return;
         up['scoreArc/' + d] = Object.assign(v, { at: Date.now() });
       });
     });
