@@ -44,7 +44,23 @@
       T._raf = requestAnimationFrame(() => {
         T._raf = 0;
         const p = T.pages[T.page]; const el = $('p-' + T.page);
-        if (p && el && !T.hold) { try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; } }
+        if (p && el && !T.hold) {
+          // 페이지를 다시 그리면 옆으로 미는 줄(보드 탭·안쪽 탭·표·교실)이 새로 만들어져 맨 왼쪽으로 돌아간다(휴대폰에서 탭을 누를 때마다 튐)
+          // → 다시 그리기 전 가로 위치를 적어 두었다가 돌려놓고, 고른 탭이 화면 밖이면 그 탭이 보이게 줄만 민다
+          const SEL = '.tabs, .seg, .tbl, .room';
+          const keep = Array.from(el.querySelectorAll(SEL)).map((x) => x.scrollLeft);
+          const y = window.scrollY;
+          try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; }
+          Array.from(el.querySelectorAll(SEL)).forEach((x, i) => {
+            if (keep[i]) x.scrollLeft = keep[i];
+            const on = x.matches('.tabs, .seg') && x.querySelector('.on');
+            if (on && x.scrollWidth > x.clientWidth) {
+              const l = on.offsetLeft - x.offsetLeft, r = l + on.offsetWidth;
+              if (l < x.scrollLeft || r > x.scrollLeft + x.clientWidth) x.scrollLeft = Math.max(0, l - (x.clientWidth - on.offsetWidth) / 2);
+            }
+          });
+          if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+        }
       });
     }
   };
@@ -163,7 +179,7 @@
     $('nav').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
     // 휴대폰: 고른 메뉴가 보이게 메뉴 줄만 옆으로 민다(화면 전체는 움직이지 않게)
     const nav = $('nav'), on = nav.querySelector('button.on');
-    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
     document.querySelectorAll('.page').forEach((s) => s.classList.toggle('hidden', s.id !== 'p-' + p));
     T.render();
   }
