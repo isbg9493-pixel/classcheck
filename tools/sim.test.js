@@ -647,6 +647,16 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   sel.value = mb; sel.dispatchEvent(new sw.Event('change')); await tick(120);
   ok(/리코더/.test(sw.document.querySelector('.memo-text').textContent) && /3번 만에 통과/.test(sw.document.body.textContent), '지난 알림장을 고르면 그 내용과 내 통과 기록이 보임');
 
+  // ⑮ 예전 판이 미리 만든 PIN(pinset 없음) → 선생님 화면이 열릴 때 정리 → 학생이 직접 정할 수 있음
+  console.log('⑮ 예전 PIN 정리');
+  await tw.T.save('pins/s03', '4821'); await tick(60);
+  const keepN = Object.keys(db.data.pinset || {}).length;
+  ok(db.data.pins.s03 === '4821' && !(db.data.pinset || {}).s03, '준비: s03 에 pinset 없는 PIN (예전 판)');
+  await tw.T._fixPins(); await tick(60);
+  ok(!db.data.pins.s03 && Object.keys(db.data.pinset || {}).length === keepN && Object.keys(db.data.pinset).every((k) => db.data.pins[k]), 'pinset 없는 PIN 만 지우고, 학생이 정한 PIN 은 그대로');
+  let canSet = true; await db.client('stuUID3').update('', { 'pins/s03': '5827', 'pinset/s03': true, 'bind/stuUID3': { s: 's03', p: '5827' } }).catch(() => { canSet = false; });
+  ok(canSet && db.data.pinset.s03 === true, '정리 뒤 학생이 직접 PIN 을 정할 수 있음');
+
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
   console.log('⑪ 바로가기 설정');
   await tw.T.save('meta/hub/bell', false); await tw.T.save('meta/hub/code', 'ABC'); await tick(150);

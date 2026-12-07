@@ -104,6 +104,21 @@
     T.FB.update('', { ['types/' + key]: Object.assign({}, DEFAULT_TYPES.memo, { order }), 'meta/seed/memo': true }).catch(() => {});
   }
 
+  /** 예전 판(2026-12-05 저녁 전)은 명단을 올릴 때 PIN 을 미리 만들어 두었다(pinset 표시 없이).
+   *  그러면 학생은 '처음이에요(정하기)' 화면이 뜨는데, 규칙이 "PIN 이 이미 있음"으로 거절해 "이미 정해져 있어요"가 뜬다.
+   *  → 선생님 화면이 처음 열릴 때 한 번만, pinset 이 없는 PIN 을 지워 학생이 직접 정할 수 있게 한다.
+   *  (한 번만: 나중에 pins·pinset 이 따로 도착하는 순간을 '짝 없음'으로 잘못 보지 않게) */
+  function fixOrphanPins() {
+    if (T._pinFixed || !T._got || !T._got.pins || !T._got.pinset) return;
+    T._pinFixed = true;
+    const set = T.d.pinset || {}, up = {};
+    Object.keys(T.d.pins || {}).forEach((sid) => { if (!set[sid]) up['pins/' + sid] = null; });
+    const n = Object.keys(up).length;
+    if (n) return T.FB.update('', up).then(() => toast('예전 방식으로 미리 만들어진 학생 PIN ' + n + '개를 정리했어요. 이제 학생이 처음 들어올 때 직접 정할 수 있어요.', 6000), () => {});
+  }
+
+  T._fixPins = () => { T._pinFixed = false; return fixOrphanPins(); };   // 시험용
+
   function start() {
     $('shell').classList.remove('hidden');
     ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry'].forEach((k) => {
@@ -118,6 +133,7 @@
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();
+        if (k === 'pins' || k === 'pinset') { (T._got = T._got || {})[k] = true; fixOrphanPins(); }
         if (k === 'meta') {
           $('className').textContent = T.d.meta.name || '우리반 체크보드';
           document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';

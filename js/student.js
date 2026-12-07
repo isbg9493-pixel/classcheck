@@ -64,7 +64,9 @@
     app().querySelectorAll('.name-btn').forEach((b) => {
       b.onclick = async () => {
         const st = list.find((x) => x.sid === b.dataset.s);
-        const has = await FB.get('pinset/' + st.sid).catch(() => null);
+        let has;
+        try { has = await FB.get('pinset/' + st.sid); }
+        catch (e) { return toast('연결이 불안정해요. 잠시 뒤 다시 눌러 주세요.'); }   // 못 읽었는데 '처음' 화면으로 보내지 않는다
         has ? pinScreen(st) : newPinScreen(st);
       };
     });
@@ -109,7 +111,10 @@
           await FB.update('', { ['pins/' + st.sid]: v, ['pinset/' + st.sid]: true, ['bind/' + FB.uid]: { s: st.sid, p: v } });
           S.sid = st.sid; SFX.fanfare(); FX.confetti(80); toast('비밀번호를 정했어요! 꼭 기억해요.'); startMain();
         } catch (e) {
-          toast('이미 비밀번호가 정해져 있어요. 비밀번호를 넣어 주세요.'); pinScreen(st);
+          // 거절된 까닭 나누기: 다른 기기가 방금 정했으면 PIN 입력으로, 아니면(예전에 선생님이 미리 만든 PIN 등) 선생님께
+          const set = await FB.get('pinset/' + st.sid).catch(() => null);
+          if (set) { toast('이미 비밀번호가 정해져 있어요. 비밀번호를 넣어 주세요.'); pinScreen(st); }
+          else { toast('지금은 비밀번호를 정할 수 없어요. 선생님이 선생님 화면을 한 번 열면 바로 정할 수 있어요. 🙋', 6000); pickScreen(); }
         }
       });
     });
