@@ -137,7 +137,7 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -157,7 +157,10 @@
           T._monthSet = true;
         }
         T.render();
+        if (T.arcSync) T.arcSync();   // 📚 점수 기록 맞추기 (t-score.js, 1초 모아서)
       }, (e) => {
+        // 📚 점수 기록이 막히면 = 보안 규칙이 옛것. 기록만 쉬고 다른 기능은 그대로
+        if (k === 'scoreArc') { T.d.scoreArc = undefined; T.arcDenied = true; return; }
         // bank 만 막히면 = Firebase 콘솔의 보안 규칙이 옛날 것(MKL 경로 없음)
         // 알림장 퀴즈 경로만 막히면 = 보안 규칙이 옛것(퀴즈 경로 없음). 다른 기능은 그대로 쓴다
         if (k === 'quizKey' || k === 'quizTry') { T.d[k] = {}; if (!T._quizWarned) { T._quizWarned = true; toast('📢 알림장 확인 퀴즈를 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)', 6000); } return; }

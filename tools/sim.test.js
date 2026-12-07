@@ -695,6 +695,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   if (bcEl) { bcEl.disabled = false; bcEl.click(); await tick(80); }
   ok(JSON.stringify(db.data.days || {}) === offBefore, '쉬는 날: 눌러도 저장 안 됨');
 
+  const arr2 = (x) => Array.isArray(x) ? x : Object.values(x || {});
+  // ⑰ 📚 지난 점수 기록 (교사만, 드롭다운)
+  console.log('⑰ 지난 점수 기록');
+  await tick(1300);
+  const arcT = (db.data.scoreArc || {})[today];
+  ok(arcT && arcT.rows.length === 3 && arcT.rows.every((r) => r.max != null && r.name), '점수가 있는 날은 저절로 기록 (scoreArc/' + today + ')');
+  let arcSneak = false; await db.client('stuUID1').get('scoreArc').catch(() => { arcSneak = true; });
+  ok(arcSneak, '학생은 점수 기록을 못 읽음');
+  const ab = Object.keys(db.data.bonus[today] || {}).length;
+  await tw.T.save('bonus/' + today + '/xarc', { g: Object.keys(tw.T.groups(M))[0], pts: 5, why: '기록 시험', at: 1 }); await tick(1300);
+  ok(arr2(db.data.scoreArc[today].rows).some((r) => (r.bonus || []).some((x) => /기록 시험/.test(x))), '점수가 바뀌면 기록도 따라 바뀜');
+  tw.T.go('score'); await tick(80);
+  const asel = tw.document.getElementById('sarc');
+  ok(asel && asel.querySelectorAll('option[value="' + today + '"]').length === 1, '점수 화면에 📚 지난 점수 드롭다운');
+  asel.value = today; asel.dispatchEvent(new tw.Event('change')); await tick(60);
+  ok(/점수 기록/.test(tw.document.getElementById('p-score').textContent) && tw.document.querySelectorAll('#p-score .score-row').length === 3, '드롭다운에서 고르면 그날 기록 보기');
+  // 보드·보너스가 지워져도(새 학년 초기화 흉내) 기록은 남는다
+  const keepB = db.data.bonus, keepC = db.data.checks, keepD = db.data.days, keepBo = db.data.boards;
+  await tw.T.FB.update('', { bonus: null, checks: null, days: null, boards: null }); await tick(1400);
+  ok(db.data.scoreArc && db.data.scoreArc[today] && db.data.scoreArc[today].rows.length === 3, '기록이 지워져도 점수 기록은 남음');
+  ok(/기록만 남은 날/.test(tw.document.getElementById('p-score').textContent), '기록만 남은 날 안내');
+  await tw.T.FB.update('', { bonus: keepB, checks: keepC, days: keepD, boards: keepBo }); await tick(200);
+  await tw.T.save('bonus/' + today + '/xarc', null); await tick(60);
+  click(tw, '#p-score #back'); await tick(40);
+
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {
     const fs = require('fs'), dir = process.env.DUMP; fs.mkdirSync(dir, { recursive: true });

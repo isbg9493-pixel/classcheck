@@ -7,11 +7,14 @@
  *       · [🖥 큰 화면 발표] → 꼴찌부터 한 모둠씩 두구두구
  *   - [누적] 그 달 하루 점수의 합 → [📣 누적 발표] pub/{YYYY-MM}
  *   - [📥 CSV] 학생×보드 체크표 + 날짜별 모둠 점수
+ *   - 📚 지난 점수 기록(scoreArc/{날짜}, 교사만): 교사 화면이 열려 있을 때 점수가 있는 날(오늘까지)을 저절로 찍어 둔다.
+ *       점수가 바뀌면 기록도 따라 바뀌지만, 보드·기록이 지워져(새 학년 초기화 등) 점수가 사라진 날은 기록을 지우지 않는다.
+ *       → 머리 줄 드롭다운에서 날짜를 고르면 그날 기록(읽기 전용)을 본다.
  * 학생은 남의 체크를 못 읽으므로, 점수는 이 화면(교사 기기)이 계산해서 pub에 올려야만 학생이 본다.
  */
 (function () {
   'use strict';
-  let view = 'day', day = todayStr();
+  let view = 'day', day = todayStr(), arcDay = '';
   const REASONS = [['🧹', '정리정돈'], ['😇', '착한 일'], ['🙋', '발표 참여'], ['🤝', '협동'], ['🧘', '바른 자세'], ['📚', '독서']];
   const medal = (r) => (r <= 3 ? ['🥇', '🥈', '🥉'][r - 1] : r + '등');
   const bonusTxt = (x) => (x.s ? T.name(x.s) + ' ' : '') + x.why + ' ' + (x.pts > 0 ? '+' : '') + x.pts;
@@ -31,7 +34,9 @@
       const M = day.slice(0, 7), groups = T.groups(M);
       const head = '<div class="row"><h2 class="grow">🏆 점수</h2>' +
         '<div class="seg"><button data-v="day" class="' + (view === 'day' ? 'on' : '') + '">📅 하루</button><button data-v="month" class="' + (view === 'month' ? 'on' : '') + '">🗓️ ' + esc(monthLabel(M).replace(/^\d+년 /, '')) + ' 누적</button></div>' +
-        '<input type="date" id="sday" value="' + day + '"></div>';
+        '<input type="date" id="sday" value="' + day + '">' + arcSelect() + '</div>';
+      if (view === 'arc' && arc()[arcDay]) return arcView(el, head);
+      if (view === 'arc') view = 'day';
       if (!Object.keys(groups).length) {
         el.innerHTML = '<div class="card">' + head + '<div class="empty"><b>🧩</b>' + esc(monthLabel(M)) + ' 모둠이 아직 없어요.<br><b>명단·모둠</b>에서 모둠을 정하거나, <b>자리 배치</b>에서 자리로 모둠을 만들 수 있어요.<br><br>' +
           '<button class="btn primary" id="goR">모둠 정하러 가기</button></div></div>';
@@ -81,7 +86,79 @@
 
   function wireHead() {
     document.querySelectorAll('#p-score .seg button').forEach((b) => { b.onclick = () => { view = b.dataset.v; T.render(); }; });
-    $('sday').onchange = () => { day = $('sday').value || todayStr(); T.render(); };
+    $('sday').onchange = () => { day = $('sday').value || todayStr(); if (view === 'arc') view = 'day'; T.render(); };
+    if ($('sarc')) $('sarc').onchange = () => { const v = $('sarc').value; if (!v) return; arcDay = v; view = 'arc'; T.render(); };
+  }
+
+  /* ---------- 📚 지난 점수 기록 ---------- */
+  const arc = () => T.d.scoreArc || {};
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const dLabel = (d) => Number(d.slice(5, 7)) + '/' + Number(d.slice(8)) + '(' + WD[new Date(d + 'T00:00:00').getDay()] + ')';
+  /** 기록에 남길 모양: 발표 모양 + 채운 칸 수 */
+  const arcRows = (rows) => pubRows(rows).map((o, i) => Object.assign(o, { got: rows[i].got, max: rows[i].max }));
+
+  /** 드롭다운: 해마다 묶고 최신 날짜가 위로. 이름표에 그날 1등 */
+  function arcSelect() {
+    const A = arc(), ds = Object.keys(A).sort().reverse();
+    if (!ds.length) return '';
+    const byY = {};
+    ds.forEach((d) => { (byY[d.slice(0, 4)] = byY[d.slice(0, 4)] || []).push(d); });
+    return '<select id="sarc" class="sarc" title="지난 점수 기록"><option value="">📚 지난 점수 (' + ds.length + '일)</option>' +
+      Object.keys(byY).sort().reverse().map((y) => '<optgroup label="' + y + '년">' + byY[y].map((d) => {
+        const top = arr(A[d].rows).filter((r) => r.rank === 1).map((r) => r.name).join('·');
+        return '<option value="' + d + '"' + (view === 'arc' && arcDay === d ? ' selected' : '') + '>' + esc(dLabel(d) + (top ? ' · 🥇 ' + top : '')) + '</option>';
+      }).join('') + '</optgroup>').join('') + '</select>';
+  }
+
+  /** 기록 한 날 보기 (읽기 전용) */
+  function arcView(el, head) {
+    const a = arc()[arcDay], rows = arr(a.rows);
+    const live = !!Object.keys(T.groups(arcDay.slice(0, 7))).length && scoreDays(T.d.boards, T.d.days, T.d.bonus, arcDay.slice(0, 7)).indexOf(arcDay) >= 0;
+    el.innerHTML = '<div class="card">' + head +
+      '<p class="muted small">📚 <b>' + esc(arcDay.slice(0, 4) + '년 ' + dLabel(arcDay)) + '</b> 점수 기록 · ' + (a.pub ? '📣 학생에게 발표한 날 · ' : '') +
+      '마지막으로 맞춘 때 ' + esc(new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</p>' +
+      '<div class="row tools noprint">' + (live ? '<button class="btn" id="goLive">📅 이날 점수 화면으로 (보너스 고치기)</button>' : '<span class="chip">기록만 남은 날 (보드·체크 기록은 지워졌어요)</span>') +
+      '<button class="btn" id="showA">🖥 큰 화면으로 다시 보기</button><span class="grow"></span><button class="btn ghost sm" id="back">닫기</button></div>' +
+      '<div class="score-list">' + rows.map((r) => '<div class="score-row"><span class="rk">' + medal(r.rank) + '</span>' +
+        '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">' +
+        (r.max != null ? '체크 ' + r.got + '/' + r.max + '칸 → ' : '체크 ') + '<b>' + (r.check || 0) + '점</b>' + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span></div>' +
+        (r.max ? '<div class="bar"><i style="width:' + (r.got / r.max * 100) + '%"></i></div>' : '') +
+        '<div class="mem">' + arr(r.members).map((n) => '<span class="chip">' + esc(n) + '</span>').join('') + '</div>' +
+        (arr(r.bonus).length ? '<div class="mem bon">' + arr(r.bonus).map((x) => '<span class="chip warn">' + esc(x) + '</span>').join('') + '</div>' : '') +
+        '</div><b class="rate">' + r.total + '<small>점</small></b></div>').join('') + '</div></div>';
+    wireHead();
+    $('back').onclick = () => { view = 'day'; T.render(); };
+    if ($('goLive')) $('goLive').onclick = () => { day = arcDay; view = 'day'; T.render(); };
+    $('showA').onclick = () => stage(rows.map((r) => Object.assign({}, r, { members: arr(r.members), bonus: [] })), esc(dLabel(arcDay)), false, null);
+  }
+
+  /**
+   * 점수 기록 맞추기: 점수가 있는 날(오늘까지) 중 기록이 없거나 달라진 날만 한 번에 올린다.
+   * 여러 듣기가 연달아 오므로 1초 모았다가 한 번. 규칙이 옛것(scoreArc 막힘)이면 조용히 쉰다.
+   */
+  let arcT = 0, arcBusy = false;
+  T.arcSync = () => { clearTimeout(arcT); arcT = setTimeout(arcRun, 1000); };
+  function arcRun() {
+    if (arcBusy || T.arcDenied || !T.d.scoreArc || !T.d.boards || !T.d.bonus || !T.d.days || !T.d.checks || !T.d.months || !T.d.roster) return;
+    const today = todayStr(), A = arc(), up = {}, ms = {};
+    Object.keys(T.d.bonus).forEach((d) => { ms[d.slice(0, 7)] = 1; });
+    Object.keys(T.d.boards).forEach((b) => { const B = T.d.boards[b] || {}; if (B.date) ms[String(B.date).slice(0, 7)] = 1; if (B.month) ms[B.month] = 1; });
+    Object.keys(T.d.days).forEach((b) => Object.keys(T.d.days[b] || {}).forEach((d) => { ms[d.slice(0, 7)] = 1; }));
+    Object.keys(ms).filter((M) => /^\d{4}-\d{2}$/.test(M)).forEach((M) => {
+      const groups = T.groups(M); if (!Object.keys(groups).length) return;
+      scoreDays(T.d.boards, T.d.days, T.d.bonus, M).filter((d) => d <= today).forEach((d) => {
+        const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus[d], d);
+        if (!rows.length) return;
+        const v = { rows: arcRows(rows) }, pub = (T.d.pub || {})[d];
+        if (pub) v.pub = true;
+        const old = A[d] || {};
+        if (JSON.stringify(arr(old.rows)) === JSON.stringify(v.rows) && !!old.pub === !!v.pub) return;
+        up['scoreArc/' + d] = Object.assign(v, { at: Date.now() });
+      });
+    });
+    if (!Object.keys(up).length) return;
+    arcBusy = true;
+    T.FB.update('', up).catch(() => {}).then(() => { arcBusy = false; });
   }
 
   function monthView(el, head, groups, M) {
