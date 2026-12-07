@@ -106,7 +106,7 @@
    */
   const DEFAULT_TYPES = {
     milk: { name: '우유', icon: '🐄', done: '🥛', sound: 'moo', kind: 'hw', daily: true, proof: 'none', order: 1 },
-    lunch: { name: '잔반 통과', icon: '🍱', done: '😋', sound: 'yum', kind: 'hw', daily: true, proof: 'none', order: 2 },
+    lunch: { name: '잔반 통과', icon: '🍱', done: '😋', sound: 'yum', kind: 'hw', daily: true, dual: true, proof: 'none', order: 2 },
     hw: { name: '과제 제출', icon: '📝', done: '💯', sound: 'ding', kind: 'hw', daily: false, proof: 'req', order: 3 },
     notice: { name: '가정통신문', icon: '📄', done: '📨', sound: 'paper', kind: 'notice', daily: false, proof: 'none', order: 4, items: ['동의서'] },
     memo: { name: '알림장', icon: '📢', done: '📗', sound: 'ding', kind: 'memo', daily: false, proof: 'none', order: 5 }
@@ -129,15 +129,25 @@
 
   /* ---------- 체크 계산 ---------- */
   function boardItems(board) { return board && board.kind === 'notice' ? Object.keys(board.items || {}) : null; }
-  /** 체크 하나(chk)가 몇 칸 중 몇 칸인지 */
-  function cellScore(board, chk) {
+  /** 체크 하나(chk)가 몇 칸 중 몇 칸인지 (day = 매일 보드의 그 날짜 'YYYY-MM-DD', 이중 확인을 켜기 전 기록인지 볼 때 씀) */
+  function cellScore(board, chk, day) {
     const items = boardItems(board);
     if (items) {
       const i = (chk && chk.i) || {};
       return { got: items.filter((k) => i[k] === true).length, max: items.length };
     }
+    // 👀 이중 확인(잔반 통과 등): 학생 체크(d) + 선생님 확인(t) 둘 다 있어야 1칸.
+    //    이중 확인을 켜기 전에 남은 기록은 예전처럼 학생 체크만으로 인정 → 지난 점수가 바뀌지 않게
+    //    매일 보드는 날짜(dualFrom 전 날)로, 한 번짜리 보드는 체크 시각(dualAt 전)으로 본다 (기기 시계가 조금 달라도 '오늘'은 확실히 이중 확인)
+    if (isDual(board)) {
+      const before = board.daily && day ? !!board.dualFrom && day < board.dualFrom : Number(board.dualAt) > 0 && Number(chk && chk.at) < Number(board.dualAt);
+      const t = !!chk && (chk.t === true || before);
+      return { got: chk && chk.d === true && t ? 1 : 0, max: 1 };
+    }
     return { got: chk && chk.d === true ? 1 : 0, max: 1 };
   }
+  /** 학생 체크 + 선생님 확인이 둘 다 있어야 인정되는 보드인지 ('한 번 체크' 방식만) */
+  function isDual(board) { return !!(board && board.dual && board.kind !== 'notice' && board.kind !== 'memo'); }
   /**
    * 학생 한 명이 한 보드에서 그 달에 받을 칸 / 채운 칸
    *  - 보통 보드: 보드 날짜의 달이 month일 때만 1번
@@ -149,7 +159,7 @@
       const byDay = (days || {})[bid] || {};
       Object.keys(byDay).forEach((day) => {
         if (day.slice(0, 7) !== month) return;
-        max += 1; if ((byDay[day] || {})[sid] && byDay[day][sid].d === true) got += 1;
+        max += 1; got += cellScore(board, (byDay[day] || {})[sid], day).got;
       });
       return { got, max };
     }
@@ -196,7 +206,7 @@
   function studentDay(boards, checks, days, sid, day) {
     let got = 0, max = 0;
     dayBoards(boards, days, day).forEach((b) => {
-      const c = boards[b].daily ? { got: ((((days[b] || {})[day] || {})[sid] || {}).d === true) ? 1 : 0, max: 1 } : cellScore(boards[b], ((checks || {})[b] || {})[sid]);
+      const c = boards[b].daily ? { got: cellScore(boards[b], (((days || {})[b] || {})[day] || {})[sid], day).got, max: 1 } : cellScore(boards[b], ((checks || {})[b] || {})[sid]);
       got += c.got; max += c.max;
     });
     return { got, max };
@@ -301,7 +311,7 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

@@ -70,7 +70,7 @@
       "$bid": {
         "$sid": {
           ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
-          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() !== true && (root.child('boards/' + $bid + '/kind').val() !== 'memo' || !newData.child('d').exists() || (root.child('quizKey/' + $bid).exists() && newData.child('n').val() === root.child('quizTry/' + $bid + '/' + $sid + '/n').val() && (!root.child('quizKey/' + $bid + '/q1').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q1').val() === root.child('quizKey/' + $bid + '/q1').val()) && (!root.child('quizKey/' + $bid + '/q2').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q2').val() === root.child('quizKey/' + $bid + '/q2').val()) && (!root.child('quizKey/' + $bid + '/q3').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q3').val() === root.child('quizKey/' + $bid + '/q3').val()))) && (!root.child('boards/' + $bid + '/pubAt').exists() || root.child('boards/' + $bid + '/pubAt').val() <= now)",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() !== true && (root.child('boards/' + $bid + '/kind').val() !== 'memo' || !newData.child('d').exists() || (root.child('quizKey/' + $bid).exists() && newData.child('n').val() === root.child('quizTry/' + $bid + '/' + $sid + '/n').val() && (!root.child('quizKey/' + $bid + '/q1').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q1').val() === root.child('quizKey/' + $bid + '/q1').val()) && (!root.child('quizKey/' + $bid + '/q2').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q2').val() === root.child('quizKey/' + $bid + '/q2').val()) && (!root.child('quizKey/' + $bid + '/q3').exists() || root.child('quizTry/' + $bid + '/' + $sid + '/ans/q3').val() === root.child('quizKey/' + $bid + '/q3').val()))) && (!root.child('boards/' + $bid + '/pubAt').exists() || root.child('boards/' + $bid + '/pubAt').val() <= now) && newData.child('t').val() === data.child('t').val()",
           ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
           "i": {
             "$it": {
@@ -91,6 +91,9 @@
           },
           "n": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+          },
+          "t": {
+            ".validate": "newData.isBoolean()"
           }
         }
       }
@@ -103,7 +106,7 @@
           ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
           "$sid": {
             ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
-            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() === true",
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() === true && newData.child('t').val() === data.child('t').val()",
             ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
             "$other": {
               ".validate": false
@@ -116,6 +119,9 @@
             },
             "at": {
               ".validate": "newData.isNumber()"
+            },
+            "t": {
+              ".validate": "newData.isBoolean()"
             }
           }
         }

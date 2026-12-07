@@ -169,6 +169,9 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 .memo-prev .memo-text{margin:0 0 6px;white-space:pre-line}
 .memo-prev ol{margin:6px 0;padding-left:22px}
 .by.try{color:var(--warn)}
+/* 👀 이중 확인: 학생이 체크하고 선생님 확인을 기다림 → 눈에 띄게 */
+.by.wait{color:#b36b00}
+.stu.ask{background:#fff3d6;border-color:#f0b23a;box-shadow:0 0 0 2px #f6c768 inset}
 .qz-item{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
 .qz-item .qa{gap:14px}
 .qopts{display:flex;flex-direction:column;gap:4px}

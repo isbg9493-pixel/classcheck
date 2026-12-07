@@ -120,6 +120,22 @@
     T.FB.update('', { ['types/' + key]: Object.assign({}, DEFAULT_TYPES.memo, { order }), 'meta/seed/memo': true }).catch(() => {});
   }
 
+  /** 👀 잔반 통과 이중 확인(2026-12-07): 예전 반의 '잔반' 종류·보드에 한 번만 dual 을 켠다(meta/seed/dual).
+   *  dualAt = 켠 시각 → 그 전에 체크한 기록은 예전처럼 인정(지난 점수·점수 기록이 바뀌지 않음). 선생님이 끄면 다시 켜지 않는다. */
+  function seedDual() {
+    if (T._dualSeeded || !T.d.types || !T.d.meta || !T.d.boards || !Object.keys(T.d.types).length) return;
+    if ((T.d.meta.seed || {}).dual) return;
+    T._dualSeeded = true;
+    const up = { 'meta/seed/dual': true }, now = Date.now(), hw = (x) => x && x.kind !== 'notice' && x.kind !== 'memo';
+    let n = 0;
+    Object.keys(T.d.types).forEach((k) => { const t = T.d.types[k]; if (hw(t) && !t.dual && (k === 'lunch' || /잔반/.test(t.name || ''))) up['types/' + k + '/dual'] = true; });
+    Object.keys(T.d.boards).forEach((k) => {
+      const b = T.d.boards[k];
+      if (hw(b) && !b.dual && (b.type === 'lunch' || /잔반/.test(b.title || ''))) { up['boards/' + k + '/dual'] = true; up['boards/' + k + '/dualAt'] = now; up['boards/' + k + '/dualFrom'] = todayStr(); n++; }
+    });
+    T.FB.update('', up).then(() => { if (n) toast('🍱 잔반 통과는 이제 학생 체크 + 선생님 확인, 둘 다 있어야 인정돼요. (보드 ✏️ 수정에서 끌 수 있어요)', 6000); }, () => {});
+  }
+
   /** 예전 판(2026-12-05 저녁 전)은 명단을 올릴 때 PIN 을 미리 만들어 두었다(pinset 표시 없이).
    *  그러면 학생은 '처음이에요(정하기)' 화면이 뜨는데, 규칙이 "PIN 이 이미 있음"으로 거절해 "이미 정해져 있어요"가 뜬다.
    *  → 선생님 화면이 처음 열릴 때 한 번만, pinset 이 없는 PIN 을 지워 학생이 직접 정할 수 있게 한다.
@@ -149,6 +165,7 @@
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();
+        if (k === 'types' || k === 'meta' || k === 'boards') seedDual();
         if (k === 'pins' || k === 'pinset') { (T._got = T._got || {})[k] = true; fixOrphanPins(); }
         if (k === 'meta') {
           $('className').textContent = T.d.meta.name || '우리반 체크보드';

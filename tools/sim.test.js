@@ -50,7 +50,8 @@ function makeDB() {
     if (k[0] === 'bind' && k.length === 2) return k[1] === uid && (v == null || nd('pins/' + v.s) === v.p);
     if (k[0] === 'checks' && k.length === 3) {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/daily') === true) return false;
-      if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by', 'n'].indexOf(x) < 0)) return false;
+      if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by', 'n', 't'].indexOf(x) < 0)) return false;
+      if (((v || {}).t == null ? null : v.t) !== (getAt(p + '/t') == null ? null : getAt(p + '/t'))) return false;   // 👀 선생님 확인은 학생이 못 바꿈
       // 📢 알림장: 학생이 d 를 쓰려면 퀴즈 답이 모두 맞고 n 이 도전 번호와 같아야 (database.rules.json 과 같게)
       if (getAt('boards/' + k[1] + '/pubAt') > Date.now()) return false;   // ⏰ 예약 게시 전에는 못 씀
       if (getAt('boards/' + k[1] + '/kind') === 'memo' && v && v.d != null) {
@@ -63,7 +64,8 @@ function makeDB() {
     }
     if (k[0] === 'days' && k.length === 4) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k[2])) return false;
-      return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by'].indexOf(x) >= 0));
+      if (((v || {}).t == null ? null : v.t) !== (getAt(p + '/t') == null ? null : getAt(p + '/t'))) return false;   // 👀 선생님 확인은 학생이 못 바꿈
+      return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by', 't'].indexOf(x) >= 0));
     }
     if (k[0] === 'quizTry' && k.length === 3) {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/kind') !== 'memo' || !v) return false;
@@ -719,6 +721,44 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   await tw.T.FB.update('', { bonus: keepB, checks: keepC, days: keepD, boards: keepBo }); await tick(200);
   await tw.T.save('bonus/' + today + '/xarc', null); await tick(60);
   click(tw, '#p-score #back'); await tick(40);
+
+  // ⑱ 👀 이중 확인 (잔반 통과: 학생 체크 + 선생님 확인)
+  console.log('⑱ 이중 확인 (잔반 통과)');
+  await tw.T.save('meta/off', null); await tw.T.save('meta/allowOff', true); await tick(100);
+  ok(tw.DEFAULT_TYPES.lunch.dual === true, '기본 종류: 잔반 통과는 이중 확인');
+  const capOld = db.data.bank.apps.check.cap; await tw.T.save('bank/apps/check/cap', 99);
+  const lb = 'blunch', lref = (sid) => Object.values((db.data.bank.ledger || {})[sid] || {}).filter((e) => e.ref === 'board:' + lb);
+  await tw.T.save('boards/' + lb, { title: '잔반 통과', kind: 'hw', emoji: '🍱', done: '😋', sound: 'yum', daily: true, proof: 'none', type: 'lunch', date: today, month: M, created: 1, order: -1 });
+  await tw.T.save('days/' + lb + '/2026-12-01/s02', { d: true, at: 5, by: 's' }); await tick(60);
+  // 예전 반: 잔반 보드에 한 번만 이중 확인을 켠다
+  tw.T._dualSeeded = false; await tw.T.save('meta/seed/dual', null); await tick(120);
+  ok(db.data.boards[lb].dual === true && db.data.boards[lb].dualFrom === today, '예전 반의 잔반 보드에 이중 확인이 켜짐 (dualAt)');
+  ok(tw.cellScore(db.data.boards[lb], db.data.days[lb]['2026-12-01'].s02, '2026-12-01').got === 1, '켜기 전 기록은 그대로 인정 (지난 점수 안 바뀜)');
+  click(sw, '#tabs .tab[data-t="' + lb + '"]'); await tick(60);
+  click(sw, '#bc'); await tick(120);
+  const lc = () => ((db.data.days[lb] || {})[today] || {}).s01 || {};
+  ok(lc().d === true && !lc().t, '학생 체크만 저장 (선생님 확인 없음)');
+  ok(tw.cellScore(db.data.boards[lb], lc(), today).got === 0, '학생 체크만으로는 인정 안 됨');
+  ok(/선생님 확인을 기다려요/.test(sw.document.getElementById('view').textContent), '학생 화면: 확인 기다림');
+  ok(lref('s01').length === 0, '확인 전에는 MKL 없음');
+  let forge = false; await db.client('stuUID1').set('days/' + lb + '/' + today + '/s01', { d: true, t: true, at: db.now, by: 's' }).catch(() => { forge = true; });
+  ok(forge, '학생이 선생님 확인(t)을 직접 쓰면 거절');
+  tw.T.go('boards'); await tick(40); click(tw, '#p-boards .tab[data-b="' + lb + '"]'); await tick(80);
+  ok(tw.document.querySelectorAll('#p-boards .stu.ask').length === 1 && /확인해 주세요/.test(tw.document.getElementById('p-boards').textContent), '선생님 화면: 🙋 확인해 주세요 칸');
+  click(tw, '#okAll'); await tick(300);
+  ok(lc().d === true && lc().t === true, '👀 모두 확인 → 학생 체크 + 선생님 확인');
+  ok(tw.cellScore(db.data.boards[lb], lc(), today).got === 1, '둘 다 있으면 인정');
+  ok(lref('s01').filter((e) => e.amt > 0).length === 1, '확인되면 MKL +1');
+  await tick(200);
+  ok(/통과!/.test(sw.document.getElementById('view').textContent) && sw.document.getElementById('bc').disabled, '학생 화면: 통과! (스스로 못 풂)');
+  let undo = false; await db.client('stuUID1').set('days/' + lb + '/' + today + '/s01', { d: false, at: db.now, by: 's' }).catch(() => { undo = true; });
+  ok(undo && lc().t === true, '학생이 선생님 확인을 지우는 쓰기는 거절');
+  // 선생님이 먼저 확인 → 학생이 나중에 체크해도 통과
+  tw.document.querySelector('#p-boards .stu[data-s="s01"]').click(); await tick(300);
+  ok(lc().d === true && !lc().t && lref('s01').some((e) => e.amt < 0), '선생님 확인 풀기 → 인정 취소·MKL 되돌림');
+  tw.document.querySelector('#p-boards .stu[data-s="s01"]').click(); await tick(300);
+  ok(lc().t === true && tw.cellScore(db.data.boards[lb], lc(), today).got === 1, '다시 확인 → 인정');
+  await tw.T.save('bank/apps/check/cap', capOld); await tick(40);
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {

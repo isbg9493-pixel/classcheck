@@ -20,7 +20,7 @@
     .filter((b) => showArch || !b.archived).sort(boardSort);   // 선생님이 정한 순서 (◀ ▶)
   const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
   const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
-  const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid)); return c.max > 0 && c.got === c.max; };
+  const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid), b.daily ? day : null); return c.max > 0 && c.got === c.max; };
   const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
   const OX = ['⭕ 맞아요', '❌ 아니에요'];   // O·X 문제의 보기 (알림장 퀴즈)
   // ⏰ 예약 게시: boards/{bid}/pubAt(ms) 이 지나야 학생에게 보인다(규칙도 그 전엔 학생 쓰기 거절)
@@ -87,6 +87,8 @@
           '<ol class="small">' + qz.map((q) => '<li>' + esc(q.q) + ' <span class="muted">→ ' + esc(q.o[key[q.k]] != null ? q.o[key[q.k]] : '정답 없음') + '</span></li>').join('') + '</ol>' +
           '<p class="small"><b>✅ 한 번에 통과 ' + first + '명</b> · 통과 ' + passN.length + '명 평균 ' + (avg ? avg.toFixed(1) : '-') + '번째' + (!Object.keys(key).length ? ' · <b class="closed">⚠️ 정답이 없어요. ✏️ 수정에서 정답을 골라 주세요</b>' : '') + '</p></div>';
       }
+      const dual = isDual(b);
+      const askN = dual ? st.filter((s) => { const c = chk(b, s.sid) || {}; return c.d === true && !doneOf(b, s.sid); }).length : 0;
       const proofN = useProof ? st.filter((s) => ((T.d.proofs || {})[b.bid] || {})[s.sid]).length : 0;
 
       const shown = st.filter((s) => filter === 'all' || !doneOf(b, s.sid));
@@ -95,12 +97,15 @@
         const dn = doneOf(b, s.sid);
         const pf = useProof && ((T.d.proofs || {})[b.bid] || {})[s.sid];
         let by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
+        if (dual) {   // 👀 이중 확인: 학생 체크 + 선생님 확인
+          by = dn ? '<em class="by t">👀 확인 완료</em>' : c.d === true ? '<em class="by wait">🙋 확인해 주세요</em>' : c.t === true ? '<em class="by try">👀 학생 체크 전</em>' : '';
+        }
         if (b.kind === 'memo') {   // 📢 알림장: 몇 번째에 통과했는지 / 아직 도전 중이면 몇 번 했는지
           const tr = ((T.d.quizTry || {})[b.bid] || {})[s.sid];
           by = dn ? (c.by === 's' ? '<em class="by s">' + (c.n || '?') + '번째 통과</em>' : '<em class="by t">선생님</em>') : (tr && tr.n ? '<em class="by try">도전 ' + tr.n + '번</em>' : '');
         }
         const pills = items ? '<div class="pills">' + items.map((k, n) => '<button class="pill' + ((c.i || {})[k] ? ' on' : '') + '" data-s="' + s.sid + '" data-k="' + k + '" title="' + esc(b.items[k]) + '">' + (n + 1) + '</button>').join('') + '</div>' : '';
-        return '<div class="stu' + (dn ? ' done' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
+        return '<div class="stu' + (dn ? ' done' : dual && c.d === true ? ' ask' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
           (!items ? '<span class="ico' + (dn ? ' on' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
           (pf ? '<button class="pf-badge" data-pf="' + s.sid + '" title="증빙 보기">📎' + (pf.img ? '📷' : '') + (pf.url ? '🔗' : '') + '</button>' : '') + by + pills + '</div>';
       }).join('') || '<div class="empty"><b>🎉</b>모두 했어요!</div>';
@@ -109,7 +114,7 @@
         '<div class="card board">' +
         '<div class="board-head"><div class="grow"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + ' ' +
         '<span class="chip ' + (b.kind !== 'hw' ? 'pri' : '') + '">' + kindLabel(b.kind) + '</span>' +
-        (b.daily ? ' <span class="chip warn">📅 매일</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
+        (b.daily ? ' <span class="chip warn">📅 매일</span>' : '') + (dual ? ' <span class="chip pri">👀 이중 확인</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
         ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p></div>' +
@@ -118,6 +123,7 @@
         '<div class="row tools noprint">' +
         '<div class="seg"><button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">모두</button><button data-f="todo" class="' + (filter === 'todo' ? 'on' : '') + '">안 한 학생만</button></div>' +
         '<span class="grow"></span>' +
+        (askN ? '<button class="btn sm primary" id="okAll">👀 체크한 ' + askN + '명 모두 확인</button>' : '') +
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
         '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
@@ -125,7 +131,8 @@
         '<button class="btn sm" id="edit">✏️ 수정</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
         '<button class="btn sm ghost" id="del">🗑</button></div>' +
-        '<p class="hint small muted">학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.' + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + (useProof ? ' 📎를 누르면 증빙을 봐요.' : '') + '</p>' +
+        '<p class="hint small muted">' + (dual ? '👀 <b>학생 체크 + 선생님 확인</b>, 둘 다 있어야 인정돼요. 학생 칸을 누르면 선생님 확인을 하거나 풀어요. 🙋 = 학생이 체크하고 확인을 기다려요.'
+          : '학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.') + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + (useProof ? ' 📎를 누르면 증빙을 봐요.' : '') + '</p>' +
         '<div class="stu-grid">' + cards + '</div></div>' +
         '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
 
@@ -136,6 +143,11 @@
       if ($('day')) $('day').onchange = () => { day = $('day').value || todayStr(); T.render(); };
       el.querySelectorAll('.seg button').forEach((x) => { x.onclick = () => { filter = x.dataset.f; T.render(); }; });
       if ($('pfAll')) $('pfAll').onclick = () => proofGallery(b);
+      // 👀 학생이 체크하고 기다리는 학생을 한 번에 확인 (점심시간에 줄 서서 확인할 때)
+      if ($('okAll')) $('okAll').onclick = () => {
+        st.forEach((s) => { const c = chk(b, s.sid) || {}; if (c.d === true && !doneOf(b, s.sid)) confirmT(b, s.sid, true); });
+        SFX.play(b.sound);
+      };
       $('big').onclick = () => bigTodo(b);
       // 순서 바꾸기: 지금 보이는 순서대로 0,1,2… 를 다시 매겨 저장 (학생 화면 탭도 같은 순서)
       const move = (dir) => {
@@ -165,6 +177,8 @@
             const i = {}; if (!all) items.forEach((k) => { i[k] = true; });
             setChk(b, sid, all ? { at: Date.now(), by: 't' } : { i, at: Date.now(), by: 't' });
             all ? SFX.undo() : SFX.play(b.sound);
+          } else if (dual) {
+            const v = c.t !== true; confirmT(b, sid, v); v ? SFX.play(b.sound) : SFX.undo();
           } else {
             const v = !(c.d === true);
             setChk(b, sid, { d: v, at: Date.now(), by: 't' }); v ? SFX.play(b.sound) : SFX.undo();
@@ -182,14 +196,22 @@
     }
   };
 
-  function setChk(b, sid, v) {
-    const full = (x) => { const c = cellScore(b, x); return c.max > 0 && c.got === c.max; };
+  /** 👀 선생님 확인(t)만 켜고 끈다. 학생 체크(d)는 건드리지 않게 그 칸만 고친다(학생이 막 누른 것과 겹쳐도 지워지지 않게) */
+  function confirmT(b, sid, on) {
+    const c = Object.assign({}, chk(b, sid) || {}), at = Date.now();
+    if (on) c.t = true; else delete c.t;
+    c.at = at; c.by = 't';
+    setChk(b, sid, c, { t: on ? true : null, at, by: 't' });
+  }
+
+  function setChk(b, sid, v, patch) {
+    const full = (x) => { const c = cellScore(b, x, b.daily ? day : null); return c.max > 0 && c.got === c.max; };
     const was = full(chk(b, sid));
     // 바로 보이게 먼저 화면 데이터에 넣고, 저장은 뒤에서
     if (b.daily) { const D = T.d.days = T.d.days || {}; D[b.bid] = D[b.bid] || {}; D[b.bid][day] = D[b.bid][day] || {}; D[b.bid][day][sid] = v; }
     else { T.d.checks = T.d.checks || {}; T.d.checks[b.bid] = T.d.checks[b.bid] || {}; T.d.checks[b.bid][sid] = v; }
     T.render();
-    T.FB.set(chkPath(b, sid), v).then(() => {
+    (patch ? T.FB.update(chkPath(b, sid), patch) : T.FB.set(chkPath(b, sid), v)).then(() => {
       // 선생님이 대신 체크해도 학생과 똑같이 MKL(같은 하루 상한), 풀면 되돌리기. 매일 보드는 '오늘' 칸일 때만
       const now = full(v);
       if (now === was || (b.daily && day !== todayStr())) return;
@@ -286,14 +308,14 @@
   function editor(b, tid) {
     const isNew = !b || !b.bid;
     const ty = types();
-    const fromType = (t) => ({ kind: t.kind || 'hw', title: t.name, emoji: t.icon, done: t.done, sound: t.sound, daily: !!t.daily, proof: t.proof || 'none', type: t.tid,
+    const fromType = (t) => ({ kind: t.kind || 'hw', title: t.name, emoji: t.icon, done: t.done, sound: t.sound, daily: !!t.daily, dual: !!t.dual, proof: t.proof || 'none', type: t.tid,
       items: (t.items ? arr(t.items) : []).reduce((o, v, i) => { o['i' + (i + 1)] = v; return o; }, {}) });
     if (isNew) {
       const t = ty.find((x) => x.tid === tid) || ty.find((x) => x.tid === store.get('lastType')) || ty[0];
       b = Object.assign({ kind: 'hw', title: '', emoji: '📘', done: '✅', sound: 'ding', daily: false, proof: 'none', items: {} }, t && !b ? fromType(t) : {}, b || {});
     }
     b = Object.assign({ date: todayStr(), memo: '' }, b);
-    let st = { kind: b.kind, daily: !!b.daily, proof: b.proof || 'none', type: b.type || '' };
+    let st = { kind: b.kind, daily: !!b.daily, dual: !!b.dual, proof: b.proof || 'none', type: b.type || '' };
     const itemKeys = Object.keys(b.items || {});
     const m = T.modal(
       '<h3>' + (isNew ? '새 체크보드' : '체크보드 고치기') + '</h3>' +
@@ -301,7 +323,8 @@
         '<button type="button" class="btn sm ghost" id="tmgr">🧩 종류 관리</button></div></div>' : '') +
       '<label class="field"><span>제목</span><input id="bt" maxlength="30" value="' + esc(b.title) + '" placeholder="예) 수학 익힘책 52~53쪽"></label>' +
       '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button><button data-k="memo">📢 알림장 (확인 퀴즈)</button></div></div>' +
-      '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label></div>' +
+      '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label>' +
+      '<label class="row small"><input type="checkbox" id="dual"> 👀 선생님 확인도 받아야 인정 (학생 체크 + 선생님 확인)</label></div>' +
       '<div class="field" id="proofBox"><span>증빙 (사진·영상 링크·메모)</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
       '<label class="field" id="dateBox"><span>검사 날짜 (이날 모둠 점수에 들어가요)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div>' +
@@ -394,6 +417,7 @@
       m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
       m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
       m.querySelector('#daily').checked = st.daily;
+      m.querySelector('#dual').checked = st.dual;
       const hw = st.kind === 'hw', memo = st.kind === 'memo';
       m.querySelector('#itemsBox').classList.toggle('hidden', st.kind !== 'notice');
       m.querySelector('#bmBox').classList.toggle('hidden', memo);
@@ -407,10 +431,11 @@
     m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind !== 'hw') { st.daily = false; st.proof = 'none'; } draw(); }; });
     m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
     m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
+    m.querySelector('#dual').onchange = (e) => { st.dual = e.target.checked; draw(); };
     m.querySelectorAll('.type-chips [data-t]').forEach((x) => {
       x.onclick = () => {   // 종류를 고르면 그 종류 설정으로 다시 채운다
         const t = ty.find((y) => y.tid === x.dataset.t); const f = fromType(t);
-        st = { kind: f.kind, daily: f.daily, proof: f.proof, type: t.tid };
+        st = { kind: f.kind, daily: f.daily, dual: f.dual, proof: f.proof, type: t.tid };
         m.querySelector('#bt').value = f.title; getI1 = iconPicker(m, 'ic1', f.emoji); getI2 = iconPicker(m, 'ic2', f.done);
         m.querySelector('.snd').value = f.sound || 'ding';
         const its = Object.values(f.items); items = its.length ? its.map((v) => ({ k: null, v })) : [{ k: null, v: '' }]; drawItems(); draw();
@@ -429,6 +454,8 @@
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
         proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: (st.kind === 'memo' ? m.querySelector('#bmL').value : m.querySelector('#bm').value).trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
+      // 👀 이중 확인: 켠 때(dualAt)부터만 선생님 확인이 필요 — 그 전에 체크한 기록은 그대로 인정(지난 점수가 바뀌지 않게)
+      if (st.kind === 'hw' && st.dual) { nb.dual = true; nb.dualAt = b.dual && b.dualAt ? b.dualAt : Date.now(); nb.dualFrom = b.dual && b.dualFrom ? b.dualFrom : todayStr(); }
       // ⏰ 예약 게시 (알림장만)
       let pubAt = 0;
       if (st.kind === 'memo' && m.querySelector('#schOn').checked) {
@@ -508,7 +535,7 @@
     const draw = () => {
       const ty = types();
       m.querySelector('#tl').innerHTML = ty.map((t) => '<div class="type-row"><span class="t-ico">' + esc(t.icon) + '→' + esc(t.done) + '</span><b class="grow">' + esc(t.name) + '</b>' +
-        '<span class="chip">' + kindLabel(t.kind) + '</span>' + (t.daily ? '<span class="chip warn">매일</span>' : '') +
+        '<span class="chip">' + kindLabel(t.kind) + '</span>' + (t.daily ? '<span class="chip warn">매일</span>' : '') + (t.dual ? '<span class="chip pri">👀 이중 확인</span>' : '') +
         (t.proof && t.proof !== 'none' ? '<span class="chip">증빙 ' + (t.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         '<span class="chip">' + esc(SOUNDS[t.sound] || '') + '</span><button class="btn sm ghost" data-ed="' + t.tid + '">✏️</button><button class="btn sm ghost" data-dl="' + t.tid + '">🗑</button></div>').join('') ||
         '<p class="muted">종류가 없어요.</p>';
@@ -531,11 +558,12 @@
   }
   function typeEditor(t, tid, after) {
     t = Object.assign({ name: '', icon: '⭐', done: '✅', sound: 'ding', kind: 'hw', daily: false, proof: 'none', items: [] }, t || {});
-    let st = { kind: t.kind, daily: !!t.daily, proof: t.proof || 'none' };
+    let st = { kind: t.kind, daily: !!t.daily, dual: !!t.dual, proof: t.proof || 'none' };
     const m = T.modal('<h3>' + (tid ? '종류 고치기' : '새 종류') + '</h3>' +
       '<label class="field"><span>이름</span><input id="tn" maxlength="15" value="' + esc(t.name) + '" placeholder="예) 양치, 줄넘기, 독서록"></label>' +
       '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button><button data-k="memo">📢 알림장 (확인 퀴즈)</button></div></div>' +
       '<label class="row small" id="dRow"><input type="checkbox" id="daily"> 📅 매일 새로 체크</label>' +
+      '<label class="row small" id="uRow"><input type="checkbox" id="dual"> 👀 선생님 확인도 받아야 인정</label>' +
       '<div class="field" id="pBox"><span>증빙</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
       '<label class="field" id="iBox"><span>기본 항목 (쉼표로 나눠요, 최대 5개)</span><input id="ti" value="' + esc(arr(t.items).join(', ')) + '" placeholder="동의서, 설문"></label>' +
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div><div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
@@ -547,17 +575,21 @@
       m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
       m.querySelector('#daily').checked = st.daily;
       m.querySelector('#dRow').classList.toggle('hidden', st.kind !== 'hw');
+      m.querySelector('#dual').checked = st.dual;
+      m.querySelector('#uRow').classList.toggle('hidden', st.kind !== 'hw');
       m.querySelector('#pBox').classList.toggle('hidden', st.kind !== 'hw' || st.daily);
       m.querySelector('#iBox').classList.toggle('hidden', st.kind !== 'notice');
     };
     m.querySelectorAll('#kind button').forEach((x) => { x.onclick = () => { st.kind = x.dataset.k; if (st.kind !== 'hw') { st.daily = false; st.proof = 'none'; } draw(); }; });
     m.querySelectorAll('#proof button').forEach((x) => { x.onclick = () => { st.proof = x.dataset.p; draw(); }; });
     m.querySelector('#daily').onchange = (e) => { st.daily = e.target.checked; draw(); };
+    m.querySelector('#dual').onchange = (e) => { st.dual = e.target.checked; draw(); };
     draw();
     m.querySelector('#ok').onclick = async () => {
       const name = m.querySelector('#tn').value.trim(); if (!name) return toast('이름을 넣어 주세요.');
       const nt = { name, icon: g1() || '⭐', done: g2() || '✅', sound: m.querySelector('.snd').value, kind: st.kind,
         daily: st.kind === 'hw' && st.daily, proof: st.kind === 'hw' && !st.daily ? st.proof : 'none', order: t.order || (Object.keys(T.d.types || {}).length + 1) };
+      if (st.kind === 'hw' && st.dual) nt.dual = true;
       if (st.kind === 'notice') { nt.items = m.querySelector('#ti').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 5); if (!nt.items.length) nt.items = ['회신서']; }
       await T.save('types/' + (tid || 't' + Date.now().toString(36)), nt, '저장했어요.'); m.close(); if (after) after();
     };

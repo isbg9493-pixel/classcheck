@@ -40,6 +40,9 @@
 .big-check small{font-size:15px;opacity:.75}
 .big-check .ring{width:74px;height:74px;border-radius:50%;border:5px solid currentColor;opacity:.6}
 .big-check.on{background:var(--ok-soft);border:3px solid var(--ok);color:#0d6b40}
+/* 👀 이중 확인: 내 체크는 했고 선생님 확인을 기다리는 중 */
+.big-check.wait{background:#fff6e0;border:3px solid #f0b23a;color:#8a5a00}
+.big-check:disabled.on{opacity:1}
 .stamp{font-family:Jua,Pretendard,sans-serif;font-size:40px;color:var(--bad);border:5px solid var(--bad);border-radius:50%;width:190px;height:190px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;transform:rotate(-12deg);padding:20px;background:rgba(255,255,255,.6)}
 .items{display:flex;flex-direction:column;gap:10px;margin-top:20px}
 .item{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 16px;background:#fff;border:2px solid var(--line);border-radius:18px;font-size:19px;text-align:left}
