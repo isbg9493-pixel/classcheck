@@ -13,6 +13,17 @@
 .t-nav button{background:transparent;padding:8px 14px;min-height:42px;border-radius:12px;color:var(--sub);white-space:nowrap}
 .t-nav button.on{background:var(--ink);color:#fff}
 .t-nav button i{font-style:normal;margin-right:4px}
+/* 다른 앱 관리 화면 바로가기: 메뉴 오른쪽 끝(설정 앞), 설정은 맨 끝 */
+.t-nav .ext-sep{flex:1 0 8px}
+.t-nav a.ext{display:inline-flex;align-items:center;padding:8px 12px;min-height:42px;border-radius:12px;color:var(--sub);white-space:nowrap;text-decoration:none;font-weight:700;font-size:14px;border:1.5px dashed var(--line)}
+.t-nav a.ext:hover{background:var(--paper2);color:var(--ink)}
+.t-nav a.ext i{font-style:normal;margin-right:4px}
+.t-nav a.ext::after{content:'↗';font-size:11px;margin-left:3px;opacity:.6}
+.t-nav button.last{position:sticky;right:0;background:#fbf7ef;z-index:2}
+.t-nav button.last.on{background:var(--ink)}
+/* 노트북 폭에서는 바로가기를 그림만(마우스를 올리면 이름), 기준 달 칸도 좁게 — 메뉴가 한 줄에 다 들어가게 */
+@media (max-width:1400px) and (min-width:561px){ .t-nav a.ext span{display:none} .t-nav a.ext{padding:8px 9px} .t-nav a.ext::after{display:none} .t-month input{width:150px} }
+@media (max-width:1180px) and (min-width:561px){ .t-nav button{padding:8px 9px} .t-month span{display:none} .t-head{gap:8px} }
 .t-month{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
 .t-month input{min-height:38px;padding:6px 10px}
 .t-main{max-width:1280px;margin:0 auto;padding:18px}
@@ -198,6 +209,13 @@ textarea#bmL{min-height:140px}
     padding:6px 4px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink);scroll-snap-align:start;white-space:nowrap}
   .t-nav button i{font-size:22px;line-height:1;margin:0}
   .t-nav button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .t-nav .ext-sep{flex:0 0 2px;background:var(--line);margin:8px 2px}
+  .t-nav a.ext{flex:0 0 auto;width:76px;min-height:60px;flex-direction:column;justify-content:center;gap:2px;padding:6px 4px;border-radius:14px;background:#fffdf6;font-size:12px;color:var(--ink);scroll-snap-align:start}
+  .t-nav a.ext i{font-size:22px;line-height:1;margin:0}
+  .t-nav a.ext::after{position:absolute;top:4px;right:7px;margin:0}
+  .t-nav a.ext{position:relative}
+  /* 설정은 줄을 밀어도 오른쪽 끝에 늘 보이게 */
+  .t-nav button.last{position:sticky;right:0;z-index:2;box-shadow:-8px 0 10px -4px rgba(0,0,0,.12)}
   .t-main{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
   .card{padding:14px;border-radius:16px}
   h2{font-size:20px}

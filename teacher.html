@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="css/base.css?v=20261207j">
-<link rel="stylesheet" href="css/teacher.css?v=20261207j">
+<link rel="stylesheet" href="css/base.css?v=20261207k">
+<link rel="stylesheet" href="css/teacher.css?v=20261207k">
 </head>
 <!-- 교사 화면: 비밀번호 → [체크보드 | 모둠 점수 | 명단·모둠 | 자리 배치 | MKL | 설정] -->
 <body>
@@ -24,7 +24,12 @@
       <button data-p="roster"><i>👥</i><span>명단·모둠</span></button>
       <button data-p="seats"><i>🪑</i><span>자리 배치</span></button>
       <button data-p="bank"><i>💰</i><span>MKL</span></button>
-      <button data-p="settings"><i>⚙️</i><span>설정</span></button>
+      <!-- 다른 앱 관리 화면 바로가기 (새 탭). 한 번 로그인한 기기는 다음부터 바로 들어간다 -->
+      <span class="ext-sep"></span>
+      <a class="ext" id="extWriting" href="../mindwriting/?teacher=1" target="_blank" rel="noopener" title="마음 쑥쑥 글쓰기 선생님 화면"><i>✍️</i><span>글쓰기</span></a>
+      <a class="ext" id="extBell" href="../goldenbell/host.html" target="_blank" rel="noopener" title="골든벨 진행 화면"><i>🔔</i><span>골든벨</span></a>
+      <a class="ext" id="extIsland" href="../monstudy/teacher.html" target="_blank" rel="noopener" title="몽몽 카드섬 교사 현황판"><i>🏝️</i><span>몽몽섬</span></a>
+      <button data-p="settings" class="last"><i>⚙️</i><span>설정</span></button>
     </nav>
     <label class="t-month" title="모둠 점수·모둠·자리 배치의 기준 달 (학생 화면의 '우리 모둠'도 이 달을 봐요)">
       <span>기준 달</span><input type="month" id="month">
@@ -42,18 +47,18 @@
 <script>
   window.fbReady = new Promise((res, rej) => { window.__fbResolve = res; window.__fbReject = rej; });
 </script>
-<script src="js/config.js?v=20261207j"></script>
-<script src="js/common.js?v=20261207j"></script>
-<script src="js/seating.js?v=20261207j"></script>
-<script src="js/bank.js?v=20261207j"></script>
-<script type="module" src="js/fb.js?v=20261207j"></script>
-<script src="js/t-core.js?v=20261207j"></script>
-<script src="js/t-ai.js?v=20261207j"></script>
-<script src="js/t-boards.js?v=20261207j"></script>
-<script src="js/t-score.js?v=20261207j"></script>
-<script src="js/t-roster.js?v=20261207j"></script>
-<script src="js/t-seats.js?v=20261207j"></script>
-<script src="js/t-bank.js?v=20261207j"></script>
-<script src="js/t-settings.js?v=20261207j"></script>
+<script src="js/config.js?v=20261207k"></script>
+<script src="js/common.js?v=20261207k"></script>
+<script src="js/seating.js?v=20261207k"></script>
+<script src="js/bank.js?v=20261207k"></script>
+<script type="module" src="js/fb.js?v=20261207k"></script>
+<script src="js/t-core.js?v=20261207k"></script>
+<script src="js/t-ai.js?v=20261207k"></script>
+<script src="js/t-boards.js?v=20261207k"></script>
+<script src="js/t-score.js?v=20261207k"></script>
+<script src="js/t-roster.js?v=20261207k"></script>
+<script src="js/t-seats.js?v=20261207k"></script>
+<script src="js/t-bank.js?v=20261207k"></script>
+<script src="js/t-settings.js?v=20261207k"></script>
 </body>
 </html>

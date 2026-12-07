@@ -184,6 +184,8 @@
         if (k === 'pins' || k === 'pinset') { (T._got = T._got || {})[k] = true; fixOrphanPins(); }
         if (k === 'meta') {
           $('className').textContent = T.d.meta.name || '우리반 체크보드';
+          const hc = (T.d.meta.hub || {}).code;   // 몽몽 카드섬 반 코드 → 현황판에 반 코드를 채워서 연다
+          if ($('extIsland')) $('extIsland').href = '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '');
           document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';
           if (T.d.meta.month && !T._monthSet) { T.M = T.d.meta.month; $('month').value = T.M; }
           T._monthSet = true;
