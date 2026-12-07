@@ -61,11 +61,16 @@
           // → 다시 그리기 전 가로 위치를 적어 두었다가 돌려놓고, 고른 탭이 화면 밖이면 그 탭이 보이게 줄만 민다
           const SEL = '.tabs, .seg, .tbl, .room';
           const keep = Array.from(el.querySelectorAll(SEL)).map((x) => x.scrollLeft);
+          // 고른 칸(.on)이 무엇이었는지도 적어 둔다 → 고른 칸이 '바뀐' 때만 그 칸 쪽으로 민다
+          // (데이터가 들어와 다시 그릴 때마다 고른 칸으로 끌어당기면, 옆으로 밀어 둔 줄이 계속 왼쪽으로 튀었다)
+          const onKey = (x) => { const o = x.querySelector('.on'); return o ? (o.dataset.b || o.dataset.p || o.dataset.v || o.dataset.f || o.textContent) : ''; };
+          const keepOn = Array.from(el.querySelectorAll(SEL)).map(onKey);
           const y = window.scrollY;
           try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; }
           Array.from(el.querySelectorAll(SEL)).forEach((x, i) => {
             if (keep[i]) x.scrollLeft = keep[i];
             const on = x.matches('.tabs, .seg') && x.querySelector('.on');
+            if (on && keepOn[i] !== undefined && keepOn[i] === onKey(x)) return;   // 고른 칸이 그대로면 손대지 않음
             if (on && x.scrollWidth > x.clientWidth) {
               const l = on.offsetLeft - x.offsetLeft, r = l + on.offsetWidth;
               if (l < x.scrollLeft || r > x.scrollLeft + x.clientWidth) x.scrollLeft = Math.max(0, l - (x.clientWidth - on.offsetWidth) / 2);

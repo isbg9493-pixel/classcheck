@@ -19,8 +19,6 @@
 .t-nav a.ext:hover{background:var(--paper2);color:var(--ink)}
 .t-nav a.ext i{font-style:normal;margin-right:4px}
 .t-nav a.ext::after{content:'↗';font-size:11px;margin-left:3px;opacity:.6}
-.t-nav button.last{position:sticky;right:0;background:#fbf7ef;z-index:2}
-.t-nav button.last.on{background:var(--ink)}
 /* 노트북 폭에서는 바로가기를 그림만(마우스를 올리면 이름), 기준 달 칸도 좁게 — 메뉴가 한 줄에 다 들어가게 */
 @media (max-width:1400px) and (min-width:561px){ .t-nav a.ext span{display:none} .t-nav a.ext{padding:8px 9px} .t-nav a.ext::after{display:none} .t-month input{width:150px} }
 @media (max-width:1180px) and (min-width:561px){ .t-nav button{padding:8px 9px} .t-month span{display:none} .t-head{gap:8px} }
@@ -214,9 +212,6 @@ textarea#bmL{min-height:140px}
   .t-nav a.ext i{font-size:22px;line-height:1;margin:0}
   .t-nav a.ext::after{position:absolute;top:4px;right:7px;margin:0}
   .t-nav a.ext{position:relative}
-  /* 설정은 줄을 밀어도 오른쪽 끝에 늘 보이게 */
-  /* 붙어 있는 설정 칸은 '맞춰 멈추는 자리'에서 뺀다 — 넣어 두면 줄을 밀 때마다 그 자리로 끌려가 맨 왼쪽으로 튐 */
-  .t-nav button.last{position:sticky;right:0;z-index:2;box-shadow:-8px 0 10px -4px rgba(0,0,0,.12);scroll-snap-align:none}
   .t-main{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
   .card{padding:14px;border-radius:16px}
   h2{font-size:20px}
