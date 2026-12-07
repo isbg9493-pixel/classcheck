@@ -298,12 +298,13 @@
       body = '<div class="items">' + items.map((k) => '<button class="item' + (i[k] ? ' on' : '') + '" data-k="' + k + '"' + (lock ? ' disabled' : '') + '>' +
         '<span class="box">' + (i[k] ? esc(b.done || '✓') : '') + '</span><span class="lbl">' + esc(b.items[k]) + '</span><span class="st">' + (i[k] ? '냈어요' : '아직') + '</span></button>').join('') + '</div>';
     } else if (dual) {
-      // 👀 이중 확인: 내가 체크(d) + 선생님 확인(t) 둘 다 있어야 통과. 통과한 뒤에는 내가 풀 수 없다(선생님이 확인한 것이라)
-      const mine = c.d === true, tc = c.t === true;
+      // 👀 이중 확인: 내가 체크(d)하고 선생님께 확인(t)받으면 통과. 선생님 확인이 우선이라 선생님이 확인하면 바로 통과,
+      //    통과한 뒤에는 내가 풀 수 없다(선생님이 확인한 것이라)
+      const mine = c.d === true;
       body = '<button class="big-check' + (done ? ' on' : mine ? ' wait' : '') + '" id="bc"' + (lock || done ? ' disabled' : '') + '>' +
         (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>통과!</b><small>선생님이 확인해 주셨어요</small>'
           : mine ? '<span class="big-ico">⏳</span><b>선생님 확인을 기다려요</b><small>선생님이 확인하면 통과예요 · 다시 누르면 취소돼요</small>'
-          : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>다 했어요!</b><small>' + (tc ? '선생님은 확인했어요. 눌러서 체크해요' : '눌러서 체크하고 선생님께 확인받아요') + '</small>') + '</button>';
+          : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>다 했어요!</b><small>눌러서 체크하고 선생님께 확인받아요</small>') + '</button>';
     } else {
       body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (lock ? ' disabled' : '') + '>' +
         (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
@@ -319,7 +320,7 @@
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
       : off && !memoOk ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
-      : dual ? (c.d === true ? '<p class="b-foot">👀 선생님께 보여 드리고 확인받아요.</p>' : '<p class="b-foot">👀 이 보드는 <b>내 체크 + 선생님 확인</b>, 둘 다 있어야 통과예요.</p>')
+      : dual ? (c.d === true ? '<p class="b-foot">👀 선생님께 보여 드리고 확인받아요.</p>' : '<p class="b-foot">👀 이 보드는 <b>선생님이 확인해야</b> 통과예요.</p>')
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
     $('view').innerHTML = '<div class="card b-card' + (S.anim ? ' fadein' : '') + '">' + head + body + proofHtml + foot + '</div>';
 

@@ -133,7 +133,7 @@
       const b = T.d.boards[k];
       if (hw(b) && !b.dual && (b.type === 'lunch' || /잔반/.test(b.title || ''))) { up['boards/' + k + '/dual'] = true; up['boards/' + k + '/dualAt'] = now; up['boards/' + k + '/dualFrom'] = todayStr(); n++; }
     });
-    T.FB.update('', up).then(() => { if (n) toast('🍱 잔반 통과는 이제 학생 체크 + 선생님 확인, 둘 다 있어야 인정돼요. (보드 ✏️ 수정에서 끌 수 있어요)', 6000); }, () => {});
+    T.FB.update('', up).then(() => { if (n) toast('🍱 잔반 통과는 이제 선생님이 확인해야 인정돼요 (학생 체크 → 선생님 확인). (보드 ✏️ 수정에서 끌 수 있어요)', 6000); }, () => {});
   }
 
   /** 예전 판(2026-12-05 저녁 전)은 명단을 올릴 때 PIN 을 미리 만들어 두었다(pinset 표시 없이).

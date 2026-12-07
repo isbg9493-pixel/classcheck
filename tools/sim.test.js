@@ -758,6 +758,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(lc().d === true && !lc().t && lref('s01').some((e) => e.amt < 0), '선생님 확인 풀기 → 인정 취소·MKL 되돌림');
   tw.document.querySelector('#p-boards .stu[data-s="s01"]').click(); await tick(300);
   ok(lc().t === true && tw.cellScore(db.data.boards[lb], lc(), today).got === 1, '다시 확인 → 인정');
+  // 선생님 확인이 우선: 학생이 체크를 안 해도 선생님이 누르면 통과
+  tw.document.querySelector('#p-boards .stu[data-s="s02"]').click(); await tick(300);
+  const l2 = ((db.data.days[lb] || {})[today] || {}).s02 || {};
+  ok(l2.t === true && l2.d !== true && tw.cellScore(db.data.boards[lb], l2, today).got === 1, '학생 체크 없이 선생님 확인만으로 통과 (선생님 우선)');
+  ok(lref('s02').filter((e) => e.amt > 0).length === 1, '선생님 통과도 MKL +1');
   await tw.T.save('bank/apps/check/cap', capOld); await tick(40);
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)

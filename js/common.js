@@ -136,13 +136,12 @@
       const i = (chk && chk.i) || {};
       return { got: items.filter((k) => i[k] === true).length, max: items.length };
     }
-    // 👀 이중 확인(잔반 통과 등): 학생 체크(d) + 선생님 확인(t) 둘 다 있어야 1칸.
+    // 👀 이중 확인(잔반 통과 등): 선생님 확인(t)이 우선 — 선생님이 확인하면 1칸(학생이 체크를 깜빡해도 통과), 학생 체크(d)만으로는 0칸.
     //    이중 확인을 켜기 전에 남은 기록은 예전처럼 학생 체크만으로 인정 → 지난 점수가 바뀌지 않게
     //    매일 보드는 날짜(dualFrom 전 날)로, 한 번짜리 보드는 체크 시각(dualAt 전)으로 본다 (기기 시계가 조금 달라도 '오늘'은 확실히 이중 확인)
     if (isDual(board)) {
       const before = board.daily && day ? !!board.dualFrom && day < board.dualFrom : Number(board.dualAt) > 0 && Number(chk && chk.at) < Number(board.dualAt);
-      const t = !!chk && (chk.t === true || before);
-      return { got: chk && chk.d === true && t ? 1 : 0, max: 1 };
+      return { got: chk && (chk.t === true || (before && chk.d === true)) ? 1 : 0, max: 1 };
     }
     return { got: chk && chk.d === true ? 1 : 0, max: 1 };
   }

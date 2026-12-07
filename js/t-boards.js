@@ -98,7 +98,7 @@
         const pf = useProof && ((T.d.proofs || {})[b.bid] || {})[s.sid];
         let by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
         if (dual) {   // 👀 이중 확인: 학생 체크 + 선생님 확인
-          by = dn ? '<em class="by t">👀 확인 완료</em>' : c.d === true ? '<em class="by wait">🙋 확인해 주세요</em>' : c.t === true ? '<em class="by try">👀 학생 체크 전</em>' : '';
+          by = dn ? (c.d === true ? '<em class="by t">👀 확인 완료</em>' : '<em class="by t">👀 선생님 통과</em>') : c.d === true ? '<em class="by wait">🙋 확인해 주세요</em>' : '';
         }
         if (b.kind === 'memo') {   // 📢 알림장: 몇 번째에 통과했는지 / 아직 도전 중이면 몇 번 했는지
           const tr = ((T.d.quizTry || {})[b.bid] || {})[s.sid];
@@ -131,7 +131,7 @@
         '<button class="btn sm" id="edit">✏️ 수정</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
         '<button class="btn sm ghost" id="del">🗑</button></div>' +
-        '<p class="hint small muted">' + (dual ? '👀 <b>학생 체크 + 선생님 확인</b>, 둘 다 있어야 인정돼요. 학생 칸을 누르면 선생님 확인을 하거나 풀어요. 🙋 = 학생이 체크하고 확인을 기다려요.'
+        '<p class="hint small muted">' + (dual ? '👀 <b>선생님 확인이 있어야</b> 인정돼요(학생 체크만으로는 안 돼요). 학생 칸을 누르면 확인(통과)하거나 풀어요 — 학생이 체크를 깜빡해도 선생님이 누르면 통과. 🙋 = 학생이 체크하고 확인을 기다려요.'
           : '학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.') + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + (useProof ? ' 📎를 누르면 증빙을 봐요.' : '') + '</p>' +
         '<div class="stu-grid">' + cards + '</div></div>' +
         '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
