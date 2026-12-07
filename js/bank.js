@@ -22,7 +22,8 @@
     check: { name: '✅ 체크보드', cap: 3, max: 1, on: true, order: 1 },
     wonri: { name: '🧭 원리 원정', cap: 10, max: 5, on: true, order: 2 },
     writing: { name: '✍️ 마음 쑥쑥', cap: 5, max: 3, on: true, order: 3 },
-    goldenbell: { name: '🔔 골든벨', cap: 5, max: 5, on: true, order: 4 }
+    goldenbell: { name: '🔔 골든벨', cap: 5, max: 5, on: true, order: 4 },
+    study: { name: '📚 몽몽 공부', cap: 7, max: 1, on: true, order: 5 }   // 몽몽 카드섬: 과목마다 그날 30개를 다 모으면 +1 (과목 7개)
   };
   // 'teacher'(선생님 보너스·취소)와 'shop'(구매)은 교사만 쓰는 특별 항목이라 apps 에 넣지 않는다
   const SPECIAL = { teacher: '🎁 선생님', shop: '🛒 상점' };

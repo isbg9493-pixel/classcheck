@@ -83,7 +83,7 @@ quizKey/{bid}              {q1: 정답 번호, q2, q3}  📢 알림장 확인 �
 quizTry/{bid}/{sid}        {n: 몇 번째 도전, ans:{q1:번호…}, at}  학생: 자기 것, n 은 앞 기록 + 1 만(처음 1) — 도전 횟수를 줄일 수 없음
 tsecret/gemini             Gemini API 키 (알림장 퀴즈 자동 만들기) — 교사만 읽기·쓰기, 백업 파일에 넣지 않음
 quizOk/{bid}/{sid}/{q}     true  학생이 써 보는 '채점 칸': 방금 낸 답(quizTry.ans)이 정답과 같을 때만 규칙이 받아 줌 → 문제마다 맞음/틀림
-bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell
+bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell·study(📚 몽몽 공부: 몽몽 카드섬 과목별 하루 30개 완료 +1, 상한 7) — 새 앱은 교사 화면이 열릴 때 없는 것만 더함
 bank/ledger/{sid}/{eid}    {app, amt, why, at, day, dn, ref?}                     학생: 자기 것 읽기 + '적립 한 줄 추가'만 / 교사: 전부
 bank/ledger/{sid}/u_{eid}  {…, amt: −그 줄 amt, undo: eid}  되돌리기 줄(체크를 풀 때). 학생도 '자기가 받은 그 줄'만 정확히 반대로, 줄마다 한 번
 bank/daily/{sid}/{dn}/{app}  그날 그 앱에서 받은 합                              학생: 자기 것, 늘리기만(상한까지)

@@ -173,6 +173,8 @@
           // MKL 은행: 처음 받았을 때 앱 상한·상점이 비어 있으면 기본값을 넣는다(💰 MKL 메뉴를 안 열어도 학생 적립이 되게)
           T._bankLoaded = true; T.bankDenied = false;
           if (!T.d.bank.apps && !T._bankSeeded) { T._bankSeeded = true; T.FB.set('bank/apps', BANK.APPS).catch(() => {}); }
+          // 새로 생긴 앱(예: 📚 몽몽 공부)이 예전 반에 없으면 그 앱만 기본값으로 더한다 (선생님이 고친 다른 앱 설정은 그대로)
+          if (T.d.bank.apps && !T._appsTopped) { T._appsTopped = true; const up = {}; Object.keys(BANK.APPS).forEach((k) => { if (!T.d.bank.apps[k]) up['bank/apps/' + k] = BANK.APPS[k]; }); if (Object.keys(up).length) T.FB.update('', up).catch(() => {}); }
           if (!T.d.bank.shop && !T._shopSeeded) { T._shopSeeded = true; T.FB.set('bank/shop', BANK.SHOP).catch(() => {}); }
         }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
