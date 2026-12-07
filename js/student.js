@@ -256,6 +256,10 @@
     const c = S.mine[b.bid] || {};
     const done = isDone(b);
     const dual = isDual(b);
+    // ✨ 완료 아이콘 '톡' 효과는 방금 다 된 순간에만. 화면은 데이터가 올 때마다 다시 그려져서, 늘 붙이면 계속 깜빡인다
+    const seenKey = b.bid + '|' + (b.daily ? S.today : '');
+    const P = done && (S.doneSeen = S.doneSeen || {})[seenKey] === false ? ' pop' : '';
+    S.doneSeen[seenKey] = done;
     const pf = S.proof[b.bid];
     const useProof = b.proof && b.proof !== 'none';
     // 주말·공휴일·선생님이 정한 쉬는 날은 체크를 막는다(마감과 같이 단추를 잠금)
@@ -267,7 +271,7 @@
     const ml = memoOk ? memoList() : [];
     const picker = ml.length > 1 ? '<label class="memo-pick"><span>📅 지난 알림장</span><select id="memoSel">' +
       ml.map((x, i) => '<option value="' + x.bid + '"' + (x.bid === b.bid ? ' selected' : '') + '>' + esc(x.title) + (i === 0 ? ' (최신)' : '') + (isDone(x) ? ' ✓' : '') + '</option>').join('') + '</select></label>' : '';
-    const head = picker + '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
+    const head = picker + '<div class="b-head"><span class="b-emoji' + P + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
@@ -278,7 +282,7 @@
       const qz = memoQuiz(b), tr = S.qtry[b.bid] || {}, pick = S.qa[b.bid] || {}, res = S.qres[b.bid] || {};
       body = '<div class="memo-text">' + esc(b.memo || '') + '</div>';
       if (done) {
-        body += '<div class="quiz-pass pop">' + (c.by === 's' && c.n ? '<b>🎉 ' + c.n + '번 만에 통과!</b><small>알림장을 꼼꼼히 읽었어요.</small>' : '<b>✅ 확인했어요</b><small>선생님이 확인해 주셨어요.</small>') + '</div>';
+        body += '<div class="quiz-pass' + P + '">' + (c.by === 's' && c.n ? '<b>🎉 ' + c.n + '번 만에 통과!</b><small>알림장을 꼼꼼히 읽었어요.</small>' : '<b>✅ 확인했어요</b><small>선생님이 확인해 주셨어요.</small>') + '</div>';
       } else if (!qz.length) {
         body += '<p class="b-foot">선생님이 확인 퀴즈를 준비하고 있어요.</p>';
       } else {
@@ -302,12 +306,12 @@
       //    통과한 뒤에는 내가 풀 수 없다(선생님이 확인한 것이라)
       const mine = c.d === true;
       body = '<button class="big-check' + (done ? ' on' : mine ? ' wait' : '') + '" id="bc"' + (lock || done ? ' disabled' : '') + '>' +
-        (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>통과!</b><small>선생님이 확인해 주셨어요</small>'
+        (done ? '<span class="big-ico' + P + '">' + esc(b.done || '✅') + '</span><b>통과!</b><small>선생님이 확인해 주셨어요</small>'
           : mine ? '<span class="big-ico">⏳</span><b>선생님 확인을 기다려요</b><small>선생님이 확인하면 통과예요 · 다시 누르면 취소돼요</small>'
           : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>다 했어요!</b><small>눌러서 체크하고 선생님께 확인받아요</small>') + '</button>';
     } else {
       body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (lock ? ' disabled' : '') + '>' +
-        (done ? '<span class="big-ico pop">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
+        (done ? '<span class="big-ico' + P + '">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
           : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>' + (b.proof === 'req' ? '증빙 내고 체크하기' : '다 했어요!') + '</b><small>' + (b.proof === 'req' ? '사진이나 링크를 올려요' : '눌러서 체크해요') + '</small>') + '</button>';
     }
     let proofHtml = '';

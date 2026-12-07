@@ -20,6 +20,7 @@
     .filter((b) => showArch || !b.archived).sort(boardSort);   // 선생님이 정한 순서 (◀ ▶)
   const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
   const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
+  const seenDone = {};   // 칸별로 지난번에 다 됐었는지 (완료 아이콘 효과를 방금 바뀐 칸에만 주려고)
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid), b.daily ? day : null); return c.max > 0 && c.got === c.max; };
   const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
   const OX = ['⭕ 맞아요', '❌ 아니에요'];   // O·X 문제의 보기 (알림장 퀴즈)
@@ -95,6 +96,9 @@
       const cards = shown.map((s) => {
         const c = chk(b, s.sid) || {};
         const dn = doneOf(b, s.sid);
+        // ✨ 방금 체크된 칸만 '톡' (다른 학생이 체크해 화면이 다시 그려질 때 모든 칸이 깜빡이지 않게)
+        const sk = b.bid + '|' + (b.daily ? day : '') + '|' + s.sid, pop = dn && seenDone[sk] === false;
+        seenDone[sk] = dn;
         const pf = useProof && ((T.d.proofs || {})[b.bid] || {})[s.sid];
         let by = c.at ? (c.by === 's' ? '<em class="by s">스스로</em>' : '<em class="by t">선생님</em>') : '';
         if (dual) {   // 👀 이중 확인: 학생 체크 + 선생님 확인
@@ -106,7 +110,7 @@
         }
         const pills = items ? '<div class="pills">' + items.map((k, n) => '<button class="pill' + ((c.i || {})[k] ? ' on' : '') + '" data-s="' + s.sid + '" data-k="' + k + '" title="' + esc(b.items[k]) + '">' + (n + 1) + '</button>').join('') + '</div>' : '';
         return '<div class="stu' + (dn ? ' done' : dual && c.d === true ? ' ask' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
-          (!items ? '<span class="ico' + (dn ? ' on' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
+          (!items ? '<span class="ico' + (dn ? ' on' : '') + (pop ? ' pop' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
           (pf ? '<button class="pf-badge" data-pf="' + s.sid + '" title="증빙 보기">📎' + (pf.img ? '📷' : '') + (pf.url ? '🔗' : '') + '</button>' : '') + by + pills + '</div>';
       }).join('') || '<div class="empty"><b>🎉</b>모두 했어요!</div>';
 
