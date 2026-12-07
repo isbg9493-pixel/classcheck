@@ -162,7 +162,8 @@
   /** 보이는 보드마다 '내 체크'(+ 증빙)를 따로 듣는다 (보드 전체는 못 읽으니까) */
   function syncChecks() {
     const want = {};
-    visibleBoards().forEach((b) => {
+    const shown = visibleBoards().concat(memoList().filter((b) => b.bid === S.memoPick));
+    shown.forEach((b) => {
       want['c:' + b.bid] = () => FB.on(chkPath(b), (v) => { S.mine[b.bid] = v || null; renderAll(); syncEarn(); }, lost);
       // 📢 알림장: 내 퀴즈 도전 기록(몇 번째인지)
       if (b.kind === 'memo') want['q:' + b.bid] = () => FB.on('quizTry/' + b.bid + '/' + S.sid, (v) => { S.qtry[b.bid] = v || null; renderAll(); }, lost);
@@ -173,9 +174,23 @@
   }
   function lost() { toast('로그인이 풀렸어요. 다시 들어와 주세요.'); pickScreen(); }
 
+  // ⏰ 예약 게시: pubAt 이 지나야 보인다 / 📢 알림장은 가장 최근 것 하나만 탭으로, 지난 것은 알림장 안의 목록(드롭다운)으로
+  const published = (b) => !(b.pubAt > Date.now());
+  const memoTime = (b) => b.pubAt || b.created || 0;
+  const allBoards = () => Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]));
+  /** 학생이 볼 수 있는 알림장 전체(보관 포함), 최근 것부터 */
+  function memoList() {
+    return allBoards().filter((b) => b.kind === 'memo' && published(b)).sort((a, b) => memoTime(b) - memoTime(a) || String(b.date).localeCompare(String(a.date)));
+  }
   function visibleBoards() {
-    return Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]))
-      .filter((b) => !b.archived).sort(boardSort);   // 선생님이 정한 순서
+    const latest = memoList().find((b) => !b.archived);
+    return allBoards().filter((b) => !b.archived && published(b) && (b.kind !== 'memo' || (latest && b.bid === latest.bid))).sort(boardSort);   // 선생님이 정한 순서
+  }
+  /** 알림장 탭에서 지금 보여 줄 알림장(드롭다운으로 고른 지난 알림장, 없으면 최신) */
+  function memoShown(b) {
+    if (!b || b.kind !== 'memo' || !S.memoPick || S.memoPick === b.bid) return b;
+    const p = memoList().find((x) => x.bid === S.memoPick);
+    return p || b;
   }
   const isDone = (b) => { const c = cellScore(b, S.mine[b.bid]); return c.max > 0 && c.got === c.max; };
 
@@ -192,7 +207,7 @@
       esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>').join('') +
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
       '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>';
-    $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; store.set('tab', S.tab); renderAll(); }; });
+    $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); }; });
     // 고른 탭이 보이게 '탭 줄만' 옆으로 민다 (scrollIntoView 는 화면 전체를 위로 끌어올려서 퀴즈를 풀다가 맨 위로 튀었음)
     const tabsEl = $('tabs'), on = tabsEl.querySelector('.tab.on');
     if (on && S.lastTab !== S.tab) tabsEl.scrollLeft = Math.max(0, on.offsetLeft - (tabsEl.clientWidth - on.offsetWidth) / 2);
@@ -203,7 +218,11 @@
     S.anim = !sameTab;   // 탭을 바꿀 때만 스르륵 나타나기(같은 탭을 다시 그릴 때 깜빡이지 않게)
     if (S.tab === 'team') teamView();
     else if (S.tab === 'mkl') mklView();
-    else boardView(bs.find((x) => x.bid === S.tab), left);
+    else boardView(memoShown(bs.find((x) => x.bid === S.tab)), left);
+    // 다음 예약 시각이 되면 다시 그리기(새 알림장이 저절로 나타나게)
+    const next = allBoards().filter((b) => !published(b) && !b.archived).map((b) => b.pubAt).sort((a, c) => a - c)[0];
+    clearTimeout(S.pubT);
+    if (next) S.pubT = setTimeout(() => { syncChecks(); renderAll(); }, Math.min(next - Date.now() + 1000, 2147483000));
     if (sameTab && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
 
@@ -238,7 +257,11 @@
     // 📢 알림장은 집에서 읽는 것이라 쉬는 날에도 확인할 수 있다 (우유·과제 같은 체크만 잠금)
     const memoOk = b.kind === 'memo';
     const lock = b.closed || (!!off && !memoOk);
-    const head = '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
+    // 📅 지난 알림장 고르기 (알림장이 둘 이상일 때)
+    const ml = memoOk ? memoList() : [];
+    const picker = ml.length > 1 ? '<label class="memo-pick"><span>📅 지난 알림장</span><select id="memoSel">' +
+      ml.map((x, i) => '<option value="' + x.bid + '"' + (x.bid === b.bid ? ' selected' : '') + '>' + esc(x.title) + (i === 0 ? ' (최신)' : '') + (isDone(x) ? ' ✓' : '') + '</option>').join('') + '</select></label>' : '';
+    const head = picker + '<div class="b-head"><span class="b-emoji' + (done ? ' pop' : '') + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
@@ -289,6 +312,7 @@
     if (pf && pf.img) loadImg(b.bid);
     if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
     if (b.kind === 'memo') {
+      if ($('memoSel')) $('memoSel').onchange = (e) => { S.memoPick = e.target.value; S.anim = true; syncChecks(); renderAll(); window.scrollTo(0, 0); };
       $('view').querySelectorAll('.qz-o').forEach((el) => {
         el.onclick = () => {
           const k = el.closest('.qz-q').dataset.q;

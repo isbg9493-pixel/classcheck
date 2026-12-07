@@ -23,16 +23,36 @@
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid)); return c.max > 0 && c.got === c.max; };
   const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
   const OX = ['⭕ 맞아요', '❌ 아니에요'];   // O·X 문제의 보기 (알림장 퀴즈)
+  // ⏰ 예약 게시: boards/{bid}/pubAt(ms) 이 지나야 학생에게 보인다(규칙도 그 전엔 학생 쓰기 거절)
+  const waiting = (b) => b && b.pubAt && b.pubAt > Date.now();
+  const hm = (t) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const localDT = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  /** 예약한 알림장이 게시되면 그보다 앞선 알림장을 보관 (선생님 화면이 열려 있을 때 정리 — 학생 화면은 이것과 상관없이 최신 것만 탭으로 보여 줌) */
+  function memoCleanup() {
+    const all = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]));
+    const up = {};
+    all.filter((b) => b.kind === 'memo' && b.archOld && !waiting(b)).forEach((nb) => {
+      const t0 = nb.pubAt || nb.created || 0;
+      all.forEach((o) => { if (o.bid !== nb.bid && o.kind === 'memo' && !o.archived && (o.pubAt || o.created || 0) < t0) up['boards/' + o.bid + '/archived'] = true; });
+      up['boards/' + nb.bid + '/archOld'] = null;
+    });
+    if (Object.keys(up).length) T.FB.update('', up).catch(() => {});
+    // 다음 예약 시각에 다시 그리기(⏰ 표시 지우기·정리)
+    const next = all.filter(waiting).map((b) => b.pubAt).sort((a, c) => a - c)[0];
+    clearTimeout(memoCleanup.t);
+    if (next) memoCleanup.t = setTimeout(() => T.render(), Math.min(next - Date.now() + 1500, 2147483000));
+  }
   const types = () => Object.keys(T.d.types || {}).map((k) => Object.assign({ tid: k }, T.d.types[k])).sort((a, b) => (a.order || 99) - (b.order || 99));
 
   T.pages.boards = {
     render(el) {
+      memoCleanup();
       const bs = list(), st = T.students();
       if (!bs.some((b) => b.bid === sel)) sel = bs.length ? bs[0].bid : null;
       const tabs = '<nav class="tabs">' + bs.map((b) => {
         const n = st.filter((s) => doneOf(b, s.sid)).length;
         return '<button class="tab' + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
-          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + '</button>';
+          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
       }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button><button class="tab add memo-add" id="addM">📢 알림장 올리기</button></nav>';
 
       if (!st.length) {
@@ -90,7 +110,7 @@
         '<div class="board-head"><div class="grow"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + ' ' +
         '<span class="chip ' + (b.kind !== 'hw' ? 'pri' : '') + '">' + kindLabel(b.kind) + '</span>' +
         (b.daily ? ' <span class="chip warn">📅 매일</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
-        (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + '</h2>' +
+        (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
         ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p></div>' +
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
@@ -243,6 +263,13 @@
   }
   function wireSound(m) { m.querySelector('.snd-play').onclick = () => { SFX.unlock(); SFX.play(m.querySelector('.snd').value); }; }
 
+  /** 예약 기본값: 오늘 12:30 (이미 지났으면 지금부터 1시간 뒤 정각) */
+  function defaultPub() {
+    const d = new Date(); d.setHours(12, 30, 0, 0);
+    if (d.getTime() > Date.now() + 60000) return d.getTime();
+    const n = new Date(Date.now() + 3600000); n.setMinutes(0, 0, 0); return n.getTime();
+  }
+
   /** 📢 알림장 올리기: 알림장 종류로 새 보드 창을 바로 연다 (내용을 붙여 넣으면 제목·날짜·퀴즈가 자동) */
   function memoPost() {
     const t = types().find((x) => x.kind === 'memo');
@@ -281,7 +308,9 @@
       '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span>' +
         '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
         '<div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button>' +
-        (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로)</label>' : '') + '</div>' +
+        '<div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
+        '<input type="datetime-local" id="schAt" value="' + localDT(waiting(b) ? b.pubAt : defaultPub()) + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div>' +
+        (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로 · 예약이면 게시될 때)</label>' : '') + '</div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
@@ -396,6 +425,14 @@
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
         proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: (st.kind === 'memo' ? m.querySelector('#bmL').value : m.querySelector('#bm').value).trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
+      // ⏰ 예약 게시 (알림장만)
+      let pubAt = 0;
+      if (st.kind === 'memo' && m.querySelector('#schOn').checked) {
+        pubAt = new Date(m.querySelector('#schAt').value).getTime();
+        if (!pubAt) return toast('예약 시각을 골라 주세요.');
+        if (pubAt < Date.now() - 60000) return toast('지난 시각이에요. 지금 바로 올리려면 ⏰ 예약 게시를 꺼 주세요.');
+        nb.pubAt = pubAt;
+      }
       // 순서: 고칠 때는 그대로, 새 보드는 맨 앞
       if (b.order != null) nb.order = b.order;
       else if (isNew) nb.order = Math.min(0, ...Object.values(T.d.boards || {}).map((x) => (x.order == null ? 0 : x.order))) - 1;
@@ -436,7 +473,8 @@
       if (quizKey) up['quizKey/' + bid] = quizKey;
       // 새 알림장을 올리면 지난 알림장은 보관함으로 (학생 탭에 하나만 — 점수 계산에는 그대로 들어감)
       if (isNew && st.kind === 'memo' && m.querySelector('#archOld') && m.querySelector('#archOld').checked) {
-        Object.keys(T.d.boards || {}).forEach((ob) => { const o = T.d.boards[ob]; if (o && o.kind === 'memo' && !o.archived) up['boards/' + ob + '/archived'] = true; });
+        if (pubAt) nb.archOld = true;   // 예약이면 게시될 때 정리(memoCleanup) — 그 전까지는 어제 알림장이 학생에게 그대로 보이게
+        else Object.keys(T.d.boards || {}).forEach((ob) => { const o = T.d.boards[ob]; if (o && o.kind === 'memo' && !o.archived) up['boards/' + ob + '/archived'] = true; });
       }
       else if (!isNew && b.kind === 'memo') { up['quizKey/' + bid] = null; up['quizTry/' + bid] = null; up['quizOk/' + bid] = null; }
       if (!isNew) {

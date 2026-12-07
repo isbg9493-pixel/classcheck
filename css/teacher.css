@@ -169,3 +169,7 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 .qopts{display:flex;flex-direction:column;gap:4px}
 .qopts label{align-items:center}
 textarea#bmL{min-height:140px}
+
+.cnt.wait{background:var(--warn-soft);color:#8a5a00}
+.sched{flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px}
+.sched input[type=datetime-local]{min-height:38px;padding:4px 8px;border-radius:10px;border:1.5px solid var(--line);font:inherit}

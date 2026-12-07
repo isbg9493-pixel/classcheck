@@ -52,6 +52,7 @@ function makeDB() {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/daily') === true) return false;
       if (v && Object.keys(v).some((x) => ['d', 'i', 'at', 'by', 'n'].indexOf(x) < 0)) return false;
       // 📢 알림장: 학생이 d 를 쓰려면 퀴즈 답이 모두 맞고 n 이 도전 번호와 같아야 (database.rules.json 과 같게)
+      if (getAt('boards/' + k[1] + '/pubAt') > Date.now()) return false;   // ⏰ 예약 게시 전에는 못 씀
       if (getAt('boards/' + k[1] + '/kind') === 'memo' && v && v.d != null) {
         const key = getAt('quizKey/' + k[1]), tr = getAt('quizTry/' + k[1] + '/' + k[2]) || {};
         if (!key || v.n !== tr.n) return false;
@@ -66,6 +67,7 @@ function makeDB() {
     }
     if (k[0] === 'quizTry' && k.length === 3) {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/kind') !== 'memo' || !v) return false;
+      if (getAt('boards/' + k[1] + '/pubAt') > Date.now()) return false;
       const old = getAt(p);
       if (Object.keys(v).some((x) => ['n', 'ans', 'at'].indexOf(x) < 0) || typeof v.at !== 'number' || !v.ans) return false;
       return v.n === (old ? old.n + 1 : 1);
@@ -612,6 +614,38 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(qz2.q1.o[k2.q1] === '체육' && k2.q2 === 0 && k2.q3 === 1, '정답이 맞게 저장 (보기를 섞어도 정답 따라감)');
   ok(db.data.boards[mb].archived === true && !db.data.boards[mb2].archived, '새 알림장을 올리면 지난 알림장은 보관');
   ok(aiCalls === 1, '저장할 때 다시 부르지 않음 (한 번 만든 퀴즈를 모두에게)');
+
+  // ⑭ ⏰ 예약 게시 + 📅 지난 알림장 드롭다운
+  console.log('⑭ 예약 게시·지난 알림장');
+  tw.fetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ questions: [{ type: 'ox', q: '수요일에 미술이 있다.', answer: true }] }) }] } }] }) });
+  tw.T.memoPost(); await tick();
+  let md3 = tw.document.querySelector('.modal');
+  fire(md3.querySelector('#bmL'), '12월 8일 화요일\n수요일 시간표: 미술, 국어\n준비물: 물감');
+  await tick(1600);
+  md3.querySelector('#schOn').checked = true;
+  const later = Date.now() + 3600000, ld = new Date(later);
+  md3.querySelector('#schAt').value = ld.getFullYear() + '-' + String(ld.getMonth() + 1).padStart(2, '0') + '-' + String(ld.getDate()).padStart(2, '0') + 'T' + String(ld.getHours()).padStart(2, '0') + ':' + String(ld.getMinutes()).padStart(2, '0');
+  click(tw, '.modal #ok'); await tick(150);
+  const mb3 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 8일 알림장');
+  ok(mb3 && db.data.boards[mb3].pubAt > Date.now() && db.data.boards[mb3].archOld === true && !db.data.boards[mb2].archived, '예약 저장: pubAt + 지난 알림장은 아직 보관 안 함');
+  ok(/게시 예정/.test(tw.document.body.textContent), '선생님 화면: ⏰ 게시 예정 표시');
+  await tick(100);
+  const tabTitles = () => [...sw.document.querySelectorAll('#tabs .tab')].map((t) => t.textContent).join('|');
+  ok(!/12월 8일 알림장/.test(tabTitles()) && /12월 4일 알림장/.test(tabTitles()), '학생: 예약 시각 전에는 안 보이고 어제 알림장이 그대로');
+  let early = false; await db.client('stuUID1').set('quizTry/' + mb3 + '/s01', { n: 1, ans: { q1: 0 }, at: 5 }).catch(() => { early = true; });
+  ok(early, '예약 시각 전에는 퀴즈를 낼 수 없음(규칙)');
+  // 시각이 지났다고 치기
+  await tw.T.save('boards/' + mb3 + '/pubAt', Date.now() - 1000); await tick(120);
+  tw.T.render(); await tick(150);
+  ok(db.data.boards[mb2].archived === true && !('archOld' in db.data.boards[mb3]), '게시되면 지난 알림장 보관 (선생님 화면이 정리)');
+  sw.document.querySelector('#tabs .tab') && null;
+  await tick(100);
+  ok(/12월 8일 알림장/.test(tabTitles()) && !/12월 4일 알림장/.test(tabTitles()), '학생: 새 알림장 탭이 나타나고 지난 것은 탭에서 빠짐');
+  click(sw, '#tabs .tab[data-t="' + mb3 + '"]'); await tick(80);
+  const sel = sw.document.querySelector('#memoSel');
+  ok(sel && sel.options.length === 3 && /최신/.test(sel.options[0].textContent), '📅 지난 알림장 목록 (최신 + 지난 2개)');
+  sel.value = mb; sel.dispatchEvent(new sw.Event('change')); await tick(120);
+  ok(/리코더/.test(sw.document.querySelector('.memo-text').textContent) && /3번 만에 통과/.test(sw.document.body.textContent), '지난 알림장을 고르면 그 내용과 내 통과 기록이 보임');
 
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
   console.log('⑪ 바로가기 설정');

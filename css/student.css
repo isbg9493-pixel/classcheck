@@ -87,6 +87,8 @@
 .hub-btn:active { transform: translateY(2px); box-shadow: none; }
 
 /* 📢 알림장 + 확인 퀴즈 */
+.memo-pick{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-weight:700;color:var(--sub)}
+.memo-pick select{flex:1;min-height:46px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;font:inherit;font-size:17px;color:var(--ink)}
 .memo-text{margin-top:16px;padding:18px 20px;border-radius:18px;background:#fffdf4;border:2px solid #f3e3b0;font-size:20px;line-height:1.7;white-space:pre-line;word-break:keep-all}
 .quiz{margin-top:18px;display:flex;flex-direction:column;gap:12px}
 .qz-q{padding:14px;border-radius:16px;background:var(--paper);border:2px solid transparent}
