@@ -205,7 +205,8 @@
 
   /* ---------- 증빙 보기 ---------- */
   function proofHtml(pf, src) {
-    return (pf.img ? (src ? '<img class="pf-big" src="' + src + '" alt="증빙 사진">' : '<p class="muted small">사진 불러오는 중…</p>') : '') +
+    const list = imgList(src);
+    return (pf.img ? (list.length ? '<div class="pf-bigs">' + list.map((u, i) => '<img class="pf-big" src="' + u + '" alt="증빙 사진 ' + (i + 1) + '">').join('') + '</div>' : '<p class="muted small">사진 불러오는 중…</p>') : '') +
       (pf.url ? '<p><a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a></p>' : '') +
       (pf.memo ? '<p class="pf-memo">“' + esc(pf.memo) + '”</p>' : '') +
       '<p class="muted small">' + new Date(pf.at || 0).toLocaleString('ko-KR') + '</p>';
@@ -230,7 +231,10 @@
     }).join('') + '</div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
     // 사진은 한 번에 불러온다 (교사만 읽을 수 있는 proofImg/{보드})
     if (Object.values(P).some((x) => x && x.img)) T.FB.get('proofImg/' + b.bid).then((imgs) => {
-      Object.keys(imgs || {}).forEach((sid) => { const el = m.querySelector('[data-img="' + sid + '"]'); if (el) el.innerHTML = '<img src="' + imgs[sid] + '" alt="">'; });
+      Object.keys(imgs || {}).forEach((sid) => {
+        const el = m.querySelector('[data-img="' + sid + '"]'), list = imgList(imgs[sid]);
+        if (el && list.length) el.innerHTML = '<img src="' + list[0] + '" alt="">' + (list.length > 1 ? '<span class="pf-more">+' + (list.length - 1) + '</span>' : '');
+      });
     });
     m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a')) return; m.close(); proofView(b, c.dataset.s); }; });
   }

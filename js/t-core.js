@@ -161,6 +161,9 @@
   function go(p) {
     T.page = p; store.set('tpage', p);
     $('nav').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+    // 휴대폰: 고른 메뉴가 보이게 메뉴 줄만 옆으로 민다(화면 전체는 움직이지 않게)
+    const nav = $('nav'), on = nav.querySelector('button.on');
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
     document.querySelectorAll('.page').forEach((s) => s.classList.toggle('hidden', s.id !== 'p-' + p));
     T.render();
   }

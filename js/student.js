@@ -386,7 +386,7 @@
   }
 
   function loadImg(bid) {
-    const show = (src) => { const el = $('pfImg'); if (el) el.innerHTML = src ? '<img src="' + src + '" alt="증빙 사진">' : ''; };
+    const show = (src) => { const el = $('pfImg'); if (el) el.innerHTML = imgList(src).map((u, i) => '<img src="' + u + '" alt="증빙 사진 ' + (i + 1) + '">').join(''); };
     if (S.proofImg[bid] && S.proofImg[bid].at === (S.proof[bid] || {}).at) return show(S.proofImg[bid].src);
     FB.get('proofImg/' + bid + '/' + S.sid).then((src) => { S.proofImg[bid] = { src, at: (S.proof[bid] || {}).at }; show(src); }, () => show(''));
   }
@@ -443,39 +443,60 @@
   /* ---------- 증빙 올리기 ---------- */
   function proofModal(b, andCheck) {
     const pf = S.proof[b.bid] || {};
-    let img = null, keepImg = !!pf.img;
+    // 📷 사진은 최대 PF_MAX(5)장. imgs = 지금 올릴 사진들(이미 올린 것 + 새로 고른 것), 하나씩 ✕ 로 뺄 수 있다
+    let imgs = [], loading = !!pf.img;
     const d = document.createElement('div'); d.className = 'modal-bg';
     d.innerHTML = '<div class="modal"><h3>📎 ' + esc(b.title) + ' 증빙</h3>' +
-      '<p class="small muted">사진을 찍거나 고르고, 영상은 링크(유튜브·패들렛·드라이브 등)로 올려요.' + (b.proof === 'req' ? ' 사진이나 링크 중 하나는 꼭 필요해요.' : '') + '</p>' +
-      '<div class="row"><label class="btn">📷 사진 찍기·고르기<input type="file" id="pfFile" accept="image/*" hidden></label>' +
-      (pf.img ? '<button class="btn ghost sm" id="pfDel">사진 빼기</button>' : '') + '</div>' +
-      '<div id="pfPrev" class="pf-prev">' + (pf.img ? '<span class="muted small">이미 올린 사진이 있어요</span>' : '') + '</div>' +
+      '<p class="small muted">사진은 ' + PF_MAX + '장까지 올릴 수 있어요. 영상은 링크(유튜브·패들렛·드라이브 등)로 올려요.' + (b.proof === 'req' ? ' 사진이나 링크 중 하나는 꼭 필요해요.' : '') + '</p>' +
+      '<div class="row"><label class="btn" id="pfAdd">📷 사진 찍기·고르기<input type="file" id="pfFile" accept="image/*" multiple hidden></label><span class="small muted" id="pfCnt"></span></div>' +
+      '<div id="pfPrev" class="pf-prev pf-many"></div>' +
       '<label class="field"><span>🔗 링크 (영상·작품 주소)</span><input id="pfUrl" inputmode="url" placeholder="https://" value="' + esc(pf.url || '') + '"></label>' +
       '<label class="field"><span>✏️ 한마디 (선택)</span><input id="pfMemo" maxlength="100" value="' + esc(pf.memo || '') + '"></label>' +
       '<div class="row end"><button class="btn ghost" id="pfNo">취소</button><button class="btn primary" id="pfOk">' + (andCheck ? '내고 체크하기' : '저장') + '</button></div></div>';
     document.body.appendChild(d);
     const close = () => { d.remove(); renderAll(); };
+    const draw = (msg) => {
+      d.querySelector('#pfPrev').innerHTML = (loading ? '<span class="muted small">올린 사진 불러오는 중…</span>' : '') +
+        imgs.map((u, i) => '<div class="pf-th"><img src="' + u + '" alt="사진 ' + (i + 1) + '"><button type="button" class="pf-x" data-i="' + i + '" title="빼기">✕</button></div>').join('') +
+        (msg ? '<span class="muted small">' + esc(msg) + '</span>' : '');
+      d.querySelector('#pfCnt').textContent = imgs.length ? imgs.length + ' / ' + PF_MAX + '장' : '';
+      d.querySelector('#pfAdd').classList.toggle('disabled', imgs.length >= PF_MAX);
+      d.querySelector('#pfFile').disabled = imgs.length >= PF_MAX;
+      d.querySelectorAll('.pf-x').forEach((x) => { x.onclick = () => { imgs.splice(+x.dataset.i, 1); draw(); }; });
+    };
+    // 이미 올린 사진 불러오기 (고칠 때 그대로 두거나 몇 장만 뺄 수 있게)
+    if (pf.img) {
+      const cached = S.proofImg[b.bid] && S.proofImg[b.bid].at === pf.at ? Promise.resolve(S.proofImg[b.bid].src) : FB.get('proofImg/' + b.bid + '/' + S.sid);
+      cached.then((v) => { imgs = imgList(v).concat(imgs).slice(0, PF_MAX); }, () => {}).finally(() => { loading = false; draw(); });
+    }
+    draw();
     d.querySelector('#pfNo').onclick = close;
-    if (d.querySelector('#pfDel')) d.querySelector('#pfDel').onclick = () => { keepImg = false; img = null; d.querySelector('#pfPrev').innerHTML = '<span class="muted small">사진을 뺄게요</span>'; };
     d.querySelector('#pfFile').onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      d.querySelector('#pfPrev').innerHTML = '<span class="muted small">사진 줄이는 중…</span>';
-      try { img = await shrinkImage(f); keepImg = false; d.querySelector('#pfPrev').innerHTML = '<img src="' + img + '" alt="">'; }
-      catch (er) { d.querySelector('#pfPrev').innerHTML = '<span class="closed">' + esc(er.message) + '</span>'; }
+      const files = Array.from(e.target.files || []); e.target.value = '';
+      if (!files.length) return;
+      const room = PF_MAX - imgs.length;
+      if (room <= 0) return toast('사진은 ' + PF_MAX + '장까지예요.');
+      if (files.length > room) toast('사진은 ' + PF_MAX + '장까지라 ' + room + '장만 넣을게요.');
+      for (let i = 0; i < Math.min(room, files.length); i++) {
+        draw('사진 줄이는 중… (' + (i + 1) + '/' + Math.min(room, files.length) + ')');
+        try { imgs.push(await shrinkImage(files[i])); } catch (er) { toast(er.message); }
+      }
+      draw();
     };
     d.querySelector('#pfOk').onclick = async () => {
+      if (loading) return toast('올린 사진을 불러오는 중이에요. 잠깐만요!');
       const url = normUrl(d.querySelector('#pfUrl').value), memo = d.querySelector('#pfMemo').value.trim().slice(0, 100);
-      const hasImg = !!img || keepImg;
+      const hasImg = imgs.length > 0;
       if (b.proof === 'req' && !hasImg && !url) return toast('사진이나 링크를 넣어 주세요.');
       if (!hasImg && !url && !memo) return toast('올릴 내용이 없어요.');
-      const meta = { at: FB.now() }; if (hasImg) meta.img = true; if (url) meta.url = url; if (memo) meta.memo = memo;
-      const up = { ['proofs/' + b.bid + '/' + S.sid]: meta };
-      if (img) up['proofImg/' + b.bid + '/' + S.sid] = img; else if (!keepImg) up['proofImg/' + b.bid + '/' + S.sid] = null;
+      const meta = { at: FB.now() }; if (hasImg) { meta.img = true; meta.n = imgs.length; } if (url) meta.url = url; if (memo) meta.memo = memo;
+      const pics = {}; imgs.forEach((u, i) => { pics['p' + (i + 1)] = u; });
+      const up = { ['proofs/' + b.bid + '/' + S.sid]: meta, ['proofImg/' + b.bid + '/' + S.sid]: hasImg ? pics : null };
       if (andCheck) up[chkPath(b)] = { d: true, at: FB.now(), by: 's' };
       const btn = d.querySelector('#pfOk'); btn.disabled = true; btn.textContent = '올리는 중…';
       try {
         await FB.update('', up);
-        if (img) S.proofImg[b.bid] = { src: img, at: meta.at };
+        S.proofImg[b.bid] = hasImg ? { src: pics, at: meta.at } : null;
         S.proof[b.bid] = meta;
         if (andCheck) {
           S.mine[b.bid] = up[chkPath(b)]; SFX.play(b.sound || 'ding'); FX.confetti(70);

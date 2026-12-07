@@ -76,8 +76,11 @@ function makeDB() {
       const key = getAt('quizKey/' + k[1] + '/' + k[3]);
       return me(k[2]) && v === true && key != null && ((getAt('quizTry/' + k[1] + '/' + k[2]) || {}).ans || {})[k[3]] === key;
     }
-    if (k[0] === 'proofs' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (!v || Object.keys(v).every((x) => ['at', 'img', 'url', 'memo'].indexOf(x) >= 0));
-    if (k[0] === 'proofImg' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (v == null || (typeof v === 'string' && v.indexOf('data:image/') === 0 && v.length <= 700000));
+    if (k[0] === 'proofs' && k.length === 3) return me(k[2]) && open(k[1], k[2]) && (!v || Object.keys(v).every((x) => ['at', 'img', 'url', 'memo', 'n'].indexOf(x) >= 0));
+    if (k[0] === 'proofImg' && k.length === 3) {
+      const okImg = (x) => typeof x === 'string' && x.indexOf('data:image/') === 0 && x.length <= 700000;
+      return me(k[2]) && open(k[1], k[2]) && (v == null || okImg(v) || (typeof v === 'object' && Object.keys(v).length && Object.keys(v).every((q) => /^p[1-5]$/.test(q) && okImg(v[q]))));
+    }
     // MKL 은행 (database.rules.json bank 핵심)
     if (k[0] === 'bank') {
       const sid = k[2], meOk = sid && me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
@@ -657,6 +660,26 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   let canSet = true; await db.client('stuUID3').update('', { 'pins/s03': '5827', 'pinset/s03': true, 'bind/stuUID3': { s: 's03', p: '5827' } }).catch(() => { canSet = false; });
   ok(canSet && db.data.pinset.s03 === true, '정리 뒤 학생이 직접 PIN 을 정할 수 있음');
 
+  // ⑯ 📷 증빙 사진 여러 장 (최대 5장)
+  console.log('⑯ 증빙 사진 여러 장');
+  const pb = Object.keys(db.data.boards).find((x) => db.data.boards[x].kind === 'hw' && !db.data.boards[x].daily && !db.data.boards[x].closed && !db.data.boards[x].archived);
+  await tw.T.save('boards/' + pb + '/proof', 'opt'); await tick(40);
+  const px = 'data:image/jpeg;base64,AAAA';
+  let multiOk = true; await db.client('stuUID1').update('', { ['proofs/' + pb + '/s01']: { at: Date.now(), img: true, n: 2 }, ['proofImg/' + pb + '/s01']: { p1: px + '1', p2: px + '2' } }).catch(() => { multiOk = false; });
+  ok(multiOk, '사진 2장 올리기');
+  let six = false; await db.client('stuUID1').set('proofImg/' + pb + '/s01', { p1: px, p6: px }).catch(() => { six = true; });
+  ok(six, '6번째 칸(p6)은 거절');
+  ok(sw.imgList('x').length === 1 && sw.imgList({ p1: 'a', p3: 'c' }).join() === 'a,c' && sw.imgList(null).length === 0, '예전 한 장(글자)도 그대로 읽힘');
+  await tick(60);
+  const pbB = Object.assign({ bid: pb }, db.data.boards[pb]);
+  tw.T.go('boards'); await tick(40);
+  click(tw, '#p-boards .tab[data-b="' + pb + '"]');
+  await tick(60);
+  const pfBadge = tw.document.querySelector('.stu[data-s="s01"] .pf-badge');
+  if (pfBadge) { pfBadge.click(); await tick(150); }
+  ok(pfBadge && tw.document.querySelectorAll('.modal .pf-big').length === 2, '선생님 증빙 보기: 사진 2장');
+  tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+
   // ⑩ 쉬는 날 잠금: 오늘을 선생님 쉬는 날로 정하면 학생 단추가 잠기고 저장도 안 됨
   console.log('⑪ 바로가기 설정');
   await tw.T.save('meta/hub/bell', false); await tw.T.save('meta/hub/code', 'ABC'); await tick(150);
@@ -672,6 +695,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   if (bcEl) { bcEl.disabled = false; bcEl.click(); await tick(80); }
   ok(JSON.stringify(db.data.days || {}) === offBefore, '쉬는 날: 눌러도 저장 안 됨');
 
+  // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
+  if (process.env.DUMP) {
+    const fs = require('fs'), dir = process.env.DUMP; fs.mkdirSync(dir, { recursive: true });
+    const save = (w, name) => {
+      const h = '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/');
+      fs.writeFileSync(path.join(dir, name + '.html'), h);
+    };
+    for (const pg of ['boards', 'score', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
+    tw.T.go('boards'); await tick(60);
+    const b0 = tw.document.querySelector('.tabs .tab:not(.add)'); if (b0) { b0.click(); await tick(60); } save(tw, 't-boards2');
+    save(sw, 's-main');
+  }
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

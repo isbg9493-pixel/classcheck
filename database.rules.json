@@ -141,6 +141,9 @@
           "memo": {
             ".validate": "newData.isString() && newData.val().length <= 100"
           },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          },
           "$other": {
             ".validate": false
           }
@@ -154,7 +157,10 @@
         "$sid": {
           ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
           ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists()",
-          ".validate": "newData.isString() && newData.val().length <= 700000 && newData.val().beginsWith('data:image/')"
+          ".validate": "(newData.isString() && newData.val().length <= 700000 && newData.val().beginsWith('data:image/')) || newData.hasChildren()",
+          "$p": {
+            ".validate": "$p.matches(/^p[1-5]$/) && newData.isString() && newData.val().length <= 700000 && newData.val().beginsWith('data:image/')"
+          }
         }
       }
     },

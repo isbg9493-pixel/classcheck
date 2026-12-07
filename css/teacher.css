@@ -12,6 +12,7 @@
 .t-nav{display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none}
 .t-nav button{background:transparent;padding:8px 14px;min-height:42px;border-radius:12px;color:var(--sub);white-space:nowrap}
 .t-nav button.on{background:var(--ink);color:#fff}
+.t-nav button i{font-style:normal;margin-right:4px}
 .t-month{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
 .t-month input{min-height:38px;padding:6px 10px}
 .t-main{max-width:1280px;margin:0 auto;padding:18px}
@@ -140,7 +141,10 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 .pf-cell.none{opacity:.5;cursor:default}
 .pf-cell a{font-size:13px;font-weight:700}
 .pf-thumb{height:110px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:28px}
+.pf-thumb{position:relative}
 .pf-thumb img{width:100%;height:100%;object-fit:cover}
+.pf-more{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:800;padding:2px 7px;border-radius:99px}
+.pf-bigs{display:flex;flex-direction:column;gap:10px}
 
 /* 아이콘 고르기·종류 */
 .emo-in{width:70px;min-height:42px;font-size:20px;text-align:center;padding:4px}
@@ -173,3 +177,62 @@ textarea#bmL{min-height:140px}
 .cnt.wait{background:var(--warn-soft);color:#8a5a00}
 .sched{flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px}
 .sched input[type=datetime-local]{min-height:38px;padding:4px 8px;border-radius:10px;border:1.5px solid var(--line);font:inherit}
+
+/* 📱 휴대폰 (교사 화면) — 아이패드·노트북은 그대로. 학생 화면처럼: 메뉴는 그림 위·글자 아래 카드 줄을 좌우로 밀어 고르기 */
+@media (max-width:560px){
+  .t-head{padding:8px 10px 6px;gap:6px 8px}
+  .t-title{font-size:16px;flex:1;min-width:0}
+  .t-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .t-title .logo{font-size:20px}
+  .t-month{order:2;font-size:12px;gap:4px}
+  .t-month span{display:none}
+  .t-month input{min-height:34px;padding:4px 6px;font-size:13px;width:138px}
+  .t-nav{order:3;flex:1 1 100%;gap:6px;padding:2px 0 4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .t-nav::-webkit-scrollbar{display:none}
+  .t-nav button{flex:0 0 auto;width:76px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    padding:6px 4px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink);scroll-snap-align:start;white-space:nowrap}
+  .t-nav button i{font-size:22px;line-height:1;margin:0}
+  .t-nav button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .t-main{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
+  .card{padding:14px;border-radius:16px}
+  h2{font-size:20px}
+  .row{gap:6px}
+  .btn{min-height:40px;padding:8px 12px;font-size:14px}
+  .btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
+  /* 체크보드 */
+  .board-head{gap:10px;align-items:flex-start}
+  .board-head h2{font-size:19px}
+  .big-num b{font-size:30px}
+  .big-num{font-size:14px}
+  .stu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stu{min-height:62px;padding:10px;border-radius:14px}
+  .stu .nm{font-size:16px}
+  .stu .ico{font-size:22px}
+  .memo-prev{padding:10px 12px}
+  /* 모둠 점수 */
+  .score-row{gap:8px;padding:12px 10px;align-items:flex-start}
+  .score-row .rk{min-width:30px;font-size:22px}
+  .score-row .gname{font-size:17px;white-space:nowrap}
+  .score-row .rate{font-size:21px;min-width:0;white-space:nowrap}
+  .score-row .grow{min-width:0}
+  .st-row{font-size:18px;padding:12px;gap:10px}
+  .stage h2{font-size:26px}
+  /* 표: 줄바꿈 없이 옆으로 밀어 보기 (이름이 한 글자씩 세로로 쪼개지지 않게) */
+  .tbl{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:14px}
+  .tbl th,.tbl td{white-space:nowrap;padding:6px}
+  /* 세그먼트(💰 MKL 안쪽 탭 등): 글자가 세로로 쪼개지지 않게 한 줄로 밀기 */
+  .seg{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{flex:0 0 auto;white-space:nowrap;padding:6px 12px}
+  .seg.wide button{flex:1 0 auto}
+  /* 자리 배치: 교실 모양 그대로, 옆으로 밀어 보기 */
+  .room{overflow-x:auto;padding:10px}
+  .desks{min-width:520px}
+  .board-bar{width:80%}
+  /* 증빙·창 */
+  .pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modal-bg{padding:8px;align-items:flex-end}
+  .modal{padding:16px;border-radius:18px;max-height:92vh}
+  .modal .row.end .btn{flex:1}
+  .todo-names span{font-size:20px;padding:8px 12px}
+}

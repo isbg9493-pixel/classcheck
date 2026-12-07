@@ -119,6 +119,14 @@
     return ['q1', 'q2', 'q3'].filter((k) => qz[k] && qz[k].q).map((k) => ({ k, q: String(qz[k].q), o: arr(qz[k].o).map(String) }));
   }
 
+  /** 📷 증빙 사진 목록: 예전 한 장(글자) 또는 여러 장 {p1..p5} → ['data:image…', …] */
+  const PF_MAX = 5;
+  function imgList(v) {
+    if (!v) return [];
+    if (typeof v === 'string') return [v];
+    return ['p1', 'p2', 'p3', 'p4', 'p5'].map((k) => v[k]).filter((x) => typeof x === 'string' && x);
+  }
+
   /* ---------- 체크 계산 ---------- */
   function boardItems(board) { return board && board.kind === 'notice' ? Object.keys(board.items || {}) : null; }
   /** 체크 하나(chk)가 몇 칸 중 몇 칸인지 */
@@ -293,7 +301,7 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, memoQuiz, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

@@ -78,6 +78,13 @@
 .proof-view p{margin:4px 0 0}
 .pf-img img,.pf-prev img{max-width:100%;max-height:320px;border-radius:12px;display:block}
 .pf-prev{margin:10px 0}
+/* 📷 증빙 사진 여러 장 */
+.pf-many{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pf-th{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;background:var(--paper2)}
+.pf-th img{width:100%;height:100%;object-fit:cover;max-height:none;border-radius:0}
+.pf-x{position:absolute;top:4px;right:4px;width:26px;height:26px;min-height:0;padding:0;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:13px}
+.pf-img{display:flex;flex-direction:column;gap:8px}
+label.btn.disabled{opacity:.45;pointer-events:none}
 .rank .pts{font-size:20px;min-width:64px;text-align:right}
 
 /* 🚀 바로가기 (글쓰기·몽몽 카드섬·골든벨 연습) */
