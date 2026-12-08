@@ -416,7 +416,16 @@
     img.src = url;
   });
   /** 증빙 링크 고치기: 'youtu.be/..' 처럼 앞이 빠져도 https:// 붙이기 */
-  root.normUrl = (u) => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return u.slice(0, 500); };
+  /** 링크 다듬기: 아이패드 '공유' 글("○○ 보기: https://…")처럼 글과 섞여 와도 주소만 뽑는다.
+   *  예전에 글째로 저장된 것도 보여 줄 때 이걸로 고쳐서 연다 */
+  root.normUrl = (u) => {
+    u = String(u || '').trim(); if (!u) return '';
+    let m = u.match(/https?:\/\/[^\s"'<>()\[\]{}]+/i);
+    if (m) u = m[0];
+    else { m = u.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s"'<>]*)?/i); u = m ? 'https://' + m[0] : u.replace(/\s+/g, ''); if (!/^https?:\/\//i.test(u)) u = 'https://' + u; }
+    u = u.replace(/^https?:\/\/https?:\/\//i, 'https://').replace(/[.,!?)\]]+$/, '');
+    return u.slice(0, 500);
+  };
 
   /* ---------- 꽃가루 ---------- */
   root.FX = {

@@ -305,6 +305,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(tw.document.querySelector('.pf-badge[data-pf="s01"]') != null, '1번 칸에 📎 표시');
   click(tw, '#pfAll'); await tick(60);
   ok(tw.document.querySelectorAll('.modal .pf-cell').length === 11, '증빙 모아보기 11칸');
+  tw.document.querySelector('.modal .pf-cell[data-s="s01"]').click(); await tick(60);
+  ok(/모아보기/.test((tw.document.querySelector('.modal [data-close]') || {}).textContent || '') && tw.document.querySelector('.modal #pfNext') != null, '한 명 보기: ◀ ▶ + ← 모아보기');
+  tw.document.querySelector('.modal [data-close]').click(); await tick(60);
+  ok(tw.document.querySelectorAll('.modal .pf-cell').length === 11, '한 명 보고 닫으면 모아보기로 돌아옴');
+  ok(tw.normUrl('캔바 디자인 보기: https://www.canva.com/design/x/view') === 'https://www.canva.com/design/x/view' && tw.normUrl('youtu.be/ab') === 'https://youtu.be/ab', '공유 글 속 링크만 뽑기');
   tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
   click(tw, '#p-boards .tab[data-b="' + milk + '"]'); await tick(60);
   ok(tw.document.getElementById('day') != null && tw.document.querySelector('#p-boards .stu.done') != null, '매일 보드: 날짜 고르기 + 오늘 체크 보임');

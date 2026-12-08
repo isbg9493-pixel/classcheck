@@ -233,26 +233,45 @@
   function proofHtml(pf, src) {
     const list = imgList(src);
     return (pf.img ? (list.length ? '<div class="pf-bigs">' + list.map((u, i) => '<img class="pf-big" src="' + u + '" alt="증빙 사진 ' + (i + 1) + '">').join('') + '</div>' : '<p class="muted small">사진 불러오는 중…</p>') : '') +
-      (pf.url ? '<p><a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a></p>' : '') +
+      (pf.url ? '<p class="pf-link"><a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 ' + esc(normUrl(pf.url)) + '</a> <button class="btn ghost sm" data-copy="' + esc(normUrl(pf.url)) + '">📋 주소 복사</button></p>' : '') +
       (pf.memo ? '<p class="pf-memo">“' + esc(pf.memo) + '”</p>' : '') +
       '<p class="muted small">' + new Date(pf.at || 0).toLocaleString('ko-KR') + '</p>';
   }
-  function proofView(b, sid) {
+  /** 한 명 증빙 보기. fromGallery 면 ◀ ▶ 로 다음 학생, 닫으면 모아보기로 돌아간다(다시 누르지 않게) */
+  function proofView(b, sid, fromGallery) {
     const pf = ((T.d.proofs || {})[b.bid] || {})[sid]; if (!pf) return;
-    const m = T.modal('<h3>📎 ' + esc(T.name(sid)) + ' · ' + esc(b.title) + '</h3><div id="pv">' + proofHtml(pf) + '</div>' +
-      '<div class="row end"><button class="btn ghost sm" id="pfDel">증빙 지우기</button><span class="grow"></span><button class="btn primary" data-close>닫기</button></div>', 'wide');
-    if (pf.img) T.FB.get('proofImg/' + b.bid + '/' + sid).then((src) => { if (m.isConnected) m.querySelector('#pv').innerHTML = proofHtml(pf, src); });
+    const P = (T.d.proofs || {})[b.bid] || {}, list = T.students().filter((s) => P[s.sid]).map((s) => s.sid), at = list.indexOf(sid);
+    const prev = fromGallery && at > 0 ? list[at - 1] : '', next = fromGallery && at >= 0 && at < list.length - 1 ? list[at + 1] : '';
+    const back = fromGallery ? () => proofGallery(b) : null;
+    const m = T.modal('<h3>📎 ' + esc(T.name(sid)) + ' · ' + esc(b.title) + (fromGallery ? ' <small class="muted">' + (at + 1) + '/' + list.length + '</small>' : '') + '</h3><div id="pv">' + proofHtml(pf) + '</div>' +
+      '<div class="row end"><button class="btn ghost sm" id="pfDel">증빙 지우기</button><span class="grow"></span>' +
+      (fromGallery ? '<button class="btn" id="pfPrev"' + (prev ? '' : ' disabled') + '>◀ 이전</button><button class="btn" id="pfNext"' + (next ? '' : ' disabled') + '>다음 ▶</button>' : '') +
+      '<button class="btn primary" data-close>' + (fromGallery ? '← 모아보기' : '닫기') + '</button></div>', 'wide', back);
+    if (pf.img) T.FB.get('proofImg/' + b.bid + '/' + sid).then((src) => { if (m.isConnected) m.querySelector('#pv').innerHTML = proofHtml(pf, src); wireCopy(m); });
+    wireCopy(m);
+    const go = (s2) => { if (!s2) return; m.close(); proofView(b, s2, true); };
+    if (fromGallery) { m.querySelector('#pfPrev').onclick = () => go(prev); m.querySelector('#pfNext').onclick = () => go(next); }
     m.querySelector('#pfDel').onclick = async () => {
       if (!(await ask(T.name(sid) + ' 학생의 증빙을 지울까요?', '지우기', true))) return;
       await T.upd('', { ['proofs/' + b.bid + '/' + sid]: null, ['proofImg/' + b.bid + '/' + sid]: null }, '지웠어요.'); m.close();
+      if (back) back();
     };
   }
+  /** 링크가 학교 기기에서 막혀 열리지 않을 때를 위해: 주소를 복사해 다른 창·기기에 붙여 넣을 수 있게 */
+  function wireCopy(m) {
+    m.querySelectorAll('[data-copy]').forEach((x) => { x.onclick = async (e) => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(x.dataset.copy); toast('주소를 복사했어요.'); }
+      catch (er) { window.prompt('주소를 길게 눌러 복사하세요', x.dataset.copy); }
+    }; });
+  }
+  const galleryTop = {};   // 모아보기 창 스크롤 위치 (보드마다)
   function proofGallery(b) {
     const st = T.students(); const P = (T.d.proofs || {})[b.bid] || {};
-    const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기</h3><div class="pf-grid">' + st.map((s) => {
+    const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기</h3><div class="pf-grid" id="pfGrid">' + st.map((s) => {
       const pf = P[s.sid];
       return '<div class="pf-cell' + (pf ? '' : ' none') + '" data-s="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
-        (pf ? (pf.img ? '<div class="pf-thumb" data-img="' + s.sid + '">📷</div>' : '') + (pf.url ? '<a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 링크</a>' : '') + (pf.memo ? '<small>' + esc(pf.memo) + '</small>' : '')
+        (pf ? (pf.img ? '<div class="pf-thumb" data-img="' + s.sid + '">📷</div>' : '') + (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 링크</a>' : '') + (pf.memo ? '<small>' + esc(pf.memo) + '</small>' : '')
           : '<small class="muted">아직 없음</small>') + '</div>';
     }).join('') + '</div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
     // 사진은 한 번에 불러온다 (교사만 읽을 수 있는 proofImg/{보드})
@@ -262,7 +281,11 @@
         if (el && list.length) el.innerHTML = '<img src="' + list[0] + '" alt="">' + (list.length > 1 ? '<span class="pf-more">+' + (list.length - 1) + '</span>' : '');
       });
     });
-    m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a')) return; m.close(); proofView(b, c.dataset.s); }; });
+    // 한 명 보고 돌아왔을 때 보던 자리 그대로
+    const grid = m.querySelector('#pfGrid'), box = m;
+    requestAnimationFrame(() => { box.scrollTop = galleryTop[b.bid] || 0; });
+    m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a')) return; galleryTop[b.bid] = box.scrollTop; m.close(); proofView(b, c.dataset.s, true); }; });
+    void grid;
   }
 
   /** 아직 안 한 학생을 TV에 크게 */

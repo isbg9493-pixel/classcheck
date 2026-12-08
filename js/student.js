@@ -319,7 +319,7 @@
     if (useProof) {
       proofHtml = '<div class="proof-box"><div class="row"><b class="grow">📎 내 증빙</b>' + (lock ? '' : '<button class="btn sm" id="pfBtn">' + (pf ? '고치기' : '올리기') + '</button>') + '</div>' +
         (pf ? '<div class="proof-view">' + (pf.img ? '<div class="pf-img" id="pfImg">사진 불러오는 중…</div>' : '') +
-          (pf.url ? '<a href="' + esc(pf.url) + '" target="_blank" rel="noopener">🔗 ' + esc(pf.url) + '</a>' : '') +
+          (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 ' + esc(normUrl(pf.url)) + '</a>' : '') +
           (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') + '</div>';
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'

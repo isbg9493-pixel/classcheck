@@ -29,13 +29,14 @@
     },
     name(sid) { const r = (T.d.roster || {})[sid]; return r ? r.name : '?'; },
     groups(m) { return (((T.d.months || {})[m || T.M] || {}).groups) || {}; },
-    /** 창 띄우기. 돌려받은 요소의 close()로 닫는다 */
-    modal(html, cls) {
+    /** 창 띄우기. 돌려받은 요소의 close()로 닫는다.
+     *  onClose: 사용자가 닫을 때(바깥 누르기·[data-close])만 불린다 — 예) 증빙 한 명 보기 → 닫으면 모아보기로 돌아가기 */
+    modal(html, cls, onClose) {
       const bg = document.createElement('div'); bg.className = 'modal-bg';
       bg.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>';
       const m = bg.firstChild;
       m.close = () => bg.remove();
-      bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); });
+      bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) { bg.remove(); if (onClose) onClose(); } });
       document.body.appendChild(bg);
       return m;
     },
