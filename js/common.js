@@ -296,6 +296,29 @@
       return m ? { a: m[1], b: m[2] || m[1], why: m[3].trim() } : null;
     }).filter(Boolean);
   }
+  /**
+   * ⏰ 매일 보드(우유·잔반) 체크 시간: meta.dayHours = {on, open:8, close:15} (시, 한국 시각)
+   * 그 시간 밖이면 안내 글, 안이면 ''. 학생 기기 시계 기준(보안 규칙은 서버 시각으로 한 번 더 막음)
+   */
+  function dayClosed(meta, d) {
+    const h = (meta || {}).dayHours; if (!h || h.on !== true) return '';
+    d = d || new Date();
+    const m = d.getHours() * 60 + d.getMinutes(), op = (+h.open || 0) * 60, cl = (+h.close || 24) * 60;
+    if (m < op) return '아침 ' + hourTxt(h.open) + '에 열려요';
+    if (m >= cl) return '오늘 체크는 ' + hourTxt(h.close) + '에 끝났어요. 내일 아침 ' + hourTxt(h.open) + '에 다시 열려요';
+    return '';
+  }
+  /** 다음에 열리거나 닫히는 때까지 남은 ms (화면을 그때 다시 그리려고) */
+  function dayNextFlip(meta, d) {
+    const h = (meta || {}).dayHours; if (!h || h.on !== true) return 0;
+    d = d || new Date();
+    const t = new Date(d), m = d.getHours() * 60 + d.getMinutes();
+    const at = (hr, plusDay) => { const x = new Date(t); x.setDate(x.getDate() + (plusDay ? 1 : 0)); x.setHours(hr, 0, 2, 0); return x - d; };
+    if (m < h.open * 60) return at(h.open);
+    if (m < h.close * 60) return at(h.close);
+    return at(h.open, true);
+  }
+  const hourTxt = (h) => { h = +h; return h === 12 ? '낮 12시' : h > 12 ? '오후 ' + (h - 12) + '시' : h + '시'; };
   /** 그날이 쉬는 날이면 이유 글, 아니면 null. meta.allowOff === true 면 늘 체크 가능 */
   function offDay(ds, meta) {
     meta = meta || {};
@@ -310,7 +333,7 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

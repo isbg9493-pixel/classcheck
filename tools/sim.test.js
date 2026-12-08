@@ -65,6 +65,8 @@ function makeDB() {
     if (k[0] === 'days' && k.length === 4) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k[2])) return false;
       if (((v || {}).t == null ? null : v.t) !== (getAt(p + '/t') == null ? null : getAt(p + '/t'))) return false;   // 👀 선생님 확인은 학생이 못 바꿈
+      const dh = getAt('meta/dayHours');   // ⏰ 매일 보드 체크 시간 (서버 시각 = 한국 시각으로)
+      if (dh && dh.on === true) { const ms = (Date.now() + 32400000) % 86400000; if (!(ms >= dh.open * 3600000 && ms < dh.close * 3600000)) return false; }
       return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by', 't'].indexOf(x) >= 0));
     }
     if (k[0] === 'quizTry' && k.length === 3) {
@@ -198,6 +200,9 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.document.getElementById('lf').dispatchEvent(new tw.Event('submit', { cancelable: true })); await tick(120);
   ok(db.isTeacher('teacherUID'), '교사로 인정됨');
   ok(!tw.document.getElementById('shell').classList.contains('hidden'), '교사 화면 열림');
+  await tick(60);
+  ok(db.data.meta && db.data.meta.dayHours && db.data.meta.dayHours.on === true && db.data.meta.dayHours.open === 8 && db.data.meta.dayHours.close === 15, '⏰ 매일 보드 체크 시간 기본값(8~15시)');
+  await tw.T.save('meta/dayHours/on', false);   // 시험이 몇 시에 돌든 같게 — ⑲에서 따로 시험
 
   console.log('② 명단 올리기 (모둠 열 포함)');
   tw.T.go('roster'); await tick(60);
@@ -773,6 +778,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(l2.t === true && l2.d !== true && tw.cellScore(db.data.boards[lb], l2, today).got === 1, '학생 체크 없이 선생님 확인만으로 통과 (선생님 우선)');
   ok(lref('s02').filter((e) => e.amt > 0).length === 1, '선생님 통과도 MKL +1');
   await tw.T.save('bank/apps/check/cap', capOld); await tick(40);
+
+  // ⑲ ⏰ 매일 보드 체크 시간
+  console.log('⑲ 매일 보드 체크 시간');
+  {
+    const hk = Math.floor(((Date.now() + 32400000) % 86400000) / 3600000);   // 지금 한국 시각(시)
+    const mb = 'bmilkh';
+    await tw.T.save('meta/off', null); await tw.T.save('meta/allowOff', true);
+    await tw.T.save('boards/' + mb, { title: '우유2', kind: 'hw', emoji: '🥛', done: '😋', daily: true, proof: 'none', type: 'milk', date: today, month: M, created: 1, order: -2 });
+    // 지금이 '닫힌' 시간이 되게
+    const shut = hk >= 22 ? { on: true, open: 1, close: 2 } : { on: true, open: hk + 1, close: Math.min(24, hk + 2) };
+    await tw.T.save('meta/dayHours', shut); await tick(80);
+    let deny = false; await db.client('stuUID1').set('days/' + mb + '/' + today + '/s01', { d: true, at: db.now, by: 's' }).catch(() => { deny = true; });
+    ok(deny, '체크 시간 밖에는 규칙이 학생 쓰기를 거절');
+    click(sw, '#tabs .tab[data-t="' + mb + '"]'); await tick(60);
+    const bc = sw.document.getElementById('bc');
+    ok(bc && bc.disabled && /⏰/.test(sw.document.getElementById('view').textContent), '학생 화면: 단추 잠금 + ⏰ 안내');
+    tw.T.go('boards'); await tick(30); click(tw, '#p-boards .tab[data-b="' + mb + '"]'); await tick(60);
+    click(tw, '#p-boards .stu[data-s="s03"]'); await tick(120);
+    ok(((db.data.days[mb] || {})[today] || {}).s03 && db.data.days[mb][today].s03.d === true, '선생님 대리 체크는 시간 밖에도 됨');
+    // 지금이 '열린' 시간이 되게
+    await tw.T.save('meta/dayHours', { on: true, open: hk, close: Math.min(24, hk + 1) }); await tick(80);
+    let okW = true; await db.client('stuUID1').set('days/' + mb + '/' + today + '/s01', { d: true, at: db.now, by: 's' }).catch(() => { okW = false; });
+    ok(okW, '체크 시간 안에는 학생 쓰기 됨');
+    await tw.T.save('meta/dayHours/on', false); await tw.T.save('boards/' + mb, null); await tw.T.save('days/' + mb, null); await tick(40);
+  }
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {

@@ -28,6 +28,13 @@
         '<textarea id="offTx" rows="3" placeholder="재량휴업일·방학 (한 줄에 하나)&#10;2027-03-02 재량휴업일&#10;2027-01-05~2027-02-28 겨울방학">' + esc(T.d.meta.off || '') + '</textarea>' +
         '<div class="row"><button class="btn sm primary" id="offOk">쉬는 날 저장</button><span class="small muted" id="offNow"></span></div>' +
         '<p class="small muted">2028년부터는 설날·추석·부처님오신날·선거일을 위 칸에 직접 더해 주세요 (양력 공휴일·대체공휴일은 자동).</p></div>' +
+        (() => {
+          const dh = T.d.meta.dayHours || {}, op = dh.open == null ? 8 : +dh.open, cl = dh.close == null ? 15 : +dh.close;
+          const sel = (id, v) => '<select id="' + id + '">' + Array.from({ length: 24 }, (_, h) => '<option value="' + h + '"' + (h === v ? ' selected' : '') + '>' + h + '시</option>').join('') + '</select>';
+          return '<div class="field"><span>⏰ 매일 보드(우유·잔반) 체크 시간 — 이 시간 밖에는 학생이 체크할 수 없어요 (선생님 체크·확인은 언제나 돼요)</span>' +
+            '<label class="row"><input type="checkbox" id="dhOn"' + (dh.on === true ? ' checked' : '') + '> 정해진 시간에만 체크 받기</label>' +
+            '<div class="row">' + sel('dhOpen', op) + '<span>부터</span>' + sel('dhClose', cl) + '<span>전까지</span><button class="btn sm primary" id="dhOk">저장</button></div></div>';
+        })() +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
         [['writing', '✍️ 마음 쑥쑥 글쓰기'], ['island', '🏝️ 몽몽 카드섬'], ['bell', '🔔 골든벨 혼자 연습']].map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
@@ -52,6 +59,12 @@
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
       document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
       $('hubCodeOk').onclick = () => { const v = $('hubCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); T.save('meta/hub/code', v || null, v ? '몽몽 카드섬 반 코드를 저장했어요.' : '반 코드를 비웠어요.'); };
+      $('dhOk').onclick = () => {
+        const on = $('dhOn').checked, op = +$('dhOpen').value, cl = +$('dhClose').value;
+        if (on && op >= cl) return toast('여는 시각이 닫는 시각보다 앞이어야 해요.');
+        T.save('meta/dayHours', { on, open: op, close: cl }, on ? '매일 보드는 ' + op + '시부터 ' + cl + '시 전까지 체크해요.' : '매일 보드를 언제나 체크할 수 있어요.');
+      };
+      $('dhOn').onchange = () => $('dhOk').click();
       $('alw').onchange = () => T.save('meta/allowOff', $('alw').checked ? true : null, $('alw').checked ? '주말·공휴일에도 체크를 받아요.' : '주말·공휴일에는 체크를 막아요.');
       $('offOk').onclick = () => {
         const tx = $('offTx').value.trim(), bad = tx.split(/[\n,]/).map((l) => l.trim()).filter((l) => l && !/^\d{4}-\d{2}-\d{2}/.test(l));

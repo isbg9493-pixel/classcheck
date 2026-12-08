@@ -240,6 +240,10 @@
     const next = allBoards().filter((b) => !published(b) && !b.archived).map((b) => b.pubAt).sort((a, c) => a - c)[0];
     clearTimeout(S.pubT);
     if (next) S.pubT = setTimeout(() => { syncChecks(); renderAll(); }, Math.min(next - Date.now() + 1000, 2147483000));
+    // ⏰ 매일 보드가 열리거나 닫히는 시각에 다시 그리기 (아침 8시·오후 3시) — 날짜가 바뀌는 것도 함께
+    clearTimeout(S.dayT);
+    const flip = dayNextFlip(S.meta);
+    if (flip > 0) S.dayT = setTimeout(() => { S.today = todayStr(); syncChecks(); renderAll(); }, Math.min(flip, 2147483000));
     if (sameTab && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
 
@@ -279,7 +283,9 @@
     const off = offDay(S.today, S.meta);
     // 📢 알림장은 집에서 읽는 것이라 쉬는 날에도 확인할 수 있다 (우유·과제 같은 체크만 잠금)
     const memoOk = b.kind === 'memo';
-    const lock = b.closed || (!!off && !memoOk);
+    // ⏰ 매일 보드(우유·잔반)는 정해진 시간에만 (기본 아침 8시 ~ 오후 3시)
+    const shut = b.daily ? dayClosed(S.meta) : '';
+    const lock = b.closed || (!!off && !memoOk) || !!shut;
     // 📅 지난 알림장 고르기 (알림장이 둘 이상일 때)
     const ml = memoOk ? memoList() : [];
     const picker = ml.length > 1 ? '<label class="memo-pick"><span>📅 지난 알림장</span><select id="memoSel">' +
@@ -288,6 +294,7 @@
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
+      (shut && !off && !b.closed ? '<p class="b-memo">⏰ ' + esc(shut) + '</p>' : '') +
       (b.memo && b.kind !== 'memo' ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '');
     let body = '';
     if (b.kind === 'memo') {
@@ -427,6 +434,8 @@
   function write(b, val) {
     const off = offDay(S.today, S.meta);
     if (off && b.kind !== 'memo') { toast('오늘은 ' + off + iraOf(off) + ' 체크하지 않아요 🌙'); return; }
+    const shut = b.daily ? dayClosed(S.meta) : '';
+    if (shut) { toast('⏰ ' + shut); return; }
     const was = isDone(b);
     S.mine[b.bid] = val; renderAll();   // 바로 화면에 보이게 (저장은 뒤에서)
     FB.set(chkPath(b), val).then(() => {

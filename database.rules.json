@@ -106,7 +106,7 @@
           ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
           "$sid": {
             ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
-            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() === true && newData.child('t').val() === data.child('t').val()",
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/daily').val() === true && newData.child('t').val() === data.child('t').val() && (root.child('meta/dayHours/on').val() !== true || ((now + 32400000) % 86400000 >= root.child('meta/dayHours/open').val() * 3600000 && (now + 32400000) % 86400000 < root.child('meta/dayHours/close').val() * 3600000))",
             ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()",
             "$other": {
               ".validate": false

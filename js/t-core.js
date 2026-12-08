@@ -177,6 +177,12 @@
 
   /** 👀 잔반 통과 이중 확인(2026-12-07): 예전 반의 '잔반' 종류·보드에 한 번만 dual 을 켠다(meta/seed/dual).
    *  dualAt = 켠 시각 → 그 전에 체크한 기록은 예전처럼 인정(지난 점수·점수 기록이 바뀌지 않음). 선생님이 끄면 다시 켜지 않는다. */
+  /** ⏰ 매일 보드 체크 시간(2026-12-08): 예전 반에도 한 번 기본값(아침 8시~오후 3시)을 넣는다. 선생님이 끄면 다시 안 켬 */
+  function seedDayHours() {
+    if (T._dhSeeded || !T.d.meta || (T.d.meta.seed || {}).dayHours || T.d.meta.dayHours) return;
+    T._dhSeeded = true;
+    T.FB.update('', { 'meta/dayHours': { on: true, open: 8, close: 15 }, 'meta/seed/dayHours': true }).catch(() => {});
+  }
   function seedDual() {
     if (T._dualSeeded || !T.d.types || !T.d.meta || !T.d.boards || !Object.keys(T.d.types).length) return;
     if ((T.d.meta.seed || {}).dual) return;
@@ -223,6 +229,7 @@
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();
         if (k === 'types' || k === 'meta' || k === 'boards') seedDual();
+        if (k === 'meta') seedDayHours();
         if (k === 'pins' || k === 'pinset') { (T._got = T._got || {})[k] = true; fixOrphanPins(); }
         if (k === 'meta') {
           $('className').textContent = T.d.meta.name || '우리반 체크보드';
