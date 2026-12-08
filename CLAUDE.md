@@ -4,7 +4,7 @@
 **짝 자리 배치**를 조건에 맞게 자동으로 해 주는 학급 관리 웹앱. 술술체크(sulsul.pe.kr/sulsulcheck)를 모티브로 2026-12에 만들었다.
 
 **MKL WORLD 학급 은행 허브**이기도 하다(2026-12-06~): 명단·학생 PIN·로그인(공통 ID = sid)과 **MKL 코인 장부·상점·앱별 상한**이 여기에 있다.
-다른 앱(MKL WORLD=monstudy, 마음 쑥쑥, 골든벨)은 이 프로젝트에 학생 로그인(bind)을 하고 `bank/ledger`에 적립한다. 전체 설계: `wonri-engine/PLAN.md` §5·§6.
+다른 앱(MKL WORLD=monstudy, 마음 쑥쑥, 골든벨, 와글와글 팀게임)은 이 프로젝트에 학생 로그인(bind)을 하고 `bank/ledger`에 적립한다. 전체 설계: `wonri-engine/PLAN.md` §5·§6.
 
 ## 1. 한눈에 보기
 
@@ -13,7 +13,7 @@
 | `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 🚀 바로가기(글쓰기·몽몽 카드섬·골든벨 혼자 연습, 새 탭) + 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) — 아이들의 **MKL WORLD 접속 허브** |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
-| `teacher.html` 메뉴 바로가기 | MKL 과 설정 사이에 ✍️ 글쓰기(`../mindwriting/?teacher=1` → 선생님 탭부터) · 🔔 골든벨(`../goldenbell/host.html`) · 🏝️ 몽몽섬(`../monstudy/teacher.html?code=meta.hub.code` → 전에 교사로 들어온 기기는 PIN 없이). 새 탭, 설정은 맨 끝(휴대폰에서는 오른쪽에 붙어 있음). 로그인은 각 앱이 기기에 기억 — 처음 한 번만 입력 |
+| `teacher.html` 메뉴 바로가기 | MKL 과 설정 사이에 ✍️ 글쓰기(`../mindwriting/?teacher=1` → 선생님 탭부터) · 🔔 골든벨(`../goldenbell/host.html`) · 🏝️ 몽몽섬(`../monstudy/teacher.html?code=meta.hub.code` → 전에 교사로 들어온 기기는 PIN 없이). · 🎉 팀게임(`../teamgamewagle/host.html` — 게임방 만들기에서 '체크보드 모둠 그대로'로 팀을 만들고 끝나면 MKL 주기). 새 탭, 설정은 맨 끝(휴대폰에서는 오른쪽에 붙어 있음). 로그인은 각 앱이 기기에 기억 — 처음 한 번만 입력 |
 | `js/t-ai.js` | 📢 알림장 → 확인 퀴즈 자동 만들기(Gemini, 선생님 브라우저에서) · 첫머리 날짜 읽기 |
 | `js/t-boards.js` | ① 체크보드 탭(📢 알림장 올리기 + 확인 퀴즈 포함)(◀ ▶ 순서 바꾸기)·학생 칸 대리 체크·매일 보드 날짜·증빙 보기/모아보기·마감·보관·수정·삭제·안 한 학생 크게·**체크 종류 관리** |
 | `js/t-score.js` | ② 점수: 하루 점수(체크 10점 + 🎁 보너스) 매일 발표·이번 달 누적·큰 화면 발표·CSV |
@@ -84,7 +84,7 @@ quizKey/{bid}              {q1: 정답 번호, q2, q3}  📢 알림장 확인 �
 quizTry/{bid}/{sid}        {n: 몇 번째 도전, ans:{q1:번호…}, at}  학생: 자기 것, n 은 앞 기록 + 1 만(처음 1) — 도전 횟수를 줄일 수 없음
 tsecret/gemini             Gemini API 키 (알림장 퀴즈 자동 만들기) — 교사만 읽기·쓰기, 백업 파일에 넣지 않음
 quizOk/{bid}/{sid}/{q}     true  학생이 써 보는 '채점 칸': 방금 낸 답(quizTry.ans)이 정답과 같을 때만 규칙이 받아 줌 → 문제마다 맞음/틀림
-bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell·study(📚 몽몽 공부: 몽몽 카드섬 과목별 하루 30개 완료 +1, 상한 7) — 새 앱은 교사 화면이 열릴 때 없는 것만 더함
+bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on, order}      누구나 읽기, 교사만 쓰기   app = check·wonri·writing·goldenbell·study(📚 몽몽 공부: 몽몽 카드섬 과목별 하루 30개 완료 +1, 상한 7)·teamgame(🎉 와글와글 팀게임: 진행 기기가 교사로 적립, 참가 1 + 1·2·3등 팀 +3·+2·+1, 상한 5) — 새 앱은 교사 화면이 열릴 때 없는 것만 더함
 bank/ledger/{sid}/{eid}    {app, amt, why, at, day, dn, ref?}                     학생: 자기 것 읽기 + '적립 한 줄 추가'만 / 교사: 전부
 bank/ledger/{sid}/u_{eid}  {…, amt: −그 줄 amt, undo: eid}  되돌리기 줄(체크를 풀 때). 학생도 '자기가 받은 그 줄'만 정확히 반대로, 줄마다 한 번
 bank/daily/{sid}/{dn}/{app}  그날 그 앱에서 받은 합                              학생: 자기 것, 늘리기만(상한까지)

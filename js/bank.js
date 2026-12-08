@@ -1,7 +1,7 @@
 /**
  * MKL 학급 은행 — 학생·교사 화면이 같이 쓰는 도구 (window.BANK)
  *
- * MKL = MKL WORLD 의 학급 코인. 체크보드·원리 원정·마음 쑥쑥·골든벨에서 벌고, 실물 상점에서 쓴다.
+ * MKL = MKL WORLD 의 학급 코인. 체크보드·원리 원정·마음 쑥쑥·골든벨·팀게임에서 벌고, 실물 상점에서 쓴다.
  * 잔액 칸은 없다. 잔액 = 내 장부(bank/ledger/{sid}) 합계.  (자세한 설계: wonri-engine/PLAN.md §5)
  *
  *   bank/apps/{app}            {name, cap(하루 상한), max(한 번 최대), on}       누구나 읽기, 교사만 쓰기
@@ -23,7 +23,8 @@
     wonri: { name: '🧭 원리 원정', cap: 10, max: 5, on: true, order: 2 },
     writing: { name: '✍️ 마음 쑥쑥', cap: 5, max: 3, on: true, order: 3 },
     goldenbell: { name: '🔔 골든벨', cap: 5, max: 5, on: true, order: 4 },
-    study: { name: '📚 몽몽 공부', cap: 7, max: 1, on: true, order: 5 }   // 몽몽 카드섬: 과목마다 그날 30개를 다 모으면 +1 (과목 7개)
+    study: { name: '📚 몽몽 공부', cap: 7, max: 1, on: true, order: 5 },  // 몽몽 카드섬: 과목마다 그날 30개를 다 모으면 +1 (과목 7개)
+    teamgame: { name: '🎉 팀게임', cap: 5, max: 5, on: true, order: 6 }   // 와글와글 팀게임: 진행 기기가 게임방마다 참가 1 + 최종 순위 보너스(1등 +3·2등 +2·3등 +1)
   };
   // 'teacher'(선생님 보너스·취소)와 'shop'(구매)은 교사만 쓰는 특별 항목이라 apps 에 넣지 않는다
   const SPECIAL = { teacher: '🎁 선생님', shop: '🛒 상점' };
