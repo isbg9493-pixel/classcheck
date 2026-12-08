@@ -78,9 +78,36 @@
             }
           });
           if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+          el.querySelectorAll('.tabs').forEach(T.scrollable);
         }
       });
-    }
+    },
+    /**
+     * 옆으로 긴 탭 줄을 PC·아이패드(마우스·트랙패드)에서도 넘기기 쉽게:
+     * 양 끝 ◀ ▶ 단추(넘칠 때만 보임, 한 화면씩) + 마우스 휠을 옆으로 + 마우스로 끌기. 손가락 밀기는 원래대로.
+     */
+    scrollable(x, noArrows) {
+      if (x._scr) return; x._scr = true;
+      if (!noArrows) T._arrows(x);
+      // 마우스 휠(세로)을 옆으로
+      x.addEventListener('wheel', (e) => { if (x.scrollWidth <= x.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; x.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+      // 마우스로 끌기 (끌었으면 그 클릭은 탭 고르기로 치지 않음)
+      let sx = 0, sl = 0, drag = false, moved = false;
+      x.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || x.scrollWidth <= x.clientWidth) return; drag = true; moved = false; sx = e.clientX; sl = x.scrollLeft; });
+      window.addEventListener('pointermove', (e) => { if (!drag) return; const d = e.clientX - sx; if (Math.abs(d) > 5) moved = true; if (moved) x.scrollLeft = sl - d; });
+      window.addEventListener('pointerup', () => { drag = false; });
+      x.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    },
+    _arrows(x) {
+      const w = document.createElement('div'); w.className = 'tabs-wrap';
+      x.parentNode.insertBefore(w, x); w.appendChild(x);
+      const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tabs-arrow ' + (dir < 0 ? 'l' : 'r'); b.textContent = dir < 0 ? '◀' : '▶'; b.title = dir < 0 ? '앞쪽 보드' : '뒤쪽 보드';
+        b.onclick = () => x.scrollBy({ left: dir * Math.max(160, x.clientWidth * 0.8), behavior: 'smooth' }); w.appendChild(b); return b; };
+      const L = mk(-1), Rb = mk(1);
+      const upd = () => { const ov = x.scrollWidth > x.clientWidth + 2; w.classList.toggle('ovf', ov); L.hidden = !ov || x.scrollLeft < 4; Rb.hidden = !ov || x.scrollLeft + x.clientWidth > x.scrollWidth - 4; };
+      x.addEventListener('scroll', upd, { passive: true });
+      requestAnimationFrame(upd); setTimeout(upd, 300); window.addEventListener('resize', upd);
+    },
   };
 
   /* ---------- 시작 ---------- */
@@ -219,6 +246,7 @@
   }
   function go(p) {
     T.page = p; store.set('tpage', p);
+    T.scrollable($('nav'), true);   // 위 메뉴 줄도 PC 에서 휠·끌기로 넘기기 (한 번만 붙음)
     $('nav').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
     // 휴대폰: 고른 메뉴가 보이게 메뉴 줄만 옆으로 민다(화면 전체는 움직이지 않게)
     const nav = $('nav'), on = nav.querySelector('button.on');
