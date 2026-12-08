@@ -19,6 +19,7 @@
 .t-nav a.ext:hover{background:var(--paper2);color:var(--ink)}
 .t-nav a.ext i{font-style:normal;margin-right:4px}
 .t-nav a.ext::after{content:'↗';font-size:11px;margin-left:3px;opacity:.6}
+.t-nav a.ext[hidden]{display:none!important}
 /* 노트북 폭에서는 바로가기를 그림만(마우스를 올리면 이름), 기준 달 칸도 좁게 — 메뉴가 한 줄에 다 들어가게 */
 @media (max-width:1400px) and (min-width:561px){ .t-nav a.ext span{display:none} .t-nav a.ext{padding:8px 9px} .t-nav a.ext::after{display:none} .t-month input{width:150px} }
 @media (max-width:1180px) and (min-width:561px){ .t-nav button{padding:8px 9px} .t-month span{display:none} .t-head{gap:8px} }

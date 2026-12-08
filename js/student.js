@@ -278,12 +278,13 @@
   }
 
   /* ---------- 🚀 바로가기 (MKL WORLD 접속 허브) ----------
-   * 체크보드가 아이들의 '첫 화면'이 되게: 글쓰기·몽몽 카드섬·골든벨 혼자 연습으로 바로 간다.
+   * 체크보드가 아이들의 '첫 화면'이 되게: 글쓰기·몽몽 카드섬·골든벨 혼자 연습·팀게임 참가로 바로 간다.
    * 같은 GitHub Pages 주소 아래 형제 저장소라서 '../저장소/' 로 잇는다. 선생님이 설정에서 끄고 켠다(meta.hub). */
   const HUB_APPS = [
     { k: 'writing', icon: '✍️', name: '마음 쑥쑥 글쓰기', path: '../mindwriting/' },
     { k: 'island', icon: '🏝️', name: '몽몽 카드섬', path: '../monstudy/' },
     { k: 'bell', icon: '🔔', name: '골든벨 혼자 연습', path: '../goldenbell/practice.html' },
+    { k: 'team', icon: '🎉', name: '팀게임 참가', path: '../teamgamewagle/' },   // 방 번호를 넣는 참가 화면(마지막 방은 기기가 기억)
   ];
   function hubView() {
     const el = $('hub'); if (!el) return;

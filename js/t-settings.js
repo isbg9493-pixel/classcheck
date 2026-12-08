@@ -5,6 +5,11 @@
  *   - 효과음 켜기/끄기 (이 기기만)
  *   - 백업 내려받기 / 백업 불러오기 (JSON) · 기준 달 체크표 CSV
  *   - 새 학년 초기화 (비밀번호만 남기고 모두 지움)
+ *   - 🚀 학생 바로가기(meta.hub) · 🧑‍🏫 선생님 메뉴 바로가기(meta.thub) 켜기/끄기 — 연결된 앱마다
+ *
+ * 깜빡임 막기(2026-12-08): 교사 화면은 체크·점수 기록 등 데이터가 들어올 때마다 T.render() 를 부른다.
+ * 설정 화면을 그때마다 통째로 다시 만들면 API 키 칸(비밀번호 칸 — 브라우저 비밀번호 도우미가 다시 붙음)과
+ * QR(빈칸 → 다시 그림)이 계속 깜빡였다 → 이 화면에 보이는 값이 바뀔 때만 다시 그리고, QR 그림은 기억해 두었다가 바로 넣는다.
  */
 (function () {
   'use strict';
@@ -12,11 +17,18 @@
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc'].indexOf(k) < 0);
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
+  // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
+  const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];
+  let lastSig = '', qrCache = { url: '', svg: '' };
 
   T.pages.settings = {
     render(el) {
       if (el.querySelector('#nm') && el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // 입력 중이면 다시 그리지 않는다
       const url = T.studentURL();
+      // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
+      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url]);
+      if (sig === lastSig && el.querySelector('#nm')) return;
+      lastSig = sig;
       el.innerHTML = '<div class="two-col">' +
         '<div class="card"><h2>🏫 우리 반</h2>' +
         '<label class="field"><span>반 이름 (학생 화면 위쪽에 보여요)</span><div class="row"><input id="nm" class="grow" maxlength="20" value="' + esc(T.d.meta.name || '') + '" placeholder="예) 5학년 1반"><button class="btn primary" id="nmOk">저장</button></div></label>' +
@@ -36,7 +48,9 @@
             '<div class="row">' + sel('dhOpen', op) + '<span>부터</span>' + sel('dhClose', cl) + '<span>전까지</span><button class="btn sm primary" id="dhOk">저장</button></div></div>';
         })() +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
-        [['writing', '✍️ 마음 쑥쑥 글쓰기'], ['island', '🏝️ 몽몽 카드섬'], ['bell', '🔔 골든벨 혼자 연습']].map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
+        HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
+        '<span>🧑‍🏫 선생님 메뉴 바로가기 (이 화면 위쪽 메뉴 — 진행·관리 화면을 새 탭으로)</span>' +
+        HUB.map((a) => '<label class="row"><input type="checkbox" data-thub="' + a[0] + '"' + (((T.d.meta.thub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[2] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
@@ -58,6 +72,7 @@
 
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
       document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
+      document.querySelectorAll('[data-thub]').forEach((c) => { c.onchange = () => T.save('meta/thub/' + c.dataset.thub, c.checked ? null : false, c.checked ? '선생님 메뉴에 보여요.' : '선생님 메뉴에서 숨겼어요.'); });
       $('hubCodeOk').onclick = () => { const v = $('hubCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); T.save('meta/hub/code', v || null, v ? '몽몽 카드섬 반 코드를 저장했어요.' : '반 코드를 비웠어요.'); };
       $('dhOk').onclick = () => {
         const on = $('dhOn').checked, op = +$('dhOpen').value, cl = +$('dhClose').value;
@@ -106,11 +121,12 @@
     });
   }
   function showQR(url, big) {
+    if (!big && qrCache.url === url && $('qr')) { $('qr').innerHTML = qrCache.svg; return; }   // 한 번 그린 QR은 기억해 둔 그림을 바로 (빈칸 깜빡임 없음)
     loadQR().then(() => {
       const q = window.qrcode(0, 'M'); q.addData(url); q.make();
       const svg = q.createSvgTag({ cellSize: big ? 12 : 4, margin: 2, scalable: true });
       if (big) T.modal('<div class="qr-big"><h2 class="jua">' + esc(T.d.meta.name || '우리반 체크보드') + '</h2><div class="qr-svg">' + svg + '</div><p class="muted">카메라로 찍고 → 내 이름 → PIN 4자리</p><div class="row end"><button class="btn primary" data-close>닫기</button></div></div>', 'wide');
-      else if ($('qr')) $('qr').innerHTML = svg;
+      else { qrCache = { url, svg: q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) }; if ($('qr')) $('qr').innerHTML = qrCache.svg; }
     }, () => { if ($('qr')) $('qr').innerHTML = '<p class="small muted">QR 도구를 불러오지 못했어요 (인터넷 확인).</p>'; });
   }
 

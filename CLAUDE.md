@@ -10,7 +10,7 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 🚀 바로가기(글쓰기·몽몽 카드섬·골든벨 혼자 연습, 새 탭) + 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) — 아이들의 **MKL WORLD 접속 허브** |
+| `index.html` + `js/student.js` + `css/student.css` | 학생 화면 (QR → 이름 → PIN(처음이면 직접 정함) → 🚀 바로가기(글쓰기·몽몽 카드섬·골든벨 혼자 연습·팀게임 참가, 새 탭) + 보드 탭 / 우리 모둠 / 💰 MKL(통장·상점), 증빙 올리기) — 아이들의 **MKL WORLD 접속 허브** |
 | `teacher.html` + `js/t-*.js` + `css/teacher.css` | 교사 화면. 교사 비밀번호로 입장 |
 | `js/t-core.js` | 교사 화면 뼈대: 로그인, 데이터 듣기(`T.d`), 메뉴 전환, 기준 달(`T.M`), `T.save/T.upd/T.modal` |
 | `teacher.html` 메뉴 바로가기 | MKL 과 설정 사이에 ✍️ 글쓰기(`../mindwriting/?teacher=1` → 선생님 탭부터) · 🔔 골든벨(`../goldenbell/host.html`) · 🏝️ 몽몽섬(`../monstudy/teacher.html?code=meta.hub.code` → 전에 교사로 들어온 기기는 PIN 없이). · 🎉 팀게임(`../teamgamewagle/host.html` — 게임방 만들기에서 '체크보드 모둠 그대로'로 팀을 만들고 끝나면 MKL 주기). 새 탭, 설정은 맨 끝(휴대폰에서는 오른쪽에 붙어 있음). 로그인은 각 앱이 기기에 기억 — 처음 한 번만 입력 |
@@ -21,7 +21,7 @@
 | `js/t-seats.js` | ④ 자리 배치(자동·바꾸기·책상 수 −/＋·저장·기록표·자리로 모둠) |
 | `js/t-bank.js` | ⑥ 💰 MKL: 학생 통장(보너스·장부·취소)·구매 신청 승인/반려(효과: 모둠점수·자리 우선권)·상점 관리·앱 상한·반 목표·시즌 종료 |
 | `js/bank.js` | 학생·교사 공용 MKL 도구 `window.BANK`: 기본 앱 상한·기본 상점·`earn()`·잔액·기간 키·날 번호(dn). **다른 앱용 쌍둥이: `wonri-engine/v1/bank-client.js`** — 적립 규약을 바꾸면 둘 다 고친다 |
-| `js/t-settings.js` | ⑦ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화 |
+| `js/t-settings.js` | ⑦ 반 이름·QR·비밀번호·백업/복원·새 학년 초기화·🚀 학생/🧑‍🏫 선생님 바로가기 켜기·끄기(앱마다). **보이는 값(meta·키 유무·효과음·기준 달)이 그대로면 다시 그리지 않는다** — 데이터가 들어올 때마다 통째로 다시 만들어 API 키 칸·QR 이 깜빡였음(2026-12-08). QR 그림도 기억해 두고 바로 넣음 |
 | `js/seating.js` | 짝 배치 알고리즘 (화면 없음, node 시험 가능) |
 | `js/common.js` | 공통 도구 + 명단 읽기 `parseRoster` + 점수 계산 `calcScores/studentRate` + 기본 체크 종류 `DEFAULT_TYPES` + 효과음 `SFX`(음메·냠냠·딩동·슥·뽁·빰빠밤, 파일 없이 WebAudio) + 사진 줄이기 `shrinkImage` |
 | `js/fb.js` | Firebase 연결(모듈). 다른 파일은 SDK 대신 `window.FB`만 쓴다 |
@@ -58,7 +58,7 @@
 ```
 secret/pin                 교사 비밀번호 (아무도 못 읽음)
 hosts/{uid}                이 기기가 입력한 비밀번호 → 규칙이 secret/pin과 비교해 '교사'로 인정
-meta                       {name: 반 이름, month: 기준 달 'YYYY-MM', grade: 우리 반 학년 1~6, off: 선생님이 정한 쉬는 날 글('2027-03-02 재량휴업일' / 'a~b 겨울방학', 한 줄에 하나), allowOff: true면 쉬는 날에도 체크, dayHours: {on, open:8, close:15} ⏰ 매일 보드 체크 시간(한국 시각, 예전 반은 교사 화면이 열릴 때 한 번 기본값), hub: {writing|island|bell: false면 숨김, code: 몽몽 카드섬 반 코드 → '../monstudy/?code=' }}   누구나 읽기 (grade 는 MKL WORLD 가 '이보다 낮은 학년은 보상 없음' 기준으로 읽는다 — 설정 메뉴)
+meta                       {name: 반 이름, month: 기준 달 'YYYY-MM', grade: 우리 반 학년 1~6, off: 선생님이 정한 쉬는 날 글('2027-03-02 재량휴업일' / 'a~b 겨울방학', 한 줄에 하나), allowOff: true면 쉬는 날에도 체크, dayHours: {on, open:8, close:15} ⏰ 매일 보드 체크 시간(한국 시각, 예전 반은 교사 화면이 열릴 때 한 번 기본값), hub: {writing|island|bell|team: false면 학생 바로가기 숨김, code: 몽몽 카드섬 반 코드 → '../monstudy/?code=' }, thub: {writing|island|bell|team: false면 선생님 메뉴 바로가기 숨김}}   누구나 읽기 (grade 는 MKL WORLD 가 '이보다 낮은 학년은 보상 없음' 기준으로 읽는다 — 설정 메뉴)
 types/{tid}                체크 종류 {name, icon(전), done(후), sound, kind, daily, proof, items[], order}   누구나 읽기
                            처음 교사 화면을 열 때 비어 있으면 DEFAULT_TYPES(우유·잔반 통과·과제 제출·가정통신문)로 채움
 roster/{sid}               {no, name, active}  sid = 's' + 두 자리 번호           누구나 읽기 (이름 고르기용)

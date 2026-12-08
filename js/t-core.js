@@ -235,6 +235,9 @@
           $('className').textContent = T.d.meta.name || '우리반 체크보드';
           const hc = (T.d.meta.hub || {}).code;   // 몽몽 카드섬 반 코드 → 현황판에 반 코드를 채워서 연다
           if ($('extIsland')) $('extIsland').href = '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '');
+          // 🧑‍🏫 선생님 메뉴 바로가기: 설정에서 끈 앱은 숨긴다(meta.thub/{키} = false)
+          const th = T.d.meta.thub || {};
+          [['writing', 'extWriting'], ['island', 'extIsland'], ['bell', 'extBell'], ['team', 'extTeam']].forEach(([k, id]) => { if ($(id)) $(id).hidden = th[k] === false; });
           document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';
           if (T.d.meta.month && !T._monthSet) { T.M = T.d.meta.month; $('month').value = T.M; }
           T._monthSet = true;
