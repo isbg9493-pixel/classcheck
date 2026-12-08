@@ -28,7 +28,7 @@
   const waiting = (b) => b && b.pubAt && b.pubAt > Date.now();
   const hm = (t) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
   const localDT = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
-  /** 예약한 알림장이 게시되면 그보다 앞선 알림장을 보관 (선생님 화면이 열려 있을 때 정리 — 학생 화면은 이것과 상관없이 최신 것만 탭으로 보여 줌) */
+  /** 예약한 알림장이 게시되면 그보다 앞선 알림장을 보관 + 날짜가 지난 알림장도 보관 (선생님 화면이 열려 있을 때 정리 — 학생 화면은 이것과 상관없이 오늘(이후) 최신 것만 탭으로 보여 줌) */
   function memoCleanup() {
     const all = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]));
     const up = {};
@@ -37,6 +37,9 @@
       all.forEach((o) => { if (o.bid !== nb.bid && o.kind === 'memo' && !o.archived && (o.pubAt || o.created || 0) < t0) up['boards/' + o.bid + '/archived'] = true; });
       up['boards/' + nb.bid + '/archOld'] = null;
     });
+    // 📢 날짜가 지난 알림장은 보관 (학생 탭에서도 빠짐 — 학생은 '📅 지난 알림장'에서 다시 볼 수 있음, 점수는 그대로)
+    const today = todayStr();
+    all.filter((b) => b.kind === 'memo' && !b.archived && !waiting(b) && memoDay(b) < today).forEach((b) => { up['boards/' + b.bid + '/archived'] = true; });
     if (Object.keys(up).length) T.FB.update('', up).catch(() => {});
     // 다음 예약 시각에 다시 그리기(⏰ 표시 지우기·정리)
     const next = all.filter(waiting).map((b) => b.pubAt).sort((a, c) => a - c)[0];

@@ -319,6 +319,12 @@
     return at(h.open, true);
   }
   const hourTxt = (h) => { h = +h; return h === 12 ? '낮 12시' : h > 12 ? '오후 ' + (h - 12) + '시' : h + '시'; };
+  /** 📢 알림장이 어느 날 것인지 'YYYY-MM-DD' — 보드의 date(첫머리 '12월 4일'에서 읽은 날), 없으면 게시·만든 날 */
+  function memoDay(b) {
+    if (b && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return b.date;
+    const t = (b && (b.pubAt || b.created)) || Date.now(), d = new Date(t);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
   /** 그날이 쉬는 날이면 이유 글, 아니면 null. meta.allowOff === true 면 늘 체크 가능 */
   function offDay(ds, meta) {
     meta = meta || {};
@@ -333,7 +339,7 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

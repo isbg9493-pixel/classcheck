@@ -199,7 +199,8 @@
     return allBoards().filter((b) => b.kind === 'memo' && published(b)).sort((a, b) => memoTime(b) - memoTime(a) || String(b.date).localeCompare(String(a.date)));
   }
   function visibleBoards() {
-    const latest = memoList().find((b) => !b.archived);
+    // 📢 알림장은 최신 하나만, 그것도 그날(또는 다음 날 것을 미리 올린) 것만 탭으로 — 날짜가 지나면 탭에서 빠지고 '📅 지난 알림장'으로 본다
+    const latest = memoList().find((b) => !b.archived && memoDay(b) >= S.today);
     return allBoards().filter((b) => !b.archived && published(b) && (b.kind !== 'memo' || (latest && b.bid === latest.bid))).sort(boardSort);   // 선생님이 정한 순서
   }
   /** 알림장 탭에서 지금 보여 줄 알림장(드롭다운으로 고른 지난 알림장, 없으면 최신) */
@@ -217,12 +218,15 @@
     hubView();
     $('who').innerHTML = '<span class="no">' + me.no + '</span><b>' + esc(me.name) + '</b><span class="muted small">' + esc(S.meta.name || '') + '</span>';
     const bs = visibleBoards();
-    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
+    const oldMemos = !bs.some((b) => b.kind === 'memo') && memoList().length > 0;   // 오늘 알림장 탭이 없으면 지난 알림장 보기 탭
+    if (S.tab === 'memos' && !oldMemos) S.tab = null;
+    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     $('tabs').innerHTML = bs.map((b) => '<button class="tab' + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' +
       esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>').join('') +
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
-      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>';
+      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' +
+      (oldMemos ? '<button class="tab old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
     $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); }; });
     // 고른 탭이 보이게 '탭 줄만' 옆으로 민다 (scrollIntoView 는 화면 전체를 위로 끌어올려서 퀴즈를 풀다가 맨 위로 튀었음)
     const tabsEl = $('tabs'), on = tabsEl.querySelector('.tab.on');
@@ -235,14 +239,16 @@
     S.anim = !sameTab;   // 탭을 바꿀 때만 스르륵 나타나기(같은 탭을 다시 그릴 때 깜빡이지 않게)
     if (S.tab === 'team') teamView();
     else if (S.tab === 'mkl') mklView();
+    else if (S.tab === 'memos') boardView(memoShown(memoList()[0]), left);
     else boardView(memoShown(bs.find((x) => x.bid === S.tab)), left);
     // 다음 예약 시각이 되면 다시 그리기(새 알림장이 저절로 나타나게)
     const next = allBoards().filter((b) => !published(b) && !b.archived).map((b) => b.pubAt).sort((a, c) => a - c)[0];
     clearTimeout(S.pubT);
     if (next) S.pubT = setTimeout(() => { syncChecks(); renderAll(); }, Math.min(next - Date.now() + 1000, 2147483000));
-    // ⏰ 매일 보드가 열리거나 닫히는 시각에 다시 그리기 (아침 8시·오후 3시) — 날짜가 바뀌는 것도 함께
+    // ⏰ 매일 보드가 열리거나 닫히는 시각에 다시 그리기 (아침 8시·오후 3시) — 자정(날짜 바뀜·지난 알림장 빼기)도 함께
     clearTimeout(S.dayT);
-    const flip = dayNextFlip(S.meta);
+    const nd = new Date(); nd.setHours(24, 0, 3, 0);
+    const flip = Math.min(dayNextFlip(S.meta) || Infinity, nd - Date.now());
     if (flip > 0) S.dayT = setTimeout(() => { S.today = todayStr(); syncChecks(); renderAll(); }, Math.min(flip, 2147483000));
     if (sameTab && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }

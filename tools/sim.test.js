@@ -11,6 +11,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+// 알림장 날짜: 오늘 기준으로 (날짜가 지난 알림장은 저절로 보관되니 시험 날짜도 오늘·내일로)
+const dOf = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+const MD = (n) => { const d = dOf(n); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+const YMD = (n) => { const d = dOf(n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..');
 
@@ -564,7 +568,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   const md = tw.document.querySelector('.modal');
   const fire = (el, v, ev) => { el.value = v; el.dispatchEvent(new tw.Event(ev || 'input')); };
   ok(!md.querySelector('#quizBox').classList.contains('hidden') && md.querySelector('#bmBox').classList.contains('hidden'), '알림장 종류: 내용 칸·퀴즈 칸이 보임');
-  md.querySelector('#bt').value = '12월 7일 알림장';
+  md.querySelector('#bt').value = MD(0) + ' 알림장';
   md.querySelector('#bmL').value = '1. 내일 준비물: 리코더\n2. 수학 익힘책 52쪽';
   fire(md.querySelector('.qz-item[data-n="0"] .qq'), '내일 리코더를 가져와야 한다.');
   click(tw, '.modal #addQ'); await tick();
@@ -573,7 +577,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ['50쪽', '51쪽', '52쪽'].forEach((v, i) => fire(md.querySelector('.qz-item[data-n="1"] .qo[data-i="' + i + '"]'), v));
   const r2 = md.querySelector('.qz-item[data-n="1"] input[type=radio][value="2"]'); r2.checked = true; r2.dispatchEvent(new tw.Event('change'));
   click(tw, '.modal #ok'); await tick(120);
-  const mb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 7일 알림장');
+  const mb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(0) + ' 알림장');
   ok(mb && db.data.boards[mb].kind === 'memo' && /리코더/.test(db.data.boards[mb].memo), '알림장 보드 만들기');
   ok(JSON.stringify(db.data.quizKey[mb]) === JSON.stringify({ q1: 0, q2: 2 }) && db.data.boards[mb].quiz.q2.o.length === 3 && !('a' in db.data.boards[mb].quiz.q1), '정답은 quizKey 에만 (보드에는 보기만)');
   let peek = false; await db.client('stuUID1').get('quizKey/' + mb).catch(() => { peek = true; });
@@ -609,7 +613,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   };
   tw.T.memoPost(); await tick();
   let md2 = tw.document.querySelector('.modal');
-  fire(md2.querySelector('#bmL'), '12월 4일 금요일\n1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
+  fire(md2.querySelector('#bmL'), MD(1) + ' 금요일\n' + '1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
   await tick(1500);
   ok(aiCalls === 0 && /Gemini API 키/.test(md2.querySelector('#aiSt').textContent), '키가 없으면 AI 를 부르지 않고 안내');
   click(tw, '.modal [data-close]'); await tick();
@@ -618,13 +622,13 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(sneak, '학생은 Gemini 키를 못 읽음');
   tw.T.memoPost(); await tick();
   md2 = tw.document.querySelector('.modal');
-  fire(md2.querySelector('#bmL'), '12월 4일 금요일\n1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
+  fire(md2.querySelector('#bmL'), MD(1) + ' 금요일\n' + '1️⃣ 월요일 시간표 : 체육, 국어, 영어, 수학\n방송 조회 8시 45분\n기침은 옷소매로 가리기');
   await tick(1600);
   ok(aiCalls === 1 && /월요일 시간표/.test(aiBody), '붙여 넣으면 자동으로 한 번 만들기 (알림장 글만 보냄)');
   ok(md2.querySelectorAll('.qz-item').length === 3 && md2.querySelector('.qz-item .qq').value === '월요일 1교시는 무엇일까요?', '퀴즈 3문제가 편집 칸에 들어옴');
-  ok(md2.querySelector('#bt').value === '12월 4일 알림장' && /-12-04$/.test(md2.querySelector('#bd').value), '제목·날짜를 알림장 첫머리에서 자동으로');
+  ok(md2.querySelector('#bt').value === MD(1) + ' 알림장' && md2.querySelector('#bd').value === YMD(1), '제목·날짜를 알림장 첫머리에서 자동으로');
   click(tw, '.modal #ok'); await tick(150);
-  const mb2 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 4일 알림장');
+  const mb2 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(1) + ' 알림장');
   const k2 = db.data.quizKey[mb2] || {}, qz2 = db.data.boards[mb2].quiz;
   ok(qz2.q1.o[k2.q1] === '체육' && k2.q2 === 0 && k2.q3 === 1, '정답이 맞게 저장 (보기를 섞어도 정답 따라감)');
   ok(db.data.boards[mb].archived === true && !db.data.boards[mb2].archived, '새 알림장을 올리면 지난 알림장은 보관');
@@ -635,18 +639,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   tw.fetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ questions: [{ type: 'ox', q: '수요일에 미술이 있다.', answer: true }] }) }] } }] }) });
   tw.T.memoPost(); await tick();
   let md3 = tw.document.querySelector('.modal');
-  fire(md3.querySelector('#bmL'), '12월 8일 화요일\n수요일 시간표: 미술, 국어\n준비물: 물감');
+  fire(md3.querySelector('#bmL'), MD(2) + ' 화요일\n' + '수요일 시간표: 미술, 국어\n준비물: 물감');
   await tick(1600);
   md3.querySelector('#schOn').checked = true;
   const later = Date.now() + 3600000, ld = new Date(later);
   md3.querySelector('#schAt').value = ld.getFullYear() + '-' + String(ld.getMonth() + 1).padStart(2, '0') + '-' + String(ld.getDate()).padStart(2, '0') + 'T' + String(ld.getHours()).padStart(2, '0') + ':' + String(ld.getMinutes()).padStart(2, '0');
   click(tw, '.modal #ok'); await tick(150);
-  const mb3 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '12월 8일 알림장');
+  const mb3 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(2) + ' 알림장');
   ok(mb3 && db.data.boards[mb3].pubAt > Date.now() && db.data.boards[mb3].archOld === true && !db.data.boards[mb2].archived, '예약 저장: pubAt + 지난 알림장은 아직 보관 안 함');
   ok(/게시 예정/.test(tw.document.body.textContent), '선생님 화면: ⏰ 게시 예정 표시');
   await tick(100);
   const tabTitles = () => [...sw.document.querySelectorAll('#tabs .tab')].map((t) => t.textContent).join('|');
-  ok(!/12월 8일 알림장/.test(tabTitles()) && /12월 4일 알림장/.test(tabTitles()), '학생: 예약 시각 전에는 안 보이고 어제 알림장이 그대로');
+  ok(!tabTitles().includes(MD(2) + ' 알림장') && tabTitles().includes(MD(1) + ' 알림장'), '학생: 예약 시각 전에는 안 보이고 어제 알림장이 그대로');
   let early = false; await db.client('stuUID1').set('quizTry/' + mb3 + '/s01', { n: 1, ans: { q1: 0 }, at: 5 }).catch(() => { early = true; });
   ok(early, '예약 시각 전에는 퀴즈를 낼 수 없음(규칙)');
   // 시각이 지났다고 치기
@@ -655,7 +659,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
   ok(db.data.boards[mb2].archived === true && !('archOld' in db.data.boards[mb3]), '게시되면 지난 알림장 보관 (선생님 화면이 정리)');
   sw.document.querySelector('#tabs .tab') && null;
   await tick(100);
-  ok(/12월 8일 알림장/.test(tabTitles()) && !/12월 4일 알림장/.test(tabTitles()), '학생: 새 알림장 탭이 나타나고 지난 것은 탭에서 빠짐');
+  ok(tabTitles().includes(MD(2) + ' 알림장') && !tabTitles().includes(MD(1) + ' 알림장'), '학생: 새 알림장 탭이 나타나고 지난 것은 탭에서 빠짐');
   click(sw, '#tabs .tab[data-t="' + mb3 + '"]'); await tick(80);
   const sel = sw.document.querySelector('#memoSel');
   ok(sel && sel.options.length === 3 && /최신/.test(sel.options[0].textContent), '📅 지난 알림장 목록 (최신 + 지난 2개)');
@@ -802,6 +806,21 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
     let okW = true; await db.client('stuUID1').set('days/' + mb + '/' + today + '/s01', { d: true, at: db.now, by: 's' }).catch(() => { okW = false; });
     ok(okW, '체크 시간 안에는 학생 쓰기 됨');
     await tw.T.save('meta/dayHours/on', false); await tw.T.save('boards/' + mb, null); await tw.T.save('days/' + mb, null); await tick(40);
+  }
+
+  // ⑳ 📢 날짜가 지난 알림장은 탭에서 빠짐
+  console.log('⑳ 날짜 지난 알림장');
+  {
+    const memos = Object.keys(db.data.boards).filter((k) => db.data.boards[k].kind === 'memo');
+    const up = {}; memos.forEach((k) => { up['boards/' + k + '/date'] = YMD(-1); up['boards/' + k + '/pubAt'] = null; up['boards/' + k + '/archOld'] = null; });
+    await tw.T.FB.update('', up); await tick(60);
+    tw.T.go('boards'); tw.T.render(); await tick(120);
+    ok(memos.every((k) => db.data.boards[k].archived === true), '선생님 화면이 열리면 어제 날짜 알림장은 보관');
+    await tick(80);
+    const tt = Array.from(sw.document.querySelectorAll('#tabs .tab')).map((t) => t.textContent).join('|');
+    ok(!memos.some((k) => tt.includes(db.data.boards[k].title)) && /지난 알림장/.test(tt), '학생: 알림장 탭은 빠지고 📅 지난 알림장 탭');
+    click(sw, '#tabs .tab[data-t="memos"]'); await tick(60);
+    ok(/memo-text/.test(sw.document.getElementById('view').innerHTML), '📅 지난 알림장에서 알림장 내용이 보임');
   }
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)

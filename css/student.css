@@ -205,3 +205,6 @@ label.btn.disabled{opacity:.45;pointer-events:none}
   .big-ico{font-size:60px}
   .pad button{height:48px}
 }
+
+/* 📅 지난 알림장 탭: 오늘 할 일이 아니라는 걸 흐리게 */
+.tabs .tab.old{opacity:.75;border-style:dashed}
