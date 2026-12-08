@@ -132,7 +132,18 @@
     stopAll();
     app().innerHTML =
       '<header class="s-bar"><div class="who" id="who"></div><button class="btn ghost sm" id="out">로그아웃</button></header>' +
-      '<nav class="hub" id="hub"></nav><nav class="tabs" id="tabs"></nav><section id="view"></section>';
+      '<nav class="hub" id="hub"></nav><div class="tabs-wrap stu"><button type="button" class="tabs-arrow" id="tabL" title="앞쪽">◀</button><nav class="tabs" id="tabs"></nav><button type="button" class="tabs-arrow" id="tabR" title="뒤쪽">▶</button></div><section id="view"></section>';
+    // 🖱 PC(마우스): 탭 줄 양 끝 ◀ ▶ 로 한 화면씩 넘기기 (아이패드·휴대폰은 CSS 가 숨기고 손가락 밀기 그대로)
+    {
+      const x = $('tabs'), w = x.parentNode, L = $('tabL'), Rb = $('tabR');
+      const go = (d) => x.scrollBy({ left: d * Math.max(140, x.clientWidth * 0.8), behavior: 'smooth' });
+      L.onclick = () => go(-1); Rb.onclick = () => go(1);
+      S.tabUpd = () => { const ov = x.scrollWidth > x.clientWidth + 2; w.classList.toggle('ovf', ov); L.disabled = !ov || x.scrollLeft < 4; Rb.disabled = !ov || x.scrollLeft + x.clientWidth > x.scrollWidth - 4; };
+      x.addEventListener('scroll', S.tabUpd, { passive: true });
+      window.addEventListener('resize', S.tabUpd);
+      // 마우스 휠을 옆으로
+      x.addEventListener('wheel', (e) => { if (x.scrollWidth <= x.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; x.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+    }
     $('out').onclick = async () => {
       if (!(await ask('로그아웃할까요?\n다시 들어올 때 비밀번호가 필요해요.', '로그아웃'))) return;
       await FB.remove('bind/' + FB.uid).catch(() => {});
@@ -215,7 +226,8 @@
     $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); }; });
     // 고른 탭이 보이게 '탭 줄만' 옆으로 민다 (scrollIntoView 는 화면 전체를 위로 끌어올려서 퀴즈를 풀다가 맨 위로 튀었음)
     const tabsEl = $('tabs'), on = tabsEl.querySelector('.tab.on');
-    if (on && S.lastTab !== S.tab) tabsEl.scrollLeft = Math.max(0, on.offsetLeft - (tabsEl.clientWidth - on.offsetWidth) / 2);
+    if (on && S.lastTab !== S.tab) tabsEl.scrollLeft = Math.max(0, on.offsetLeft - tabsEl.offsetLeft - (tabsEl.clientWidth - on.offsetWidth) / 2);
+    if (S.tabUpd) S.tabUpd();   // ◀ ▶ 상태는 그린 그 순간에 (깜빡이지 않게)
     const sameTab = S.lastTab === S.tab;
     S.lastTab = S.tab;
     // 같은 탭을 다시 그릴 때(답 고르기·저장 알림 등)는 보던 자리를 그대로 둔다

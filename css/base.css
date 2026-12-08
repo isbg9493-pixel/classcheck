@@ -57,6 +57,12 @@ label{font-weight:700}
   .tabs-wrap.ovf>.tabs-arrow{display:flex;align-items:center;justify-content:center;flex:0 0 38px;height:44px;margin-top:4px;padding:0;border-radius:12px;border:1.5px solid var(--line,#ddd);background:#fff;color:var(--ink,#1b1f3b);font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.1)}
   .tabs-wrap.ovf>.tabs-arrow:disabled{opacity:.3;cursor:default;box-shadow:none}
 }
+/* 학생 화면: 마우스가 있는 PC 에서만 ◀ ▶ (아이패드·휴대폰은 손가락으로 밀기) */
+.tabs-wrap.stu.ovf>.tabs-arrow{display:none}
+@media (hover:hover) and (pointer:fine){
+  .tabs-wrap.stu.ovf>.tabs-arrow{display:flex;align-items:center;justify-content:center;flex:0 0 38px;height:44px;margin-top:4px;padding:0;border-radius:12px;border:1.5px solid var(--line,#ddd);background:#fff;color:var(--ink,#1b1f3b);font-size:15px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  .tabs-wrap.stu.ovf>.tabs-arrow:disabled{opacity:.3;cursor:default;box-shadow:none}
+}
 .tab{flex:0 0 auto;min-height:44px;padding:8px 16px;border-radius:99px;background:#fff;border:1.5px solid var(--line);color:var(--ink);font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tab .cnt{font-size:12px;padding:1px 7px;border-radius:99px;background:var(--paper2);color:var(--sub)}
