@@ -78,8 +78,31 @@
             }
           });
           if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+          el.querySelectorAll('.tabs').forEach(T.tabArrows);
         }
       });
+    },
+    /**
+     * PC·아이패드: 보드 탭 줄은 한 줄 그대로, 손으로 밀지 않고 양 끝 ◀ ▶ 단추로만 넘긴다(한 화면씩).
+     * 단추는 다시 그릴 때 곧바로(같은 순간에) 상태를 정해서 깜빡이지 않게 하고, 끝에 닿으면 흐리게(사라지지 않음).
+     * 휴대폰(560px 이하)은 CSS 가 단추를 숨기고 손가락 밀기 그대로.
+     */
+    tabArrows(x) {
+      if (x.parentNode.classList.contains('tabs-wrap')) return;
+      const w = document.createElement('div'); w.className = 'tabs-wrap';
+      x.parentNode.insertBefore(w, x);
+      const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tabs-arrow'; b.textContent = dir < 0 ? '◀' : '▶'; b.title = dir < 0 ? '앞쪽 보드' : '뒤쪽 보드';
+        b.onclick = () => { x.scrollBy({ left: dir * Math.max(160, x.clientWidth * 0.8), behavior: 'smooth' }); }; return b; };
+      const L = mk(-1), Rb = mk(1), sl = x.scrollLeft;
+      w.appendChild(L); w.appendChild(x); w.appendChild(Rb);
+      x.scrollLeft = sl;   // 옮겨 담으면 가로 위치가 0으로 돌아가는 브라우저가 있어 다시 맞춤
+      const upd = () => {
+        const ov = x.scrollWidth > x.clientWidth + 2;
+        w.classList.toggle('ovf', ov);
+        L.disabled = !ov || x.scrollLeft < 4; Rb.disabled = !ov || x.scrollLeft + x.clientWidth > x.scrollWidth - 4;
+      };
+      upd();   // 바로 (rAF 를 기다리면 한 번 없었다가 생겨서 깜빡였다)
+      x.addEventListener('scroll', upd, { passive: true });
     },
     /** 옆으로 긴 줄(위 메뉴)을 PC 마우스로도 넘기기: 휠을 옆으로 + 마우스로 끌기. 손가락 밀기는 원래대로.
      *  (보드 탭 줄은 PC·아이패드에서 여러 줄로 감싸서 넘길 필요가 없다 — base.css) */
