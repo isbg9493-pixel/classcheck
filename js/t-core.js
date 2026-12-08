@@ -64,7 +64,7 @@
           const keep = Array.from(el.querySelectorAll(SEL)).map((x) => x.scrollLeft);
           // 고른 칸(.on)이 무엇이었는지도 적어 둔다 → 고른 칸이 '바뀐' 때만 그 칸 쪽으로 민다
           // (데이터가 들어와 다시 그릴 때마다 고른 칸으로 끌어당기면, 옆으로 밀어 둔 줄이 계속 왼쪽으로 튀었다)
-          const onKey = (x) => { const o = x.querySelector('.on'); return o ? (o.dataset.b || o.dataset.p || o.dataset.v || o.dataset.f || o.textContent) : ''; };
+          const onKey = (x) => { const o = x.querySelector('.on'); return o ? (o.dataset.b || o.dataset.c || o.dataset.p || o.dataset.v || o.dataset.f || o.textContent) : ''; };
           const keepOn = Array.from(el.querySelectorAll(SEL)).map(onKey);
           const y = window.scrollY;
           try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; }

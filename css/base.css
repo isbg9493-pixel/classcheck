@@ -112,3 +112,15 @@ button.link{background:none;border:0;padding:0;color:inherit;text-decoration:und
 .mkl-bal{font-size:44px;font-weight:900;line-height:1.1}.mkl-bal small{font-size:18px}
 .mkl-apps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .mkl-led{list-style:none;padding:0;margin:0}.mkl-led li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed #eadfcb}.mkl-led li b{margin-left:auto}
+
+/* 🗂️ 2단 탭: 윗줄 묶음(▾) + 아랫줄 그 묶음의 보드들 */
+.tab.cat .caret{font-size:11px;opacity:.6;margin-left:-2px}
+.tab .cnt.left{background:var(--pri,#4b6bfb);color:#fff}
+.tab.on .cnt.left{background:#fff;color:var(--ink)}
+.tabs.sub{position:relative;margin:-4px 0 8px;padding:8px 10px 10px 22px;background:var(--paper2,#f3f4f8);border-radius:14px;gap:6px}
+.tabs.sub::before{content:'└';position:absolute;left:8px;top:15px;color:var(--sub,#888);font-weight:900}
+.tabs.sub[hidden]{display:none}
+.tabs.sub .tab{min-height:38px;padding:5px 13px;font-size:14px;background:#fff}
+.tabs.sub .tab.on{background:var(--pri,#4b6bfb);border-color:var(--pri,#4b6bfb);color:#fff}
+.tabs-wrap:has(>.tabs.sub){margin:-4px 0 8px}
+.tabs-wrap>.tabs.sub{margin:0}

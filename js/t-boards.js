@@ -20,6 +20,8 @@
     .filter((b) => showArch || !b.archived).sort(boardSort);   // 선생님이 정한 순서 (◀ ▶)
   const chkPath = (b, sid) => (b.daily ? 'days/' + b.bid + '/' + day + '/' + sid : 'checks/' + b.bid + '/' + sid);
   const chk = (b, sid) => (b.daily ? ((((T.d.days || {})[b.bid] || {})[day] || {})[sid]) : (((T.d.checks || {})[b.bid] || {})[sid])) || null;
+  const catSel = {};   // 묶음별로 마지막에 본 보드 (묶음 탭을 다시 누르면 거기로)
+  T.openBoard = (bid) => { sel = bid; store.set('bsel', sel); T.render(); };   // 묶음 안 보드도 바로 열기
   const seenDone = {};   // 칸별로 지난번에 다 됐었는지 (완료 아이콘 효과를 방금 바뀐 칸에만 주려고)
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid), b.daily ? day : null); return c.max > 0 && c.got === c.max; };
   const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
@@ -53,11 +55,22 @@
       memoCleanup();
       const bs = list(), st = T.students();
       if (!bs.some((b) => b.bid === sel)) sel = bs.length ? bs[0].bid : null;
-      const tabs = '<nav class="tabs">' + bs.map((b) => {
+      // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 아랫줄 = 고른 묶음 안의 보드 (보드가 하나뿐인 묶음은 바로 그 보드)
+      const boardTab = (b, cls) => {
         const n = st.filter((s) => doneOf(b, s.sid)).length;
-        return '<button class="tab' + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
+        return '<button class="tab' + (cls || '') + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
           (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
-      }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button><button class="tab add memo-add" id="addM">📢 알림장 올리기</button></nav>';
+      };
+      const groups = boardGroups(bs, T.d.types);
+      const curG = groups.find((g) => g.boards.some((b) => b.bid === sel));
+      if (curG) catSel[curG.key] = sel;
+      const tabs = '<nav class="tabs cats">' + groups.map((g) => {
+        if (g.boards.length === 1) return boardTab(g.boards[0]);
+        const left = g.boards.filter((b) => st.some((s) => !doneOf(b, s.sid))).length;   // 아직 다 안 된 보드 수
+        return '<button class="tab cat' + (g === curG ? ' on' : '') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
+          '<span class="cnt' + (left ? ' left' : '') + '" title="' + (left ? '아직 다 안 된 보드 ' + left + '개' : '모두 완료') + '">' + g.boards.length + '개</span><span class="caret">▾</span></button>';
+      }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button><button class="tab add memo-add" id="addM">📢 알림장 올리기</button></nav>' +
+        (curG && curG.boards.length > 1 ? '<nav class="tabs sub">' + curG.boards.map((b) => boardTab(b, ' subt')).join('') + '</nav>' : '');
 
       if (!st.length) {
         el.innerHTML = '<div class="card empty"><b>👥</b>먼저 <b>명단·모둠</b>에서 학생 명단을 올려 주세요.<br><br><button class="btn primary" id="goR">명단 올리러 가기</button></div>';
@@ -144,6 +157,11 @@
         '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
 
       el.querySelectorAll('.tab[data-b]').forEach((t) => { t.onclick = () => { sel = t.dataset.b; store.set('bsel', sel); T.render(); }; });
+      // 묶음을 누르면 그 묶음에서 마지막으로 보던 보드(없으면 첫 보드)로
+      el.querySelectorAll('.tab[data-c]').forEach((t) => { t.onclick = () => {
+        const g = groups.find((x) => x.key === t.dataset.c); if (!g) return;
+        sel = (g.boards.find((b) => b.bid === catSel[g.key]) || g.boards[0]).bid; store.set('bsel', sel); T.render();
+      }; });
       $('addB').onclick = () => editor(); $('addM').onclick = memoPost;
       $('mgr').onclick = typesManager;
       $('sa').onclick = () => { showArch = !showArch; T.render(); };
@@ -157,15 +175,19 @@
       };
       $('big').onclick = () => bigTodo(b);
       // 순서 바꾸기: 지금 보이는 순서대로 0,1,2… 를 다시 매겨 저장 (학생 화면 탭도 같은 순서)
+      // 🗂️ 묶음이 있으니: 같은 묶음 안에서는 보드끼리 자리를 바꾸고, 묶음 끝에서 더 누르면 묶음째로 옆 묶음과 바꾼다
+      const gi = groups.indexOf(curG), gk = curG.boards.indexOf(b);
       const move = (dir) => {
-        const ids = bs.map((x) => x.bid), i = ids.indexOf(b.bid), j = i + dir;
-        if (j < 0 || j >= ids.length) return;
-        ids[i] = ids[j]; ids[j] = b.bid;
-        const up = {}; ids.forEach((id, n) => { up['boards/' + id + '/order'] = n; T.d.boards[id].order = n; });
+        const gs = groups.map((g) => g.boards.slice());
+        const mine = gs[gi], k = gk + dir;
+        if (k >= 0 && k < mine.length) { mine[gk] = mine[k]; mine[k] = b; }
+        else { const j = gi + dir; if (j < 0 || j >= gs.length) return; gs[gi] = gs[j]; gs[j] = mine; }
+        const up = {};
+        [].concat.apply([], gs).forEach((x, n) => { up['boards/' + x.bid + '/order'] = n; T.d.boards[x.bid].order = n; });
         T.render(); T.upd('', up);
       };
       $('mvL').onclick = () => move(-1); $('mvR').onclick = () => move(1);
-      $('mvL').disabled = bs[0].bid === b.bid; $('mvR').disabled = bs[bs.length - 1].bid === b.bid;
+      $('mvL').disabled = gk === 0 && gi === 0; $('mvR').disabled = gk === curG.boards.length - 1 && gi === groups.length - 1;
       $('close').onclick = () => T.save('boards/' + b.bid + '/closed', !b.closed, b.closed ? '다시 열었어요. 학생이 체크할 수 있어요.' : '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
       $('edit').onclick = () => editor(b);
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');

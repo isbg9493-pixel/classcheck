@@ -339,7 +339,26 @@
     return null;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  // 🗂️ 보드 묶음(2단 탭): 체크 종류(type)가 같은 보드끼리 한 칸으로. 알림장은 알림장끼리, 종류가 없으면 방식(과제·통신문)으로.
+  // bs 는 이미 정렬된 보드 목록 → 묶음 순서 = 그 묶음의 첫 보드 순서 (선생님이 ◀ ▶로 정한 순서가 그대로 이어진다)
+  function boardCat(b, types) {
+    if (b.kind === 'memo') return { key: 'memo', icon: '📢', name: '알림장' };
+    const t = b.type && (types || {})[b.type];
+    if (t && t.name) return { key: 't:' + b.type, icon: t.icon || b.emoji || '📘', name: t.name };
+    if (b.type) return { key: 't:' + b.type, icon: b.emoji || '📘', name: b.title };   // 종류 이름을 못 읽으면 첫 보드 이름으로
+    return b.kind === 'notice' ? { key: 'k:notice', icon: '📄', name: '통신문' } : { key: 'k:hw', icon: '📝', name: '과제' };
+  }
+  function boardGroups(bs, types) {
+    const out = [], at = {};
+    bs.forEach((b) => {
+      const c = boardCat(b, types);
+      if (!at[c.key]) { at[c.key] = Object.assign({ boards: [] }, c); out.push(at[c.key]); }
+      at[c.key].boards.push(b);
+    });
+    return out;
+  }
+
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

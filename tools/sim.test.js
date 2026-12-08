@@ -188,7 +188,21 @@ let fails = 0;
 const ok = (cond, msg) => { if (cond) console.log('  ✓', msg); else { fails++; console.log('  ✗', msg); } };
 /** 확인 창(ask)을 자동으로 '확인' */
 async function confirmAsk(w) { await tick(); const b = w.document.querySelector('.modal-bg [data-v="1"]'); if (b) b.click(); await tick(); }
-const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.querySelector(sel) : sel; if (!e) throw new Error('없음: ' + sel); e.click(); };
+// 🗂️ 2단 탭: 보드 탭이 윗줄에 없으면 묶음(▾)을 눌러 아랫줄을 펼친 뒤 찾는다 (진짜 아이처럼)
+const findTab = (w, sel) => {
+  const d = w.document, m = /\.tab\[data-([bt])="([^"]+)"\]/.exec(sel);
+  let e = d.querySelector(sel);
+  if (e || !m) return e;
+  const inSub = () => d.querySelector('.tabs.sub .tab[data-' + m[1] + '="' + m[2] + '"]');
+  if (inSub()) return inSub();
+  if (w.T && m[1] === 'b' && w.T.openBoard) return { click: () => w.T.openBoard(m[2]) };   // 선생님 화면은 그리기가 한 박자 늦어서 바로 열기
+  for (const c of Array.from(d.querySelectorAll('.tab[data-c]'))) {
+    const key = c.dataset.c; const cc = d.querySelector('.tab[data-c="' + key + '"]'); if (cc) cc.click();
+    if (inSub()) return inSub();
+  }
+  return null;
+};
+const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) : sel; if (!e) throw new Error('없음: ' + sel); e.click(); };
 
 (async () => {
   const db = makeDB();
@@ -821,6 +835,37 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? w.document.query
     ok(!memos.some((k) => tt.includes(db.data.boards[k].title)) && /지난 알림장/.test(tt), '학생: 알림장 탭은 빠지고 📅 지난 알림장 탭');
     click(sw, '#tabs .tab[data-t="memos"]'); await tick(60);
     ok(/memo-text/.test(sw.document.getElementById('view').innerHTML), '📅 지난 알림장에서 알림장 내용이 보임');
+  }
+
+  // ㉑ 🗂️ 2단 탭: 같은 종류(과제 제출) 보드가 둘이면 윗줄은 묶음 하나, 누르면 아랫줄에 두 보드
+  console.log('㉑ 2단 탭 (종류별 묶음)');
+  {
+    const ids = ['bgrpA', 'bgrpB'];
+    await tw.T.save('boards/' + ids[0], { title: '수학 익힘책', kind: 'hw', emoji: '📝', done: '💯', proof: 'none', type: 'hw', date: today, month: M, created: 1, order: 50 });
+    await tw.T.save('boards/' + ids[1], { title: '독서 기록', kind: 'hw', emoji: '📝', done: '💯', proof: 'none', type: 'hw', date: today, month: M, created: 2, order: 51 });
+    tw.T.go('boards'); tw.T.render(); await tick(120);
+    const hwBoards = Object.keys(db.data.boards).filter((k) => db.data.boards[k].type === 'hw' && !db.data.boards[k].archived && db.data.boards[k].kind === 'hw');
+    const cat = tw.document.querySelector('#p-boards .tabs.cats .tab[data-c="t:hw"]');
+    ok(cat && !tw.document.querySelector('#p-boards .tabs.cats .tab[data-b="' + ids[0] + '"]'), '선생님: 윗줄에는 과제 제출 묶음 하나 (▾)');
+    cat.click(); await tick(80);
+    const subB = () => Array.from(tw.document.querySelectorAll('#p-boards .tabs.sub .tab[data-b]')).map((t) => t.dataset.b);
+    ok(subB().length === hwBoards.length && ids.every((k) => subB().includes(k)), '선생님: 묶음을 누르면 아랫줄에 그 종류 보드가 모두');
+    tw.T.openBoard(ids[1]); await tick(80);
+    const before = subB().indexOf(ids[1]);
+    click(tw, '#mvL'); await tick(80);
+    ok(subB().indexOf(ids[1]) === before - 1 && tw.document.querySelector('#p-boards .tabs.cats .tab[data-c="t:hw"]'), '선생님: ◀ 는 묶음 안에서 순서만 바꿈');
+    await tick(80);
+    const scat = sw.document.querySelector('#tabs .tab[data-c="t:hw"]');
+    ok(scat && /과제 제출/.test(scat.textContent) && !sw.document.querySelector('#tabs .tab[data-t="' + ids[0] + '"]'), '학생: 윗줄에 과제 제출 묶음 하나');
+    scat.click(); await tick(60);
+    const sub = sw.document.getElementById('subtabs');
+    ok(sub && !sub.hidden && sub.querySelector('.tab[data-t="' + ids[0] + '"]') && sub.querySelector('.tab[data-t="' + ids[1] + '"]'), '학생: 묶음을 누르면 아랫줄에 보드들');
+    click(sw, '#subtabs .tab[data-t="' + ids[0] + '"]'); await tick(60);
+    ok(/수학 익힘책/.test(sw.document.getElementById('view').textContent), '학생: 아랫줄 보드를 누르면 그 보드');
+    click(sw, '#tabs .tab[data-t="team"]'); await tick(60);
+    ok(sw.document.getElementById('subtabs').hidden, '학생: 다른 탭으로 가면 아랫줄 숨김');
+    sw.document.querySelector('#tabs .tab[data-c="t:hw"]').click(); await tick(60);
+    ok(sw.document.querySelector('#subtabs .tab.on[data-t="' + ids[0] + '"]'), '학생: 묶음을 다시 누르면 마지막에 보던 보드');
   }
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)

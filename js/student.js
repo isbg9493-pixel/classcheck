@@ -132,7 +132,7 @@
     stopAll();
     app().innerHTML =
       '<header class="s-bar"><div class="who" id="who"></div><button class="btn ghost sm" id="out">로그아웃</button></header>' +
-      '<nav class="hub" id="hub"></nav><div class="tabs-wrap stu"><button type="button" class="tabs-arrow" id="tabL" title="앞쪽">◀</button><nav class="tabs" id="tabs"></nav><button type="button" class="tabs-arrow" id="tabR" title="뒤쪽">▶</button></div><section id="view"></section>';
+      '<nav class="hub" id="hub"></nav><div class="tabs-wrap stu"><button type="button" class="tabs-arrow" id="tabL" title="앞쪽">◀</button><nav class="tabs" id="tabs"></nav><button type="button" class="tabs-arrow" id="tabR" title="뒤쪽">▶</button></div><nav class="tabs sub" id="subtabs" hidden></nav><section id="view"></section>';
     // 🖱 PC(마우스): 탭 줄 양 끝 ◀ ▶ 로 한 화면씩 넘기기 (아이패드·휴대폰은 CSS 가 숨기고 손가락 밀기 그대로)
     {
       const x = $('tabs'), w = x.parentNode, L = $('tabL'), Rb = $('tabR');
@@ -156,6 +156,7 @@
       renderAll();
     }));
     S.offs.push(FB.on('boards', (v) => { S.boards = v || {}; syncChecks(); renderAll(); }));
+    S.offs.push(FB.on('types', (v) => { S.types = v || {}; renderAll(); }, () => {}));   // 묶음 탭 이름(체크 종류) — 못 읽어도 보드 이름으로 대신
     S.offs.push(FB.on('months', (v) => { S.months = v || {}; renderAll(); }));
     S.offs.push(FB.on('pub', (v) => { S.pub = v || {}; renderAll(); }));
     // MKL 학급 은행: 앱 상한·상점·재고·반 목표 + 내 장부·내 오늘 적립·내 구매 신청
@@ -222,12 +223,35 @@
     if (S.tab === 'memos' && !oldMemos) S.tab = null;
     if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
-    $('tabs').innerHTML = bs.map((b) => '<button class="tab' + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' +
-      esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>').join('') +
+    // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 같은 종류 보드가 여럿이면 아랫줄에 그 보드들
+    const boardTab = (b, cls) => '<button class="tab' + (cls || '') + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' + esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>';
+    const groups = boardGroups(bs, S.types);
+    const curG = groups.find((g) => g.boards.some((b) => b.bid === S.tab));
+    S.catSel = S.catSel || {};
+    if (curG) S.catSel[curG.key] = S.tab;
+    $('tabs').innerHTML = groups.map((g) => {
+      if (g.boards.length === 1) return boardTab(g.boards[0]);
+      const n = g.boards.filter((b) => !isDone(b) && !b.closed).length;   // 아직 할 보드 수
+      return '<button class="tab cat' + (g === curG ? ' on' : '') + (n ? '' : ' done') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
+        (n ? '<span class="cnt left">' + n + '</span>' : '') + '<span class="caret">▾</span></button>';
+    }).join('') +
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
       '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' +
       (oldMemos ? '<button class="tab old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
-    $('tabs').querySelectorAll('.tab').forEach((t) => { t.onclick = () => { S.tab = t.dataset.t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); }; });
+    const sub = $('subtabs');
+    if (sub) {
+      const many = curG && curG.boards.length > 1;
+      sub.hidden = !many;
+      sub.innerHTML = many ? curG.boards.map((b) => boardTab(b, ' subt')).join('') : '';
+    }
+    const pick = (t) => { S.tab = t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); };
+    document.querySelectorAll('#tabs .tab[data-t], #subtabs .tab[data-t]').forEach((t) => { t.onclick = () => pick(t.dataset.t); });
+    // 묶음을 누르면: 그 묶음에서 마지막에 본 보드 → 없으면 아직 안 한 첫 보드 → 첫 보드
+    $('tabs').querySelectorAll('.tab[data-c]').forEach((t) => { t.onclick = () => {
+      const g = groups.find((x) => x.key === t.dataset.c); if (!g) return;
+      const b = g.boards.find((x) => x.bid === S.catSel[g.key]) || g.boards.find((x) => !isDone(x) && !x.closed) || g.boards[0];
+      pick(b.bid);
+    }; });
     // 고른 탭이 보이게 '탭 줄만' 옆으로 민다 (scrollIntoView 는 화면 전체를 위로 끌어올려서 퀴즈를 풀다가 맨 위로 튀었음)
     const tabsEl = $('tabs'), on = tabsEl.querySelector('.tab.on');
     if (on && S.lastTab !== S.tab) tabsEl.scrollLeft = Math.max(0, on.offsetLeft - tabsEl.offsetLeft - (tabsEl.clientWidth - on.offsetWidth) / 2);
