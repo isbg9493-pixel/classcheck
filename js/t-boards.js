@@ -14,7 +14,7 @@
 (function () {
   'use strict';
   const ICONS = ['🐄', '🥛', '🍱', '😋', '🍽️', '✨', '📝', '💯', '📄', '📨', '📘', '📚', '✏️', '🧮', '🎨', '🔬', '🎵', '⚽', '🪥', '😁', '💌', '🗓️', '⭐', '🌟', '✅', '👍', '🏃', '📖', '🧹', '🌱', '💧', '🎒'];
-  let sel = store.get('bsel', null), filter = 'all', showArch = false, day = todayStr();
+  let sel = store.get('bsel', null), filter = 'all', showArch = false, day = todayStr(), moreOpen = false;
 
   const list = () => Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]))
     .filter((b) => showArch || !b.archived).sort(boardSort);   // 선생님이 정한 순서 (◀ ▶)
@@ -156,14 +156,16 @@
         '<span class="grow"></span>' +
         (askN ? '<button class="btn sm primary" id="okAll">👀 체크한 ' + askN + '명 모두 확인</button>' : '') +
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
-        '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
+        '<button class="btn sm" id="edit">✏️ 수정</button></div>' +
+        // ⚙️ 가끔 쓰는 단추는 접어 둔다 (순서·해당 없음·모둠 점수·마감·보관·지우기) — 펼친 상태는 다시 그려도 그대로
+        '<details class="b-more noprint" id="bMore"' + (moreOpen ? ' open' : '') + '><summary>⚙️ 보드 관리' + (skipN ? ' · 🙅 ' + skipN + '명' : '') + (b.noScore ? ' · 점수 빠짐' : '') + (b.closed ? ' · 마감' : '') + '</summary><div class="row">' +
+        '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
         '<button class="btn sm" id="skipB" title="이 보드를 안 해도 되는 학생 (도움반·우유 안 먹는 학생 등)">🙅 해당 없음' + (skipN ? ' ' + skipN + '명' : '') + '</button>' +
         '<button class="btn sm' + (b.noScore ? ' off' : '') + '" id="scoreB" title="모둠 점수에 넣을지 (체크·MKL 은 그대로)">' + (b.noScore ? '⬜ 모둠 점수 빠짐' : '🏆 모둠 점수') + '</button>' +
         '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
-        '<button class="btn sm" id="edit">✏️ 수정</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
-        '<button class="btn sm ghost" id="del">🗑</button></div>' +
+        '<button class="btn sm ghost" id="del">🗑 지우기</button></div></details>' +
         '<p class="hint small muted">' + (dual ? '👀 <b>선생님 확인이 있어야</b> 인정돼요(학생 체크만으로는 안 돼요). 학생 칸을 누르면 확인(통과)하거나 풀어요 — 학생이 체크를 깜빡해도 선생님이 누르면 통과. 🙋 = 학생이 체크하고 확인을 기다려요.'
           : '학생 칸을 누르면 선생님이 대신 체크하거나 취소해요.') + (items ? ' 숫자 칸은 통신문 항목별 체크예요.' : '') + (useProof ? ' 📎를 누르면 증빙을 봐요.' : '') + '</p>' +
         '<div class="stu-grid">' + cards + '</div></div>' +
@@ -187,6 +189,7 @@
         SFX.play(b.sound);
       };
       $('big').onclick = () => bigTodo(b);
+      $('bMore').addEventListener('toggle', () => { moreOpen = $('bMore').open; });
       $('skipB').onclick = () => skipPicker(b);
       $('scoreB').onclick = () => T.upd('', { ['boards/' + b.bid + '/noScore']: b.noScore ? null : true }, b.noScore ? '모둠 점수에 넣었어요.' : '모둠 점수에서 뺐어요. (체크·MKL 은 그대로)');
       // 순서 바꾸기: 지금 보이는 순서대로 0,1,2… 를 다시 매겨 저장 (학생 화면 탭도 같은 순서)

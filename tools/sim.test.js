@@ -206,7 +206,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1076,6 +1076,26 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(sc().max === before.max, '채울 칸도 원래대로');
   }
 
+  // ㉕ 🏠 오늘 한눈에 (교사 첫 화면)
+  {
+    ok(tw.document.querySelector('#nav button[data-p="home"]') != null && tw.T.pages.home, '오늘 한눈에 메뉴·화면이 있음');
+    tw.T.go('home'); await tick(80);
+    const H = tw.document.getElementById('p-home');
+    ok(H.querySelectorAll('.h-tile').length === 4, '숫자 4칸 (출석·체크·1등·목표)');
+    ok(H.querySelectorAll('.h-board').length >= 1, '보드 카드가 보임');
+    const hb = H.querySelector('.h-board'); const bid0 = hb.dataset.b;
+    hb.click(); await tick(80);
+    ok(tw.T.page === 'boards' && tw.document.querySelector('#p-boards .tab.on[data-b="' + bid0 + '"], #p-boards .tabs.sub .tab.on[data-b="' + bid0 + '"]') != null, '보드 카드를 누르면 그 보드가 열림');
+    tw.T.go('home'); await tick(60);
+    tw.document.querySelector('#p-home .h-tile[data-go="att"]').click(); await tick(60);
+    ok(tw.T.page === 'att', '출석 칸 → 출석부');
+    tw.document.getElementById('navMore').click(); await tick(40);
+    ok(tw.document.querySelectorAll('.modal.more-menu [data-mp]').length === 4, '더보기: 명단·자리·MKL·설정');
+    tw.document.querySelector('.modal.more-menu [data-mp="bank"]').click(); await tick(60);
+    ok(tw.T.page === 'bank' && !tw.document.querySelector('.modal.more-menu'), '더보기 → MKL');
+    tw.T.go('home'); await tick(40);
+  }
+
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {
     const fs = require('fs'), dir = process.env.DUMP; fs.mkdirSync(dir, { recursive: true });
@@ -1083,7 +1103,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       const h = '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/');
       fs.writeFileSync(path.join(dir, name + '.html'), h);
     };
-    for (const pg of ['boards', 'score', 'att', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
+    for (const pg of ['home', 'boards', 'score', 'att', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
     if (typeof hw !== 'undefined') { tw.T.go('boards'); tw.T.openBoard(hw); await tick(60); const sb0 = tw.document.getElementById('skipB'); if (sb0) { sb0.click(); await tick(40); save(tw, 't-skip-modal'); tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove()); } }
     tw.T.go('att'); await tick(60); const dv = tw.document.querySelector('#p-att .seg [data-v="day"]'); if (dv) { dv.click(); await tick(80); } save(tw, 't-att-day');
     const st0 = tw.document.querySelector('#p-att .att-stu'); if (st0) { st0.click(); await tick(40); save(tw, 't-att-modal'); const bgm = tw.document.querySelector('.modal-bg'); if (bgm) bgm.remove(); }

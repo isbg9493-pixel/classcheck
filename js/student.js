@@ -605,7 +605,10 @@
     if (S.pub[m]) res += list('🗓️ ' + esc(monthLabel(m)) + ' 누적', S.pub[m]);
     if (res) res += '<p class="muted small">체크 점수(만점 10점) + 선생님 보너스예요.</p>';
     else res = '<div class="secret"><b>🔒</b><p>모둠 점수는 <b>선생님이 발표할 때</b> 볼 수 있어요.<br>모둠 친구들과 함께 오늘 체크를 모두 채워 봐요!</p></div>';
-    $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' +
+    // 🎯 반 전체 목표를 맨 위에 — 모둠끼리 겨루기보다 '우리 반이 함께' 채우는 것을 먼저 보여 준다
+    const gl = (S.bank || {}).goal;
+    const goalTop = gl && gl.title ? '<div class="team-goal"><b>🎯 우리 반 목표: ' + esc(gl.title) + '</b><div class="gauge"><i style="width:' + Math.min(100, Math.round(((gl.now || 0) / (gl.target || 1)) * 100)) + '%"></i></div><span class="small muted">모두 함께 ' + (gl.now || 0) + ' / ' + gl.target + ' MKL · 체크를 채우면 반 목표도 올라가요</span></div>' : '';
+    $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' + goalTop +
       (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2><div class="mates">' + mates + '</div>'
         : '<p class="muted">' + esc(monthLabel(m)) + ' 모둠이 아직 정해지지 않았어요.</p>') +
       res + '</div>';

@@ -331,3 +331,88 @@ textarea#bmL{min-height:140px}
 .chip.sb.on{background:#e2f6ea;color:#0d6b40;border-color:#9fdcb8}
 .chip.sb.off{background:#f1efe9;color:#8b8577;text-decoration:line-through}
 @media (max-width:560px){ .skip-grid{grid-template-columns:repeat(2,1fr)} }
+
+/* 🏠 오늘 한눈에 (2026-12-10) */
+.t-nav .more{display:none}
+.h-hello{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.h-hello h2{font-size:28px;margin:0}
+.h-hello p{margin:2px 0 0}
+.h-quick{display:flex;gap:8px;flex-wrap:wrap}
+.h-alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.h-alert{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-left:6px solid var(--sub);border-radius:14px;padding:10px 14px;min-height:56px;color:var(--ink)}
+.h-alert i{font-style:normal;font-size:24px}
+.h-alert span{flex:1;min-width:0}
+.h-alert b{display:block;font-size:16px}
+.h-alert small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-alert em{font-style:normal;font-size:22px;color:var(--sub)}
+.h-alert.pri{border-left-color:var(--pri);background:var(--pri-soft)}
+.h-alert.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.h-alert.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.h-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.h-tile{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;min-height:118px;color:var(--ink)}
+.h-tile small{font-size:13px;color:var(--sub);font-weight:700}
+.h-tile b{font-size:36px;line-height:1.1;font-weight:900}
+.h-tile b em{font-style:normal;font-size:17px;color:var(--sub);font-weight:700;margin-left:2px}
+.h-tile b.txt{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-tile span{font-size:13px;color:var(--sub);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.h-tile .bar{margin:2px 0}
+.h-sub{margin:20px 0 10px}
+.h-boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.h-board{display:flex;flex-direction:column;gap:8px;text-align:left;background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;color:var(--ink);border:2px solid transparent}
+.h-board.all{background:var(--ok-soft);border-color:var(--ok)}
+.hb-top{display:flex;align-items:center;gap:8px}
+.hb-top i{font-style:normal;font-size:24px}
+.hb-top b{font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-top em{font-style:normal;font-weight:900;font-size:18px}
+.hb-names{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:24px}
+.hb-names small{color:var(--sub);font-size:12px;margin-right:2px}
+.hb-names span{font-size:13px;font-weight:700;background:var(--paper2);border-radius:99px;padding:2px 9px}
+.hb-names span.ask{background:var(--pri-soft);color:#1d45b8}
+.hb-names span.more{background:transparent;color:var(--sub)}
+.hb-names span.okk{background:transparent;color:#0d6b40;font-size:14px}
+.h-apps{display:flex;gap:10px;flex-wrap:wrap}
+.h-app{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:10px 16px;min-height:48px;text-decoration:none;color:var(--ink);font-weight:700}
+.h-app i{font-style:normal;font-size:22px}
+.h-app::after{content:'↗';font-size:12px;color:var(--sub)}
+.m-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.m-item{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border-radius:14px;background:var(--paper2);color:var(--ink);font-weight:700;font-size:16px;text-decoration:none;text-align:left}
+.m-item i{font-style:normal;font-size:24px}
+.m-item.on{background:var(--ink);color:#fff}
+/* 메뉴가 늘어서: 아이패드·작은 노트북에서는 다른 앱 바로가기를 메뉴에서 숨김(🏠 오늘 화면 아래에 있음) */
+@media (max-width:1180px) and (min-width:561px){ .t-nav a.ext,.t-nav .ext-sep{display:none} }
+@media (max-width:900px){ .h-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+/* 📱 휴대폰: 메뉴를 화면 아래 5칸으로 (오늘·체크보드·점수·출석·더보기) — 엄지로 누르기 쉽게, 위쪽은 반 이름과 기준 달만 */
+@media (max-width:560px){
+  .t-head{padding:8px 10px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--paper)}   /* backdrop-filter 가 있으면 아래 고정 메뉴가 머리 줄 안에 갇힘 */
+  .t-nav{position:fixed;left:0;right:0;bottom:0;z-index:60;order:0;flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.97);backdrop-filter:blur(8px);border-top:1px solid var(--line);overflow:visible;scroll-snap-type:none}
+  .t-nav button{width:auto;min-height:54px;border:0;background:transparent;border-radius:12px;font-size:11.5px;color:var(--sub);padding:4px 2px}
+  .t-nav button i{font-size:22px}
+  .t-nav button.on{background:var(--pri-soft);color:var(--pri);border:0}
+  .t-nav button[data-p="roster"],.t-nav button[data-p="seats"],.t-nav button[data-p="bank"],.t-nav button[data-p="settings"],.t-nav a.ext,.t-nav .ext-sep{display:none}
+  .t-nav .more{display:flex}
+  .t-main{padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .h-hello{margin-bottom:10px}
+  .h-hello h2{font-size:22px}
+  .h-quick{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .h-quick .btn{width:100%;padding:8px 6px;font-size:13.5px}
+  .h-tiles{gap:8px}
+  .h-tile{padding:12px;min-height:104px;border-radius:16px}
+  .h-tile b{font-size:30px}
+  .h-tile b.txt{font-size:20px}
+  .h-boards{grid-template-columns:1fr;gap:8px}
+  .h-board{padding:12px;border-radius:16px}
+  .h-alert{padding:10px 12px;gap:10px}
+  .h-alert b{font-size:15px}
+  .h-app{flex:1 1 calc(50% - 10px);padding:8px 12px}
+}
+
+/* ⚙️ 보드 관리(접어 두는 단추들) */
+.b-more{margin:4px 0 12px;border:1.5px dashed var(--line);border-radius:12px;padding:0 10px}
+.b-more summary{cursor:pointer;padding:8px 2px;font-size:14px;font-weight:700;color:var(--sub);list-style:none;user-select:none}
+.b-more summary::-webkit-details-marker{display:none}
+.b-more summary::after{content:' ▾'}
+.b-more[open] summary::after{content:' ▴'}
+.b-more .row{padding:2px 0 10px}

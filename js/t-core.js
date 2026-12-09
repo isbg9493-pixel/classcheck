@@ -3,7 +3,7 @@
  *
  *  - 교사 비밀번호 로그인 (처음이면 비밀번호 정하기)
  *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL), att(📋 출석부), skip(🙅 해당 없는 학생) → T.d
- *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기
+ *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기 — 첫 화면은 🏠 오늘 한눈에(t-home.js). 휴대폰은 메뉴가 아래 5칸(오늘·체크보드·점수·출석·더보기)
  *  - 각 페이지 파일(t-boards.js …)은 T.pages[이름] = { render(el) } 만 만들면 된다.
  *    데이터가 바뀌면 지금 보이는 페이지의 render가 다시 불린다.
  *
@@ -13,7 +13,7 @@
 (function () {
   'use strict';
   const T = window.T = {
-    FB: null, d: {}, M: monthKey(), page: store.get('tpage', 'boards'), pages: {},
+    FB: null, d: {}, M: monthKey(), page: 'home', pages: {},   // 들어오면 늘 🏠 오늘 한눈에부터
     /** 바뀐 데이터를 Firebase에 쓸 때 쓰는 도우미 (실패하면 알림) */
     save(p, v, okMsg) {
       return T.FB.set(p, v).then(() => { if (okMsg) toast(okMsg); }, (e) => { console.error(e); toast('저장하지 못했어요: ' + (e.code || e.message)); throw e; });
@@ -264,13 +264,16 @@
       T.M = v; T.FB.set('meta/month', v).catch(() => {});
       T.render();
     };
-    $('nav').querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.p); });
+    $('nav').querySelectorAll('button[data-p]').forEach((b) => { b.onclick = () => go(b.dataset.p); });
+    if ($('navMore')) $('navMore').onclick = () => T.moreMenu && T.moreMenu();
     go(T.pages[T.page] ? T.page : 'boards');
   }
   function go(p) {
     T.page = p; store.set('tpage', p);
     T.scrollable($('nav'), true);   // 위 메뉴 줄도 PC 에서 휠·끌기로 넘기기 (한 번만 붙음)
-    $('nav').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+    $('nav').querySelectorAll('button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+    if ($('navMore')) $('navMore').classList.toggle('on', ['roster', 'seats', 'bank', 'settings'].includes(p));   // 휴대폰: 더보기 안의 메뉴를 보고 있으면 더보기에 불
+    if (window.scrollY) window.scrollTo(0, 0);
     // 휴대폰: 고른 메뉴가 보이게 메뉴 줄만 옆으로 민다(화면 전체는 움직이지 않게)
     const nav = $('nav'), on = nav.querySelector('button.on');
     if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
