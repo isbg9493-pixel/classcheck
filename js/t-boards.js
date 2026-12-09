@@ -23,6 +23,9 @@
   const catSel = {};   // 묶음별로 마지막에 본 보드 (묶음 탭을 다시 누르면 거기로)
   T.openBoard = (bid) => { sel = bid; store.set('bsel', sel); T.render(); };   // 묶음 안 보드도 바로 열기
   const seenDone = {};   // 칸별로 지난번에 다 됐었는지 (완료 아이콘 효과를 방금 바뀐 칸에만 주려고)
+  /** 🙅 이 보드가 해당 없는 학생인가 / 이 보드를 해야 하는 학생들 */
+  const skipOf = (b, sid) => isSkip(T.d.skip, b.bid, sid);
+  const needOf = (b, st) => st.filter((s) => !skipOf(b, s.sid));
   const doneOf = (b, sid) => { const c = cellScore(b, chk(b, sid), b.daily ? day : null); return c.max > 0 && c.got === c.max; };
   const kindLabel = (k) => (k === 'notice' ? '항목별' : k === 'memo' ? '📢 알림장 퀴즈' : '한 번 체크');
   const OX = ['⭕ 맞아요', '❌ 아니에요'];   // O·X 문제의 보기 (알림장 퀴즈)
@@ -57,16 +60,16 @@
       if (!bs.some((b) => b.bid === sel)) sel = bs.length ? bs[0].bid : null;
       // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 아랫줄 = 고른 묶음 안의 보드 (보드가 하나뿐인 묶음은 바로 그 보드)
       const boardTab = (b, cls) => {
-        const n = st.filter((s) => doneOf(b, s.sid)).length;
+        const nd = needOf(b, st), n = nd.filter((s) => doneOf(b, s.sid)).length;
         return '<button class="tab' + (cls || '') + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
-          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + st.length + '</span>' + (b.closed ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
+          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + nd.length + '</span>' + (b.closed ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
       };
       const groups = boardGroups(bs, T.d.types);
       const curG = groups.find((g) => g.boards.some((b) => b.bid === sel));
       if (curG) catSel[curG.key] = sel;
       const tabs = '<nav class="tabs cats">' + groups.map((g) => {
         if (g.boards.length === 1) return boardTab(g.boards[0]);
-        const left = g.boards.filter((b) => st.some((s) => !doneOf(b, s.sid))).length;   // 아직 다 안 된 보드 수
+        const left = g.boards.filter((b) => needOf(b, st).some((s) => !doneOf(b, s.sid))).length;   // 아직 다 안 된 보드 수
         return '<button class="tab cat' + (g === curG ? ' on' : '') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
           '<span class="cnt' + (left ? ' left' : '') + '" title="' + (left ? '아직 다 안 된 보드 ' + left + '개' : '모두 완료') + '">' + g.boards.length + '개</span><span class="caret">▾</span></button>';
       }).join('') + '<button class="tab add" id="addB">＋ 새 체크보드</button><button class="tab add memo-add" id="addM">📢 알림장 올리기</button></nav>' +
@@ -89,15 +92,16 @@
       }
       const b = bs.find((x) => x.bid === sel);
       const items = boardItems(b);
-      const total = st.length, done = st.filter((s) => doneOf(b, s.sid)).length;
+      const nd = needOf(b, st), skipN = st.length - nd.length;
+      const total = nd.length, done = nd.filter((s) => doneOf(b, s.sid)).length;
       const useProof = b.proof && b.proof !== 'none';
       const itemStat = items ? '<div class="row item-stat">' + items.map((k, n) => {
-        const c = st.filter((s) => ((chk(b, s.sid) || {}).i || {})[k]).length;
+        const c = nd.filter((s) => ((chk(b, s.sid) || {}).i || {})[k]).length;
         return '<span class="chip ' + (c === total ? 'ok' : '') + '">' + '①②③④⑤'[n] + ' ' + esc(b.items[k]) + ' ' + c + '/' + total + '</span>';
       }).join('') + '</div>' : '';
       let memoStat = '';
       if (b.kind === 'memo') {
-        const passN = st.map((s) => chk(b, s.sid)).filter((c) => c && c.d === true && c.by === 's' && c.n);
+        const passN = nd.map((s) => chk(b, s.sid)).filter((c) => c && c.d === true && c.by === 's' && c.n);
         const first = passN.filter((c) => c.n === 1).length, avg = passN.length ? (passN.reduce((t, c) => t + c.n, 0) / passN.length) : 0;
         const qz = memoQuiz(b), key = (T.d.quizKey || {})[b.bid] || {};
         memoStat = '<div class="memo-prev"><p class="memo-text">' + esc(b.memo || '') + '</p>' +
@@ -105,11 +109,13 @@
           '<p class="small"><b>✅ 한 번에 통과 ' + first + '명</b> · 통과 ' + passN.length + '명 평균 ' + (avg ? avg.toFixed(1) : '-') + '번째' + (!Object.keys(key).length ? ' · <b class="closed">⚠️ 정답이 없어요. ✏️ 수정에서 정답을 골라 주세요</b>' : '') + '</p></div>';
       }
       const dual = isDual(b);
-      const askN = dual ? st.filter((s) => { const c = chk(b, s.sid) || {}; return c.d === true && !doneOf(b, s.sid); }).length : 0;
+      const askN = dual ? nd.filter((s) => { const c = chk(b, s.sid) || {}; return c.d === true && !doneOf(b, s.sid); }).length : 0;
       const proofN = useProof ? st.filter((s) => ((T.d.proofs || {})[b.bid] || {})[s.sid]).length : 0;
 
-      const shown = st.filter((s) => filter === 'all' || !doneOf(b, s.sid));
+      const shown = st.filter((s) => filter === 'all' || (!skipOf(b, s.sid) && !doneOf(b, s.sid)));
       const cards = shown.map((s) => {
+        // 🙅 해당 없는 학생: 흐리게, 체크 칸 없음 (누르면 안내만)
+        if (skipOf(b, s.sid)) return '<div class="stu skip" data-s="' + s.sid + '" data-skip="1"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span><em class="by skip">🙅 해당 없음</em></div>';
         const c = chk(b, s.sid) || {};
         const dn = doneOf(b, s.sid);
         // ✨ 방금 체크된 칸만 '톡' (다른 학생이 체크해 화면이 다시 그려질 때 모든 칸이 깜빡이지 않게)
@@ -152,6 +158,8 @@
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
         '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
+        '<button class="btn sm" id="skipB" title="이 보드를 안 해도 되는 학생 (도움반·우유 안 먹는 학생 등)">🙅 해당 없음' + (skipN ? ' ' + skipN + '명' : '') + '</button>' +
+        '<button class="btn sm' + (b.noScore ? ' off' : '') + '" id="scoreB" title="모둠 점수에 넣을지 (체크·MKL 은 그대로)">' + (b.noScore ? '⬜ 모둠 점수 빠짐' : '🏆 모둠 점수') + '</button>' +
         '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
         '<button class="btn sm" id="edit">✏️ 수정</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
@@ -175,10 +183,12 @@
       if ($('pfAll')) $('pfAll').onclick = () => proofGallery(b);
       // 👀 학생이 체크하고 기다리는 학생을 한 번에 확인 (점심시간에 줄 서서 확인할 때)
       if ($('okAll')) $('okAll').onclick = () => {
-        st.forEach((s) => { const c = chk(b, s.sid) || {}; if (c.d === true && !doneOf(b, s.sid)) confirmT(b, s.sid, true); });
+        nd.forEach((s) => { const c = chk(b, s.sid) || {}; if (c.d === true && !doneOf(b, s.sid)) confirmT(b, s.sid, true); });
         SFX.play(b.sound);
       };
       $('big').onclick = () => bigTodo(b);
+      $('skipB').onclick = () => skipPicker(b);
+      $('scoreB').onclick = () => T.upd('', { ['boards/' + b.bid + '/noScore']: b.noScore ? null : true }, b.noScore ? '모둠 점수에 넣었어요.' : '모둠 점수에서 뺐어요. (체크·MKL 은 그대로)');
       // 순서 바꾸기: 지금 보이는 순서대로 0,1,2… 를 다시 매겨 저장 (학생 화면 탭도 같은 순서)
       // 🗂️ 묶음이 있으니: 같은 묶음 안에서는 보드끼리 자리를 바꾸고, 묶음 끝에서 더 누르면 묶음째로 옆 묶음과 바꾼다
       const gi = groups.indexOf(curG), gk = curG.boards.indexOf(b);
@@ -198,13 +208,14 @@
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
         if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
-        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null }, '지웠어요.');
+        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null, ['skip/' + b.bid]: null }, '지웠어요.');
       };
       el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
       // 학생 칸 누르기
       el.querySelectorAll('.stu').forEach((card) => {
         card.onclick = (e) => {
           if (e.target.closest('.pill') || e.target.closest('.pf-badge')) return;
+          if (card.dataset.skip) return toast('이 보드는 해당 없는 학생이에요. 바꾸려면 🙅 해당 없음 단추를 눌러요.');
           const sid = card.dataset.s, c = chk(b, sid) || {};
           if (items) {
             const all = items.every((k) => (c.i || {})[k]);
@@ -318,9 +329,38 @@
     void grid;
   }
 
+  /**
+   * 🙅 해당 없는 학생 고르기 (보드 머리 단추) — skip/{bid}/{sid} = true
+   * 해당 없는 학생은 이 보드를 안 해도 되고, 채울 칸·모둠 점수·학생 화면 탭에서 빠진다. 다른 학생은 이 목록을 못 본다(교사·본인만)
+   */
+  function skipPicker(b) {
+    const sel0 = Object.assign({}, (T.d.skip || {})[b.bid] || {});
+    const m = T.modal('<h3>🙅 해당 없는 학생 <small class="muted">' + esc(b.emoji || '') + ' ' + esc(b.title) + '</small></h3>' +
+      '<p class="small muted">고른 학생은 이 보드를 안 해도 돼요. 채울 칸·모둠 점수에서 빠지고, 그 학생 화면에는 이 보드가 안 보여요. (다른 학생은 이 목록을 볼 수 없어요)</p>' +
+      skipGridHTML(sel0) +
+      (T.skipDenied ? '<p class="small warn-text">⚠️ 보안 규칙을 새로 게시해야 저장돼요. (설정 → 규칙 복사)</p>' : '') +
+      '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>', 'wide');
+    wireSkipGrid(m, sel0);
+    m.querySelector('#ok').onclick = async () => {
+      const v = {}; Object.keys(sel0).forEach((k) => { if (sel0[k]) v[k] = true; });
+      await T.upd('', { ['skip/' + b.bid]: Object.keys(v).length ? v : null }, Object.keys(v).length ? '해당 없음 ' + Object.keys(v).length + '명 저장했어요.' : '해당 없는 학생이 없어요. 모두 해요.');
+      m.close();
+    };
+  }
+  /** 학생 칩 격자 (편집 창·고르는 창 함께 씀) */
+  function skipGridHTML(sel0) {
+    return '<div class="skip-grid">' + T.students().map((s) => '<button type="button" class="skip-chip' + (sel0[s.sid] ? ' on' : '') + '" data-ks="' + s.sid + '">' + s.no + ' ' + esc(s.name) + '</button>').join('') + '</div>' +
+      '<p class="small muted skip-cnt"></p>';
+  }
+  function wireSkipGrid(m, sel0) {
+    const cnt = () => { const n = Object.keys(sel0).filter((k) => sel0[k]).length; m.querySelector('.skip-cnt').textContent = n ? '🙅 해당 없음 ' + n + '명' : '모두 해야 해요'; };
+    m.querySelectorAll('[data-ks]').forEach((x) => { x.onclick = () => { const k = x.dataset.ks; sel0[k] = !sel0[k]; x.classList.toggle('on', !!sel0[k]); cnt(); }; });
+    cnt();
+  }
+
   /** 아직 안 한 학생을 TV에 크게 */
   function bigTodo(b) {
-    const todo = T.students().filter((s) => !doneOf(b, s.sid));
+    const todo = needOf(b, T.students()).filter((s) => !doneOf(b, s.sid));
     T.modal('<div class="big-todo"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + (b.daily ? ' <small class="muted">' + esc(day) + '</small>' : '') + '</h2>' +
       (todo.length ? '<p class="muted">아직 체크하지 않은 친구 ' + todo.length + '명</p><div class="todo-names">' + todo.map((s) => '<span>' + s.no + ' ' + esc(s.name) + '</span>').join('') + '</div>'
         : '<p class="all-done pop">' + esc(b.done || '🎉') + ' 모두 했어요!</p>') +
@@ -365,7 +405,7 @@
   function editor(b, tid) {
     const isNew = !b || !b.bid;
     const ty = types();
-    const fromType = (t) => ({ kind: t.kind || 'hw', title: t.name, emoji: t.icon, done: t.done, sound: t.sound, daily: !!t.daily, dual: !!t.dual, proof: t.proof || 'none', type: t.tid,
+    const fromType = (t) => ({ kind: t.kind || 'hw', title: t.name, emoji: t.icon, done: t.done, sound: t.sound, daily: !!t.daily, dual: !!t.dual, proof: t.proof || 'none', type: t.tid, noScore: !!t.noScore,
       items: (t.items ? arr(t.items) : []).reduce((o, v, i) => { o['i' + (i + 1)] = v; return o; }, {}) });
     if (isNew) {
       const t = ty.find((x) => x.tid === tid) || ty.find((x) => x.tid === store.get('lastType')) || ty[0];
@@ -373,6 +413,15 @@
     }
     b = Object.assign({ date: todayStr(), memo: '' }, b);
     let st = { kind: b.kind, daily: !!b.daily, dual: !!b.dual, proof: b.proof || 'none', type: b.type || '' };
+    // 🙅 해당 없는 학생: 고치기면 그 보드 것, 새 보드면 같은 종류의 가장 최근 보드 것을 미리 골라 둔다(도움반 아이들은 대개 같아서)
+    let skipFrom = '';
+    /** 같은 종류의 가장 최근 보드에서 해당 없는 학생 가져오기 */
+    const latestSkip = (type) => {
+      const same = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k])).filter((x) => x.type && x.type === type && (T.d.skip || {})[x.bid])
+        .sort((a, c) => (c.created || 0) - (a.created || 0))[0];
+      return same ? { from: same.title, sel: Object.assign({}, T.d.skip[same.bid]) } : { from: '', sel: {} };
+    };
+    const skipSel = isNew ? (() => { const x = latestSkip(st.type); skipFrom = x.from; return x.sel; })() : Object.assign({}, (T.d.skip || {})[b.bid] || {});
     const itemKeys = Object.keys(b.items || {});
     const m = T.modal(
       '<h3>' + (isNew ? '새 체크보드' : '체크보드 고치기') + '</h3>' +
@@ -397,7 +446,10 @@
         (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로 · 예약이면 게시될 때)</label>' : '') + '</div>' +
       '<div class="field" id="linkBox"><span>🔗 링크 (선택 · 최대 3개 · 학생 화면에 단추로 보이고, 누르면 그 페이지가 새 탭으로 열려요)</span><div id="links"></div><button type="button" class="btn sm ghost" id="addL">＋ 링크 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
+      '<label class="row small"><input type="checkbox" id="inScore"' + (b.noScore ? '' : ' checked') + '> 🏆 모둠 점수에 넣기 (끄면 체크·MKL 만 하고 점수에는 안 들어가요)</label>' +
+      '<details class="field skip-box"' + (Object.keys(skipSel).length ? ' open' : '') + '><summary>🙅 해당 없는 학생 (도움반·우유 안 먹는 학생 등)<span class="skip-from">' + (isNew && skipFrom ? ' — 지난 "' + esc(skipFrom) + '" 보드와 같게 골라 놨어요' : '') + '</span></summary><div class="skip-wrap">' + skipGridHTML(skipSel) + '</div></details>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
+    wireSkipGrid(m, skipSel);
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
     wireSound(m);
     let items = itemKeys.length ? itemKeys.map((k) => ({ k, v: b.items[k] })) : [{ k: null, v: '' }];
@@ -508,6 +560,13 @@
         m.querySelector('#bt').value = f.title; getI1 = iconPicker(m, 'ic1', f.emoji); getI2 = iconPicker(m, 'ic2', f.done);
         m.querySelector('.snd').value = f.sound || 'ding';
         const its = Object.values(f.items); items = its.length ? its.map((v) => ({ k: null, v })) : [{ k: null, v: '' }]; drawItems(); draw();
+        // 🏆 모둠 점수 기본값·🙅 해당 없는 학생도 그 종류 것으로
+        m.querySelector('#inScore').checked = !f.noScore;
+        const ls = latestSkip(t.tid);
+        Object.keys(skipSel).forEach((k) => { delete skipSel[k]; }); Object.assign(skipSel, ls.sel);
+        m.querySelector('.skip-wrap').innerHTML = skipGridHTML(skipSel); wireSkipGrid(m, skipSel);
+        m.querySelector('.skip-from').textContent = ls.from ? ' — 지난 "' + ls.from + '" 보드와 같게 골라 놨어요' : '';
+        m.querySelector('.skip-box').open = !!Object.keys(skipSel).length;
       };
     });
     if (m.querySelector('#tmgr')) m.querySelector('#tmgr').onclick = () => { m.close(); typesManager(); };
@@ -573,7 +632,11 @@
         if (!(await ask('"매일 새로 체크"를 바꾸면 지금까지의 체크 기록이 지워져요. 계속할까요?', '바꾸기', true))) return;
       }
       const bid = isNew ? 'b' + Date.now().toString(36) : b.bid;
+      if (!m.querySelector('#inScore').checked) nb.noScore = true;   // 🏆 모둠 점수에서 빼기
       const up = { ['boards/' + bid]: nb };
+      // 🙅 해당 없는 학생 (교사만 읽는 따로 경로 — 학생은 자기 것만)
+      const sk = {}; Object.keys(skipSel).forEach((k) => { if (skipSel[k]) sk[k] = true; });
+      if (Object.keys(sk).length || !isNew) up['skip/' + bid] = Object.keys(sk).length ? sk : null;
       if (quizKey) up['quizKey/' + bid] = quizKey;
       // 새 알림장을 올리면 지난 알림장은 보관함으로 (학생 탭에 하나만 — 점수 계산에는 그대로 들어감)
       if (isNew && st.kind === 'memo' && m.querySelector('#archOld') && m.querySelector('#archOld').checked) {
@@ -641,6 +704,7 @@
       '<label class="field" id="iBox"><span>기본 항목 (쉼표로 나눠요, 최대 5개)</span><input id="ti" value="' + esc(arr(t.items).join(', ')) + '" placeholder="동의서, 설문"></label>' +
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div><div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>소리</span>' + soundSelect(t.sound) + '</div>' +
+      '<label class="row small"><input type="checkbox" id="tScore"' + (t.noScore ? '' : ' checked') + '> 🏆 이 종류 보드는 모둠 점수에 넣기 (새로 만드는 보드의 기본값)</label>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>', 'wide');
     const g1 = iconPicker(m, 'ic1', t.icon), g2 = iconPicker(m, 'ic2', t.done); wireSound(m);
     const draw = () => {
@@ -663,6 +727,7 @@
       const nt = { name, icon: g1() || '⭐', done: g2() || '✅', sound: m.querySelector('.snd').value, kind: st.kind,
         daily: st.kind === 'hw' && st.daily, proof: st.kind === 'hw' && !st.daily ? st.proof : 'none', order: t.order || (Object.keys(T.d.types || {}).length + 1) };
       if (st.kind === 'hw' && st.dual) nt.dual = true;
+      if (!m.querySelector('#tScore').checked) nt.noScore = true;
       if (st.kind === 'notice') { nt.items = m.querySelector('#ti').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 5); if (!nt.items.length) nt.items = ['회신서']; }
       await T.save('types/' + (tid || 't' + Date.now().toString(36)), nt, '저장했어요.'); m.close(); if (after) after();
     };

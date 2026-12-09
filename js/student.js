@@ -124,7 +124,7 @@
   function stopAll() {
     S.offs.forEach((f) => f && f()); S.offs = [];
     Object.values(S.chkOffs).forEach((f) => f && f()); S.chkOffs = {};
-    S.mine = {}; S.proof = {}; S.proofImg = {}; S.boards = null; S.qtry = {}; S.qa = {}; S.qres = {}; S.qBusy = false;
+    S.mine = {}; S.skip = {}; S.proof = {}; S.proofImg = {}; S.boards = null; S.qtry = {}; S.qa = {}; S.qres = {}; S.qBusy = false;
     S.bank = { apps: {}, shop: {}, sold: {}, goal: null, ledger: {}, daily: {}, orders: {}, season: {} };
   }
 
@@ -179,6 +179,11 @@
   /** 보이는 보드마다 '내 체크'(+ 증빙)를 따로 듣는다 (보드 전체는 못 읽으니까) */
   function syncChecks() {
     const want = {};
+    // 🙅 이 보드가 나에게 해당 없는지 (skip/{bid}/{내 sid} — 선생님이 정함, 남의 것은 못 읽음). 보이는지가 여기에 달려 있어 모든 보드를 듣는다
+    // 규칙이 옛것이라 못 읽으면 해당 있음으로 본다(로그아웃하지 않음)
+    allBoards().filter((b) => !b.archived).forEach((b) => {
+      want['k:' + b.bid] = () => FB.on('skip/' + b.bid + '/' + S.sid, (v) => { const was = !!S.skip[b.bid]; S.skip[b.bid] = v === true; if (was !== S.skip[b.bid]) { syncChecks(); renderAll(); } }, () => {});
+    });
     const shown = visibleBoards().concat(memoList().filter((b) => b.bid === S.memoPick));
     shown.forEach((b) => {
       want['c:' + b.bid] = () => FB.on(chkPath(b), (v) => { S.mine[b.bid] = v || null; renderAll(); syncEarn(); }, lost);
@@ -197,12 +202,12 @@
   const allBoards = () => Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]));
   /** 학생이 볼 수 있는 알림장 전체(보관 포함), 최근 것부터 */
   function memoList() {
-    return allBoards().filter((b) => b.kind === 'memo' && published(b)).sort((a, b) => memoTime(b) - memoTime(a) || String(b.date).localeCompare(String(a.date)));
+    return allBoards().filter((b) => b.kind === 'memo' && published(b) && !S.skip[b.bid]).sort((a, b) => memoTime(b) - memoTime(a) || String(b.date).localeCompare(String(a.date)));
   }
   function visibleBoards() {
     // 📢 알림장은 최신 하나만, 그것도 그날(또는 다음 날 것을 미리 올린) 것만 탭으로 — 날짜가 지나면 탭에서 빠지고 '📅 지난 알림장'으로 본다
     const latest = memoList().find((b) => !b.archived && memoDay(b) >= S.today);
-    return allBoards().filter((b) => !b.archived && published(b) && (b.kind !== 'memo' || (latest && b.bid === latest.bid))).sort(boardSort);   // 선생님이 정한 순서
+    return allBoards().filter((b) => !b.archived && published(b) && !S.skip[b.bid] && (b.kind !== 'memo' || (latest && b.bid === latest.bid))).sort(boardSort);   // 🙅 해당 없는 보드는 안 보임   // 선생님이 정한 순서
   }
   /** 알림장 탭에서 지금 보여 줄 알림장(드롭다운으로 고른 지난 알림장, 없으면 최신) */
   function memoShown(b) {

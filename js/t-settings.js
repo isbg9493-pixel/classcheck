@@ -13,7 +13,7 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc'].indexOf(k) < 0);
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];

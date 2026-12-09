@@ -127,7 +127,7 @@ function makeDB() {
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
-    const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk'].indexOf(k[0]) >= 0 ? k[2] : null);
+    const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
   }
@@ -1000,6 +1000,82 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(Object.keys(db.data.boards[lb].links).length === 1, '링크 지우기');
   }
 
+  // ㉔ 🙅 해당 없는 학생 · 🏆 모둠 점수에 넣을 보드
+  console.log('㉔ 해당 없는 학생 · 모둠 점수 반영 보드');
+  {
+    const stuHas = async (w, bid) => {
+      if (w.document.querySelector('[data-t="' + bid + '"]')) return true;
+      for (const c of [...w.document.querySelectorAll('#tabs .tab[data-c]')]) { c.click(); await tick(30); if (w.document.querySelector('[data-t="' + bid + '"]')) return true; }
+      return false;
+    };
+    const B = db.data.boards[hw], hd = B.date || today;
+    const grp = tw.T.groups(hd.slice(0, 7)), gOf = Object.keys(grp).find((g) => grp[g].members.s01);
+    const sc = () => tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[hd], hd, db.data.att, db.data.skip).find((r) => r.gid === gOf);
+    const before = sc();
+    ok(await stuHas(sw, hw), '처음엔 학생 화면에 그 보드가 있음');
+    tw.T.go('boards'); tw.T.openBoard(hw); await tick(80);
+    const nAct = Object.keys(db.data.roster).filter((k) => db.data.roster[k].active !== false).length;
+    click(tw, '#skipB'); await tick();
+    click(tw, '.modal [data-ks="s01"]'); click(tw, '.modal #ok'); await tick(100);
+    ok(db.data.skip && db.data.skip[hw] && db.data.skip[hw].s01 === true, '🙅 해당 없음 저장 (skip/보드/학생)');
+    tw.T.openBoard(hw); await tick(80);
+    const cell = tw.document.querySelector('#p-boards .stu[data-s="s01"]');
+    ok(cell && cell.classList.contains('skip') && /해당 없음/.test(cell.textContent), '선생님 보드: 해당 없음 칸');
+    ok(new RegExp('/' + (nAct - 1) + '<small').test(tw.document.querySelector('#p-boards .big-num').innerHTML), '채울 학생 수가 ' + (nAct - 1) + '명으로');
+    const c0 = JSON.stringify(db.data.checks[hw] || {}); cell.click(); await tick(60);
+    ok(JSON.stringify(db.data.checks[hw] || {}) === c0, '해당 없는 칸은 눌러도 체크 안 됨');
+    const after = sc();
+    ok(after && before && after.max === before.max - 1, '모둠 채울 칸이 하나 줄어듦 (' + before.max + ' → ' + after.max + ')');
+    await tick(80);
+    ok(!(await stuHas(sw, hw)), '학생 화면: 해당 없는 보드는 안 보임');
+    let r1 = true; await db.client('stuUID1').get('skip/' + hw + '/s01').catch(() => { r1 = false; });
+    let r2 = false; await db.client('stuUID1').get('skip/' + hw + '/s02').catch(() => { r2 = true; });
+    let r3 = false; await db.client('stuUID1').get('skip').catch(() => { r3 = true; });
+    ok(r1 && r2 && r3, '학생은 자기 것만 읽음 (누가 해당 없는지 친구는 모름)');
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.skip;
+    ok(R && /hosts/.test(R['.write']) && /bind/.test(R.$bid.$sid['.read']), '규칙: skip 쓰기는 교사만, 읽기는 교사·본인');
+    // 새 보드: 같은 종류의 지난 보드 해당 없음을 미리 골라 둠
+    tw.T.boardEditor(null, B.type); await tick();
+    ok(tw.document.querySelector('.modal [data-ks="s01"]').classList.contains('on') && /같게 골라/.test(tw.document.querySelector('.modal .skip-box summary').textContent), '새 보드: 지난 보드와 같게 미리 골라 놓음');
+    tw.document.querySelector('.modal #bt').value = '도움반 빼고 과제';
+    tw.document.querySelector('.modal #inScore').checked = false;
+    click(tw, '.modal #ok'); await tick(100);
+    const nb = Object.keys(db.data.boards).find((k) => db.data.boards[k].title === '도움반 빼고 과제');
+    ok(nb && db.data.boards[nb].noScore === true && db.data.skip[nb] && db.data.skip[nb].s01, '새 보드 저장: 점수 빼기 + 해당 없음');
+    // 🏆 모둠 점수 넣기/빼기 (보드 머리 단추)
+    tw.T.openBoard(hw); await tick(80);
+    click(tw, '#scoreB'); await tick(80);
+    ok(db.data.boards[hw].noScore === true, '🏆 보드 머리: 모둠 점수에서 빼기');
+    const noHw = sc();
+    ok(noHw.max < after.max, '점수 빠진 보드는 채울 칸에서 빠짐 (' + after.max + ' → ' + noHw.max + ')');
+    // 점수 화면 칩으로 다시 넣기
+    tw.T.go('score'); await tick(80);
+    const chip = tw.document.querySelector('#p-score [data-sb="' + hw + '"]');
+    if (chip) { ok(chip.classList.contains('off'), '점수 화면: 빠진 보드는 ⬜'); chip.click(); await tick(80); ok(!db.data.boards[hw].noScore, '점수 화면 칩으로 다시 넣기'); }
+    else { tw.T.upd('', { ['boards/' + hw + '/noScore']: null }); await tick(60); }
+    // 종류 기본값
+    const tid = B.type;
+    if (tid && db.data.types[tid]) {
+      tw.T.typesManager(); await tick();
+      click(tw, '.modal [data-ed="' + tid + '"]'); await tick();
+      tw.document.querySelectorAll('.modal #tScore').forEach((x) => { x.checked = false; });
+      const okb = [...tw.document.querySelectorAll('.modal #ok')].pop(); okb.click(); await tick(100);
+      ok(db.data.types[tid].noScore === true, '체크 종류: 모둠 점수 기본값 끄기');
+      tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+      tw.T.boardEditor(null, tid); await tick();
+      ok(tw.document.querySelector('.modal #inScore').checked === false, '그 종류로 새 보드: 모둠 점수 꺼진 채로');
+      tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+      tw.T.upd('', { ['types/' + tid + '/noScore']: null }); await tick(60);
+    }
+    // 해당 없음 풀기 → 학생에게 다시 보임
+    tw.T.go('boards'); tw.T.openBoard(hw); await tick(80);
+    click(tw, '#skipB'); await tick(); click(tw, '.modal [data-ks="s01"]'); click(tw, '.modal #ok'); await tick(100);
+    ok(!(db.data.skip || {})[hw], '해당 없음 풀기');
+    await tick(80);
+    ok(await stuHas(sw, hw), '학생 화면에 다시 보임');
+    ok(sc().max === before.max, '채울 칸도 원래대로');
+  }
+
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {
     const fs = require('fs'), dir = process.env.DUMP; fs.mkdirSync(dir, { recursive: true });
@@ -1008,6 +1084,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       fs.writeFileSync(path.join(dir, name + '.html'), h);
     };
     for (const pg of ['boards', 'score', 'att', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
+    if (typeof hw !== 'undefined') { tw.T.go('boards'); tw.T.openBoard(hw); await tick(60); const sb0 = tw.document.getElementById('skipB'); if (sb0) { sb0.click(); await tick(40); save(tw, 't-skip-modal'); tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove()); } }
     tw.T.go('att'); await tick(60); const dv = tw.document.querySelector('#p-att .seg [data-v="day"]'); if (dv) { dv.click(); await tick(80); } save(tw, 't-att-day');
     const st0 = tw.document.querySelector('#p-att .att-stu'); if (st0) { st0.click(); await tick(40); save(tw, 't-att-modal'); const bgm = tw.document.querySelector('.modal-bg'); if (bgm) bgm.remove(); }
     tw.T.go('boards'); await tick(60);

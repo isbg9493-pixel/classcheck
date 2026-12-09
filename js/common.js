@@ -152,7 +152,11 @@
    *  - 보통 보드: 보드 날짜의 달이 month일 때만 1번
    *  - 매일 보드: days/{bid}에 기록이 있는 '그 달의 날'마다 1칸 (아무도 체크 안 한 날 = 수업 없는 날로 보고 뺀다)
    */
-  function boardMonthScore(bid, board, sid, checks, days, month) {
+  /** 🙅 이 보드가 해당 없는 학생인가 (skip/{bid}/{sid} = true, 도움반·우유 안 먹는 학생 등) — 채울 칸에서 빠진다 */
+  function isSkip(skip, bid, sid) { return !!(((skip || {})[bid] || {})[sid]); }
+
+  function boardMonthScore(bid, board, sid, checks, days, month, skip) {
+    if (isSkip(skip, bid, sid)) return { got: 0, max: 0 };
     if (board.daily) {
       let got = 0, max = 0;
       const byDay = (days || {})[bid] || {};
@@ -170,13 +174,13 @@
    * 모둠 점수 계산 (교사 기기에서만 한다 — 학생은 남의 체크를 못 읽는다)
    * @returns {Array<{gid,name,members:string[],got,max,rate,rank}>}  rate(0~100) 높은 순
    */
-  function calcScores(boards, checks, groups, roster, month, days) {
+  function calcScores(boards, checks, groups, roster, month, days, skip) {
     const bids = Object.keys(boards || {}).filter((b) => boards[b]);
     const rows = Object.keys(groups || {}).map((gid) => {
       const g = groups[gid] || {};
       const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
       let got = 0, max = 0;
-      sids.forEach((s) => bids.forEach((b) => { const c = boardMonthScore(b, boards[b], s, checks, days, month); got += c.got; max += c.max; }));
+      sids.forEach((s) => bids.forEach((b) => { const c = boardMonthScore(b, boards[b], s, checks, days, month, skip); got += c.got; max += c.max; }));
       return { gid, name: g.name || gid, members: sids.map((s) => roster[s].name), got, max, rate: max ? Math.round((got / max) * 1000) / 10 : 0 };
     });
     rows.sort((a, b) => b.rate - a.rate || b.got - a.got || String(a.name).localeCompare(String(b.name), 'ko'));
@@ -184,9 +188,9 @@
     return rows;
   }
   /** 학생 한 명의 그 달 달성률(%) */
-  function studentRate(boards, checks, days, sid, month) {
+  function studentRate(boards, checks, days, sid, month, skip) {
     let got = 0, max = 0;
-    Object.keys(boards || {}).forEach((b) => { const c = boardMonthScore(b, boards[b], sid, checks, days, month); got += c.got; max += c.max; });
+    Object.keys(boards || {}).forEach((b) => { const c = boardMonthScore(b, boards[b], sid, checks, days, month, skip); got += c.got; max += c.max; });
     return max ? Math.round(got / max * 100) : null;
   }
 
@@ -220,11 +224,17 @@
   /** 결석한 날인가 — 결석이면 그날 모둠 점수 계산(채울 칸·채운 칸)에서 그 학생을 뺀다. 지각·조퇴·결과는 그대로 센다 */
   function absentOn(att, sid, day) { const x = attOf(att, sid, day); return !!x && x.t === 'abs'; }
 
-  /** 학생 한 명의 그날 칸. att 를 주면 결석한 날은 {got:0, max:0, abs:true} (점수 계산에서 빠짐) */
-  function studentDay(boards, checks, days, sid, day, att) {
+  /**
+   * 학생 한 명의 그날 '모둠 점수' 칸.
+   *  - att 를 주면 결석한 날은 {got:0, max:0, abs:true} (점수 계산에서 빠짐)
+   *  - 🏆 boards[b].noScore 인 보드(선생님이 '모둠 점수에 안 넣기'로 정한 것)는 세지 않는다
+   *  - 🙅 skip 에서 해당 없는 학생으로 정한 보드는 그 학생의 채울 칸에서 빠진다
+   */
+  function studentDay(boards, checks, days, sid, day, att, skip) {
     if (att && absentOn(att, sid, day)) return { got: 0, max: 0, abs: true };
     let got = 0, max = 0;
     dayBoards(boards, days, day).forEach((b) => {
+      if (boards[b].noScore || isSkip(skip, b, sid)) return;
       const c = boards[b].daily ? { got: cellScore(boards[b], (((days || {})[b] || {})[day] || {})[sid], day).got, max: 1 } : cellScore(boards[b], ((checks || {})[b] || {})[sid]);
       got += c.got; max += c.max;
     });
@@ -234,18 +244,19 @@
    * 그날 모둠 점수 = 체크 점수(만점 10점: 모둠원이 그날 채운 칸 비율 × 10) + 선생님 보너스
    *  - 체크 점수는 비율이라 모둠 인원이 달라도 공정하다
    *  - 보너스: bonus/{날짜}/{id} = {g: 모둠, pts, why} 또는 {s: 학생, pts, why} → 학생 보너스는 그 학생 모둠에 더한다
+   *  - 🏆 noScore 보드는 빼고, 🙅 해당 없는 학생(skip)의 칸도 뺀다 (studentDay)
    *  - 🤒 결석: att(출석부)를 주면 그날 결석한 학생의 칸은 모둠의 '채울 칸'에서 빠진다 → 결석자가 있는 모둠도 나머지가 다 채우면 10점
    *    (모둠원이 모두 결석이면 체크 점수 0, abs = 결석한 모둠원 수)
    * @param groups 그날이 속한 달의 모둠 (months/{달}/groups)
    */
-  function dayScores(boards, checks, days, groups, roster, bonusDay, day, att) {
+  function dayScores(boards, checks, days, groups, roster, bonusDay, day, att, skip) {
     const gOf = {};
     Object.keys(groups || {}).forEach((g) => Object.keys((groups[g] || {}).members || {}).forEach((s) => { gOf[s] = g; }));
     const rows = Object.keys(groups || {}).map((gid) => {
       const g = groups[gid] || {};
       const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
       let got = 0, max = 0, abs = 0;
-      sids.forEach((s) => { const c = studentDay(boards, checks, days, s, day, att); got += c.got; max += c.max; if (c.abs) abs++; });
+      sids.forEach((s) => { const c = studentDay(boards, checks, days, s, day, att, skip); got += c.got; max += c.max; if (c.abs) abs++; });
       const check = max ? Math.round(got / max * 100) / 10 : 0;
       const bonus = [];
       Object.keys(bonusDay || {}).forEach((id) => { const x = bonusDay[id]; if (x && (x.g === gid || (x.s && gOf[x.s] === gid))) bonus.push(Object.assign({ id }, x)); });
@@ -271,10 +282,10 @@
     return Object.keys(set).sort();
   }
   /** 한 달 누적 = 그 달 하루 점수들의 합 */
-  function monthScores(boards, checks, days, groups, roster, bonus, month, att) {
+  function monthScores(boards, checks, days, groups, roster, bonus, month, att, skip) {
     const dl = scoreDays(boards, days, bonus, month);
     const acc = {};
-    dl.forEach((d) => dayScores(boards, checks, days, groups, roster, (bonus || {})[d], d, att).forEach((r) => {
+    dl.forEach((d) => dayScores(boards, checks, days, groups, roster, (bonus || {})[d], d, att, skip).forEach((r) => {
       const a = acc[r.gid] = acc[r.gid] || { gid: r.gid, name: r.name, members: r.members, check: 0, bonusPts: 0, total: 0, days: 0 };
       a.check += r.check; a.bonusPts += r.bonusPts; a.total += r.total; a.days += 1;
     }));
@@ -380,7 +391,7 @@
     return out;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, boardLinks, dayBoards, studentDay, dayScores, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

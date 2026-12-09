@@ -315,3 +315,19 @@ textarea#bmL{min-height:140px}
 @media (max-width:560px){ .att-range .ar-f{flex:1;min-width:0} .att-range input[type=date]{width:100%;min-width:0} }
 .att-foot .btn{white-space:nowrap}
 @media (max-width:560px){ .att-foot .btn.red{flex:1 1 40%} .att-foot .grow{flex-basis:100%;height:0} }
+
+/* 🙅 해당 없는 학생 · 🏆 모둠 점수 넣기 (2026-12-09 저녁) */
+.stu.skip{background:repeating-linear-gradient(135deg,#f6f4ef 0 8px,#efece5 8px 16px);border-style:dashed;opacity:.75;cursor:default}
+.by.skip{color:#6b6458}
+.skip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:8px}
+.skip-chip{font:inherit;font-weight:700;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer;text-align:left;min-height:40px}
+.skip-chip.on{background:#fff1d6;border-color:#f2a516;color:#8a5200}
+.skip-chip.on::before{content:'🙅 '}
+.skip-box summary{cursor:pointer;font-weight:700}
+.skip-from{font-weight:400;color:var(--sub);font-size:13px}
+.btn.off{background:#f1efe9;color:#8b8577}
+.score-bds{gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip.sb{cursor:pointer;border:1.5px solid transparent;font:inherit;font-size:13px}
+.chip.sb.on{background:#e2f6ea;color:#0d6b40;border-color:#9fdcb8}
+.chip.sb.off{background:#f1efe9;color:#8b8577;text-decoration:line-through}
+@media (max-width:560px){ .skip-grid{grid-template-columns:repeat(2,1fr)} }
