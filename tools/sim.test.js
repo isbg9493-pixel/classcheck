@@ -929,6 +929,42 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       click(tw, '.modal #aDelG'); await confirmAsk(tw); await tick(80);
       ok(!Object.keys(db.data.att || {}).some((d) => (db.data.att[d] || {})[sid]), '같이 넣은 날 모두 출석으로');
     }
+    // 📅 며칠부터 며칠까지: 내일~5일 뒤 (오늘은 안 넣음) → 다시 열면 기간 그대로 → 시작만 옮기면 빠진 날은 지움
+    {
+      const has = () => Object.keys(db.data.att || {}).filter((d) => (db.data.att[d] || {})[sid]).sort();
+      const school = (a, b) => { const o = []; for (let i = a; i <= b; i++) if (!tw.offDay(YMD(i), {})) o.push(YMD(i)); return o; };
+      tw.T.attModal(sid, YMD(1)); await tick();
+      click(tw, '.modal #at [data-t="abs"]');
+      tw.document.querySelector('.modal #af').value = YMD(3); tw.document.querySelector('.modal #af').dispatchEvent(new tw.Event('change'));
+      tw.document.querySelector('.modal #au').value = YMD(2); tw.document.querySelector('.modal #au').dispatchEvent(new tw.Event('change'));
+      click(tw, '.modal #aok'); await tick(60);
+      ok(!has().length && tw.document.querySelector('.modal'), '끝이 시작보다 앞이면 저장 안 함');
+      tw.document.querySelector('.modal #af').value = YMD(1);
+      tw.document.querySelector('.modal #au').value = YMD(5); tw.document.querySelector('.modal #au').dispatchEvent(new tw.Event('change'));
+      click(tw, '.modal #aok'); await tick(100);
+      const w1 = school(1, 5);
+      ok(JSON.stringify(has()) === JSON.stringify(w1), '며칠부터 며칠까지: ' + w1.length + '일 (쉬는 날 빼고)');
+      if (w1.length > 1) {
+        tw.T.attModal(sid, w1[w1.length - 1]); await tick();
+        ok(tw.document.querySelector('.modal #af').value === w1[0] && tw.document.querySelector('.modal #au').value === w1[w1.length - 1], '다시 열면 기간이 그대로');
+        tw.document.querySelector('.modal #af').value = w1[1]; tw.document.querySelector('.modal #af').dispatchEvent(new tw.Event('change'));
+        click(tw, '.modal #aok'); await tick(100);
+        ok(JSON.stringify(has()) === JSON.stringify(w1.slice(1)) && has().every((d) => db.data.att[d][sid].g === db.data.att[has()[0]][sid].g), '시작을 옮기면 빠진 날은 지워지고 한 묶음');
+        tw.T.attModal(sid, has()[0]); await tick();
+        click(tw, '.modal #aDel'); await tick(80);
+        ok(JSON.stringify(has()) === JSON.stringify(w1.slice(2)), '🗑 이날만 지우기');
+      }
+      if (has().length > 1) { tw.T.attModal(sid, has()[0]); await tick(); click(tw, '.modal #aDelG'); await confirmAsk(tw); await tick(80); }
+      else if (has().length) { tw.T.attModal(sid, has()[0]); await tick(); click(tw, '.modal #aDel'); await tick(80); }
+      ok(!has().length, '🗑 기간 모두 지우기');
+      // 목록의 🗑
+      tw.T.attModal(sid, today); await tick(); click(tw, '.modal #at [data-t="late"]'); click(tw, '.modal #aok'); await tick(80);
+      tw.T.go('att'); click(tw, '#p-att .seg [data-v="day"]'); await tick(80);
+      const del = tw.document.querySelector('#p-att [data-del="' + sid + '|' + today + '"]');
+      ok(!!del, '이날 기록 목록에 🗑');
+      del.click(); await confirmAsk(tw); await tick(80);
+      ok(!has().length, '목록 🗑 으로 지우기');
+    }
     // 다시 오늘만 결석으로 두고 보드 화면 표시 확인
     tw.T.attModal(sid, today); await tick(); click(tw, '.modal #at [data-t="abs"]'); click(tw, '.modal #aok'); await tick(80);
     tw.T.go('boards'); await tick(80);

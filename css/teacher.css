@@ -305,3 +305,13 @@ textarea#bmL{min-height:140px}
   .att-tbl .sticky{position:static}
   #p-att .seg,#p-att #aday{display:none}
 }
+/* 📋 출석부 기간·지우기 (2026-12-09 오후) */
+.att-range{display:flex;gap:8px;align-items:flex-end}
+.att-range .ar-f{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:var(--sub)}
+.att-range input[type=date]{min-height:44px}
+.att-range .ar-sep{padding-bottom:10px}
+.att-foot{flex-wrap:wrap;gap:8px}
+.x-del{min-height:32px;padding:2px 10px}
+@media (max-width:560px){ .att-range .ar-f{flex:1;min-width:0} .att-range input[type=date]{width:100%;min-width:0} }
+.att-foot .btn{white-space:nowrap}
+@media (max-width:560px){ .att-foot .btn.red{flex:1 1 40%} .att-foot .grow{flex-basis:100%;height:0} }
