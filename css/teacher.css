@@ -259,3 +259,49 @@ textarea#bmL{min-height:140px}
 
 /* 📚 지난 점수 드롭다운: 폰에서는 한 줄 전체 */
 @media (max-width:560px){ .sarc{max-width:none;width:100%} }
+
+/* 📋 출석부 (2026-12-09) */
+.att-sum{gap:6px;margin:6px 0}
+.att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.att-stu{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 8px;align-items:center;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;min-height:64px;cursor:pointer;font:inherit}
+.att-stu .no{grid-row:1/3;width:30px;height:30px;border-radius:50%;background:var(--paper2);display:grid;place-items:center;font-weight:800;font-size:14px}
+.att-stu .nm{font-weight:800}
+.att-stu .st{font-size:13px;color:var(--ok);font-weight:700}
+.att-stu .why{grid-column:1/3;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-stu.t-abs{background:#fff1f1;border-color:#f2a3a6}.att-stu.t-abs .st{color:#a01d22}.att-stu.t-abs .no{background:#e5484d;color:#fff}
+.att-stu.t-late{background:#fff6e6;border-color:#f3c477}.att-stu.t-late .st{color:#8a5200}.att-stu.t-late .no{background:#f2a516;color:#fff}
+.att-stu.t-early{background:#fffbe0;border-color:#e8d46a}.att-stu.t-early .st{color:#6b5a00}.att-stu.t-early .no{background:#d4b106;color:#fff}
+.att-stu.t-out{background:#f6f0ff;border-color:#c9b3f5}.att-stu.t-out .st{color:#5b2db0}.att-stu.t-out .no{background:#8a5cf0;color:#fff}
+.att-stu.r-ok{border-style:dashed}
+.att-row{cursor:pointer}.att-row:hover td{background:var(--paper)}
+.att-wrap{max-height:none}
+.att-tbl{font-size:13px;width:auto;min-width:100%}
+.att-tbl th,.att-tbl td{padding:4px 5px;text-align:center;border-right:1px solid var(--line);white-space:nowrap}
+.att-tbl th.n,.att-tbl td.n{text-align:left}
+.att-tbl .sticky{position:sticky;left:0;background:#fff;z-index:1}
+.att-tbl .sticky.n{left:34px;min-width:64px}
+.att-tbl td.sticky:first-child,.att-tbl th.sticky:first-child{min-width:34px}
+.att-tbl .dcol small{font-weight:400}
+.att-tbl .offd{background:#f4f1ea;color:#b7b2a6}
+.att-tbl th.today{background:var(--pri-soft);color:#1d45b8}
+.att-tbl td.ac{cursor:pointer;min-width:30px;font-weight:800}
+.att-tbl td.ac:hover{outline:2px solid var(--pri);outline-offset:-2px}
+.att-tbl td.att-abs{background:#ffe4e4;color:#a01d22}
+.att-tbl td.att-late{background:#fff0d6;color:#8a5200}
+.att-tbl td.att-early{background:#fff7c2;color:#6b5a00}
+.att-tbl td.att-out{background:#efe6ff;color:#5b2db0}
+.att-tbl td.r-ok{background:#e2f6ea;color:#0d6b40}
+.att-tbl .sum{background:var(--paper);font-weight:800}
+.stu.absent{background:#fff6f6;border-style:dashed}
+.by.abs{color:#a01d22}
+@media (max-width:560px){
+  .att-grid{grid-template-columns:repeat(2,1fr);gap:6px}
+  .att-stu{padding:8px 10px;min-height:58px}
+  .att-tbl{display:table;font-size:12px}
+}
+@media print{
+  .att-wrap{overflow:visible}
+  .att-tbl{font-size:10px}
+  .att-tbl .sticky{position:static}
+  #p-att .seg,#p-att #aday{display:none}
+}

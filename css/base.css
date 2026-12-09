@@ -124,3 +124,16 @@ button.link{background:none;border:0;padding:0;color:inherit;text-decoration:und
 .tabs.sub .tab.on{background:var(--pri,#4b6bfb);border-color:var(--pri,#4b6bfb);color:#fff}
 .tabs-wrap:has(>.tabs.sub){margin:-4px 0 8px}
 .tabs-wrap>.tabs.sub{margin:0}
+
+/* 📋 출석부 종류 색 (교사 화면 · 2026-12-09) */
+.chip.att-abs{background:#ffe4e4;color:#a01d22}
+.chip.att-late{background:#fff0d6;color:#8a5200}
+.chip.att-early{background:#fff7c2;color:#6b5a00}
+.chip.att-out{background:#efe6ff;color:#5b2db0}
+.chip.abs{background:#ffe4e4;color:#a01d22}
+
+/* 🔗 보드 링크 단추 (교사·학생 같은 모양) */
+.b-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.b-links .link-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:800;color:#1d45b8;background:var(--pri-soft);border:1.5px solid #b9cbff;border-radius:12px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b-links .link-btn:hover{background:#d8e3ff}
+.b-links .link-btn span{opacity:.6;font-size:.9em}

@@ -2,7 +2,7 @@
  * 우리반 체크보드 — 교사 화면 뼈대
  *
  *  - 교사 비밀번호 로그인 (처음이면 비밀번호 정하기)
- *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL) → T.d
+ *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL), att(📋 출석부) → T.d
  *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기
  *  - 각 페이지 파일(t-boards.js …)은 T.pages[이름] = { render(el) } 만 만들면 된다.
  *    데이터가 바뀌면 지금 보이는 페이지의 render가 다시 불린다.
@@ -214,7 +214,7 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -247,6 +247,8 @@
       }, (e) => {
         // 📚 점수 기록이 막히면 = 보안 규칙이 옛것. 기록만 쉬고 다른 기능은 그대로
         if (k === 'scoreArc') { T.d.scoreArc = undefined; T.arcDenied = true; return; }
+        // 📋 출석부가 막히면 = 보안 규칙이 옛것(att 경로 없음). 출석부만 안내하고 점수는 결석 없이 계산
+        if (k === 'att') { T.d.att = {}; T.attDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
         // bank 만 막히면 = Firebase 콘솔의 보안 규칙이 옛날 것(MKL 경로 없음)
         // 알림장 퀴즈 경로만 막히면 = 보안 규칙이 옛것(퀴즈 경로 없음). 다른 기능은 그대로 쓴다
         if (k === 'quizKey' || k === 'quizTry') { T.d[k] = {}; if (!T._quizWarned) { T._quizWarned = true; toast('📢 알림장 확인 퀴즈를 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)', 6000); } return; }

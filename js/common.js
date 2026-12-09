@@ -190,6 +190,12 @@
     return max ? Math.round(got / max * 100) : null;
   }
 
+  /** 🔗 보드 링크 (boards/{bid}/links = {l1:{n: 이름, u: 주소}, l2, l3}) → [{k, n, u}] 순서대로, 주소 없는 칸은 뺀다 */
+  function boardLinks(b) {
+    const L = (b && b.links) || {};
+    return ['l1', 'l2', 'l3'].filter((k) => L[k] && L[k].u).map((k) => ({ k, n: String(L[k].n || '').trim(), u: String(L[k].u) }));
+  }
+
   /** 보드 순서: 선생님이 정한 order(작을수록 앞) → 없으면 새로 만든 것이 앞 (교사·학생 화면 같은 순서) */
   function boardSort(a, b) {
     const oa = a.order == null ? 1e9 : a.order, ob = b.order == null ? 1e9 : b.order;
@@ -201,8 +207,22 @@
   function dayBoards(boards, days, day) {
     return Object.keys(boards || {}).filter((b) => boards[b] && (boards[b].daily ? !!(((days || {})[b] || {})[day]) : boards[b].date === day));
   }
-  /** 학생 한 명의 그날 칸 */
-  function studentDay(boards, checks, days, sid, day) {
+  /* ---------- 📋 출석부 (att/{날짜}/{sid} = {t, r, why?, g?, at}) ---------- */
+  // 종류 t: 결석·지각·조퇴·결과 / 사유 r: 질병·미인정·기타·출석인정 — 아무 기록이 없는 날은 '출석'
+  const ATT_T = { abs: ['결석', '결'], late: ['지각', '지'], early: ['조퇴', '조'], out: ['결과', '과'] };
+  const ATT_R = { sick: ['질병', '질'], unexc: ['미인정', '미'], etc: ['기타', '기'], ok: ['출석인정', '인'] };
+  /** 그날 그 학생 기록 (없으면 null = 출석) */
+  function attOf(att, sid, day) { const x = (((att || {})[day]) || {})[sid]; return x && ATT_T[x.t] && ATT_R[x.r] ? x : null; }
+  /** '질병결석'·'출석인정지각' 같은 이름 */
+  function attLabel(x) { return x ? ATT_R[x.r][0] + ATT_T[x.t][0] : '출석'; }
+  /** 표에 넣을 두 글자: 사유 한 글자 + 종류 한 글자 ('질결', '인결', '미지') */
+  function attShort(x) { return x ? ATT_R[x.r][1] + ATT_T[x.t][1] : ''; }
+  /** 결석한 날인가 — 결석이면 그날 모둠 점수 계산(채울 칸·채운 칸)에서 그 학생을 뺀다. 지각·조퇴·결과는 그대로 센다 */
+  function absentOn(att, sid, day) { const x = attOf(att, sid, day); return !!x && x.t === 'abs'; }
+
+  /** 학생 한 명의 그날 칸. att 를 주면 결석한 날은 {got:0, max:0, abs:true} (점수 계산에서 빠짐) */
+  function studentDay(boards, checks, days, sid, day, att) {
+    if (att && absentOn(att, sid, day)) return { got: 0, max: 0, abs: true };
     let got = 0, max = 0;
     dayBoards(boards, days, day).forEach((b) => {
       const c = boards[b].daily ? { got: cellScore(boards[b], (((days || {})[b] || {})[day] || {})[sid], day).got, max: 1 } : cellScore(boards[b], ((checks || {})[b] || {})[sid]);
@@ -214,21 +234,23 @@
    * 그날 모둠 점수 = 체크 점수(만점 10점: 모둠원이 그날 채운 칸 비율 × 10) + 선생님 보너스
    *  - 체크 점수는 비율이라 모둠 인원이 달라도 공정하다
    *  - 보너스: bonus/{날짜}/{id} = {g: 모둠, pts, why} 또는 {s: 학생, pts, why} → 학생 보너스는 그 학생 모둠에 더한다
+   *  - 🤒 결석: att(출석부)를 주면 그날 결석한 학생의 칸은 모둠의 '채울 칸'에서 빠진다 → 결석자가 있는 모둠도 나머지가 다 채우면 10점
+   *    (모둠원이 모두 결석이면 체크 점수 0, abs = 결석한 모둠원 수)
    * @param groups 그날이 속한 달의 모둠 (months/{달}/groups)
    */
-  function dayScores(boards, checks, days, groups, roster, bonusDay, day) {
+  function dayScores(boards, checks, days, groups, roster, bonusDay, day, att) {
     const gOf = {};
     Object.keys(groups || {}).forEach((g) => Object.keys((groups[g] || {}).members || {}).forEach((s) => { gOf[s] = g; }));
     const rows = Object.keys(groups || {}).map((gid) => {
       const g = groups[gid] || {};
       const sids = Object.keys(g.members || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
-      let got = 0, max = 0;
-      sids.forEach((s) => { const c = studentDay(boards, checks, days, s, day); got += c.got; max += c.max; });
+      let got = 0, max = 0, abs = 0;
+      sids.forEach((s) => { const c = studentDay(boards, checks, days, s, day, att); got += c.got; max += c.max; if (c.abs) abs++; });
       const check = max ? Math.round(got / max * 100) / 10 : 0;
       const bonus = [];
       Object.keys(bonusDay || {}).forEach((id) => { const x = bonusDay[id]; if (x && (x.g === gid || (x.s && gOf[x.s] === gid))) bonus.push(Object.assign({ id }, x)); });
       const bonusPts = bonus.reduce((n, x) => n + (Number(x.pts) || 0), 0);
-      return { gid, name: g.name || gid, members: sids.map((s) => roster[s].name), got, max, check, bonus, bonusPts, total: Math.round((check + bonusPts) * 10) / 10 };
+      return { gid, name: g.name || gid, members: sids.map((s) => roster[s].name), got, max, abs, check, bonus, bonusPts, total: Math.round((check + bonusPts) * 10) / 10 };
     });
     return rank(rows);
   }
@@ -249,10 +271,10 @@
     return Object.keys(set).sort();
   }
   /** 한 달 누적 = 그 달 하루 점수들의 합 */
-  function monthScores(boards, checks, days, groups, roster, bonus, month) {
+  function monthScores(boards, checks, days, groups, roster, bonus, month, att) {
     const dl = scoreDays(boards, days, bonus, month);
     const acc = {};
-    dl.forEach((d) => dayScores(boards, checks, days, groups, roster, (bonus || {})[d], d).forEach((r) => {
+    dl.forEach((d) => dayScores(boards, checks, days, groups, roster, (bonus || {})[d], d, att).forEach((r) => {
       const a = acc[r.gid] = acc[r.gid] || { gid: r.gid, name: r.name, members: r.members, check: 0, bonusPts: 0, total: 0, days: 0 };
       a.check += r.check; a.bonusPts += r.bonusPts; a.total += r.total; a.days += 1;
     }));
@@ -358,7 +380,7 @@
     return out;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, dayBoards, studentDay, dayScores, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, boardLinks, dayBoards, studentDay, dayScores, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

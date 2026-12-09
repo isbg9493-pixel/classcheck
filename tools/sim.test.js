@@ -206,7 +206,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -878,6 +878,92 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(sw.document.querySelector('#subtabs .tab.on[data-t="' + ids[0] + '"]'), '학생: 묶음을 다시 누르면 마지막에 보던 보드');
   }
 
+  // ㉒ 📋 출석부: 기록이 없으면 출석 · 결석(여러 날·쉬는 날 빼기·묶어 지우기) · 결석자는 모둠 점수 계산에서 빠짐 · 학생은 못 읽음
+  console.log('㉒ 출석부 · 결석자 모둠 점수 제외');
+  {
+    const grp = tw.T.groups(today.slice(0, 7)), g1 = Object.keys(grp)[0];
+    const mem = Object.keys(grp[g1].members).filter((x) => db.data.roster[x]);
+    const sid = mem[mem.length - 1];
+    tw.T.go('att'); await tick(80);
+    ok(tw.document.querySelectorAll('#p-att .att-stu').length === 11 && /출석 11명/.test(tw.document.getElementById('p-att').textContent), '처음엔 모두 출석 (11명)');
+    const before = tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[today], today, db.data.att).find((r) => r.gid === g1);
+    const sd = tw.studentDay(db.data.boards, db.data.checks, db.data.days, sid, today);
+    tw.document.querySelector('#p-att .att-stu[data-s="' + sid + '"]').click(); await tick();
+    click(tw, '.modal #at [data-t="abs"]');
+    click(tw, '.modal [data-q="교외체험학습"]');
+    tw.document.querySelector('.modal #au').value = YMD(4);
+    click(tw, '.modal #aok'); await tick(100);
+    const A = db.data.att || {}, x = (A[today] || {})[sid];
+    ok(x && x.t === 'abs' && x.r === 'ok' && x.why === '교외체험학습', '결석 저장: 출석인정결석 · 사유 글');
+    const want = [0, 1, 2, 3, 4].map(YMD).filter((d, i) => i === 0 || !tw.offDay(d, {}));
+    const got = Object.keys(A).filter((d) => (A[d] || {})[sid]).sort();
+    ok(JSON.stringify(got) === JSON.stringify(want) && (want.length === 1 || got.every((d) => A[d][sid].g === x.g)), '여러 날 결석: 쉬는 날은 빼고 ' + want.length + '일, 같은 묶음');
+    const after = tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[today], today, db.data.att).find((r) => r.gid === g1);
+    ok(after.abs === 1 && after.max === before.max - sd.max && after.got === before.got - sd.got, '🤒 결석한 학생 칸은 모둠 계산에서 빠짐 (' + before.got + '/' + before.max + ' → ' + after.got + '/' + after.max + ')');
+    ok(tw.studentDay(db.data.boards, db.data.checks, db.data.days, sid, today, db.data.att).abs === true, 'studentDay: 결석 표시');
+    tw.T.go('score'); await tick(80);
+    ok(/결석 1명 빼고 계산/.test(tw.document.getElementById('p-score').textContent), '점수 화면: 🤒 결석 1명 빼고 계산');
+    let denied = false; await db.client('stuUID1').get('att').catch(() => { denied = true; });
+    ok(denied, '학생은 출석부를 못 읽음 (사유 보호)');
+    let bad = false; await tfb.set('att/' + today + '/s90', { t: 'nap', r: 'sick', at: 1 }).catch(() => { bad = true; });
+    // (가짜 FB 는 값 검사를 안 하므로 진짜 규칙 JSON 에 검사가 있는지 확인)
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.att;
+    ok(R && /abs\|late\|early\|out/.test(R.$day.$sid['.validate']) && /hosts/.test(R['.read']), '규칙: att 는 교사만 · 종류/사유 검사');
+    if (!bad) await tfb.set('att/' + today + '/s90', null);
+    // 지각으로 고쳤다가 출석으로 (결석한 학생과 다른 학생으로 — 모둠은 무작위라 겹칠 수 있음)
+    const ls = ['s02', 's03'].find((x) => x !== sid);
+    tw.T.go('att'); await tick(80);
+    tw.document.querySelector('#p-att .att-stu[data-s="' + ls + '"]').click(); await tick();
+    click(tw, '.modal #at [data-t="late"]'); click(tw, '.modal #ar [data-r="sick"]'); click(tw, '.modal #aok'); await tick(80);
+    ok(db.data.att[today][ls].t === 'late' && !db.data.att[today][ls].g, '지각 저장 (하루만, 묶음 없음)');
+    ok(tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[today], today, db.data.att).every((r) => r.abs === (r.gid === g1 ? 1 : 0)), '지각은 점수 계산에 그대로');
+    tw.document.querySelector('#p-att .att-stu[data-s="' + ls + '"]').click(); await tick();
+    click(tw, '.modal #at [data-t=""]'); click(tw, '.modal #aok'); await tick(80);
+    ok(!((db.data.att || {})[today] || {})[ls], '출석으로 고치면 기록이 지워짐');
+    // 월별 표
+    click(tw, '#p-att .seg [data-v="month"]'); await tick(80);
+    ok(tw.document.querySelectorAll('#p-att .att-tbl tbody tr').length === 11 && tw.document.querySelector('#p-att .att-tbl td.att-abs'), '월별 표: 11줄 + 결석 칸 색');
+    // 묶음 한 번에 지우기
+    if (want.length > 1) {
+      tw.T.attModal(sid, today); await tick();
+      click(tw, '.modal #aDelG'); await confirmAsk(tw); await tick(80);
+      ok(!Object.keys(db.data.att || {}).some((d) => (db.data.att[d] || {})[sid]), '같이 넣은 날 모두 출석으로');
+    }
+    // 다시 오늘만 결석으로 두고 보드 화면 표시 확인
+    tw.T.attModal(sid, today); await tick(); click(tw, '.modal #at [data-t="abs"]'); click(tw, '.modal #aok'); await tick(80);
+    tw.T.go('boards'); await tick(80);
+    tw.T.openBoard(milk); await tick(80);
+    const cell = tw.document.querySelector('#p-boards .stu[data-s="' + sid + '"]');
+    ok(cell && (/결석/.test(cell.textContent) || cell.classList.contains('done')), '체크보드 학생 칸에 🤒 결석 표시');
+  }
+
+  // ㉓ 🔗 보드 링크: 편집 창에서 이름 + 주소(https 없이 넣어도 붙여 줌) → 선생님·학생 보드에 단추
+  console.log('㉓ 보드 링크 단추');
+  {
+    tw.T.boardEditor(null, 'hw'); await tick();
+    tw.document.querySelector('.modal #bt').value = '클래스카드 단어';
+    const fillL = (n, a, b) => { const r = tw.document.querySelectorAll('.modal #links .link-row')[n]; r.querySelector('.ln').value = a; r.querySelector('.ln').dispatchEvent(new tw.Event('input')); r.querySelector('.lu').value = b; r.querySelector('.lu').dispatchEvent(new tw.Event('input')); };
+    fillL(0, '클래스카드 과제', 'www.classcard.net/set/123');
+    click(tw, '.modal #addL'); fillL(1, '', '공유: 영상 보기 https://youtu.be/abc');
+    click(tw, '.modal #addL'); click(tw, '.modal #addL');
+    ok(tw.document.querySelectorAll('.modal #links .link-row').length === 3 && tw.document.querySelector('.modal #addL').disabled, '링크는 최대 3개');
+    click(tw, '.modal #ok'); await tick(100);
+    const lb = Object.keys(db.data.boards).find((k) => db.data.boards[k].title === '클래스카드 단어'), L = db.data.boards[lb].links;
+    ok(L && L.l1.n === '클래스카드 과제' && L.l1.u === 'https://www.classcard.net/set/123' && L.l2.n === '링크 열기' && L.l2.u === 'https://youtu.be/abc' && !L.l3, '저장: 주소 다듬기 · 이름 없으면 "링크 열기" · 빈 칸 빼기');
+    tw.T.openBoard(lb); await tick(80);
+    const ta = tw.document.querySelectorAll('#p-boards .b-links a.link-btn');
+    ok(ta.length === 2 && ta[0].getAttribute('target') === '_blank' && ta[0].href === 'https://www.classcard.net/set/123', '선생님 보드에 링크 단추 (새 탭)');
+    await tick(80);
+    click(sw, '#tabs .tab[data-t="' + lb + '"]'); await tick(60);
+    const sa = sw.document.querySelectorAll('#view .b-links a.link-btn');
+    ok(sa.length === 2 && /클래스카드 과제/.test(sa[0].textContent) && sa[1].href === 'https://youtu.be/abc' && sa[0].rel === 'noopener', '학생 보드에 링크 단추 (누르면 그 페이지)');
+    click(tw, '#edit'); await tick();
+    ok(tw.document.querySelectorAll('.modal #links .link-row').length === 2 && tw.document.querySelector('.modal #links .lu').value === 'https://www.classcard.net/set/123', '고치기: 링크 불러옴');
+    tw.document.querySelectorAll('.modal #links [data-lx]')[1].click(); await tick();
+    click(tw, '.modal #ok'); await tick(100);
+    ok(Object.keys(db.data.boards[lb].links).length === 1, '링크 지우기');
+  }
+
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)
   if (process.env.DUMP) {
     const fs = require('fs'), dir = process.env.DUMP; fs.mkdirSync(dir, { recursive: true });
@@ -885,7 +971,9 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       const h = '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/');
       fs.writeFileSync(path.join(dir, name + '.html'), h);
     };
-    for (const pg of ['boards', 'score', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
+    for (const pg of ['boards', 'score', 'att', 'roster', 'seats', 'bank', 'settings']) { tw.T.go(pg); await tick(80); save(tw, 't-' + pg); }
+    tw.T.go('att'); await tick(60); const dv = tw.document.querySelector('#p-att .seg [data-v="day"]'); if (dv) { dv.click(); await tick(80); } save(tw, 't-att-day');
+    const st0 = tw.document.querySelector('#p-att .att-stu'); if (st0) { st0.click(); await tick(40); save(tw, 't-att-modal'); const bgm = tw.document.querySelector('.modal-bg'); if (bgm) bgm.remove(); }
     tw.T.go('boards'); await tick(60);
     const b0 = tw.document.querySelector('.tabs .tab:not(.add)'); if (b0) { b0.click(); await tick(60); } save(tw, 't-boards2');
     save(sw, 's-main');

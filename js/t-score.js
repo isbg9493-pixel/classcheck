@@ -1,6 +1,7 @@
 /**
  * 교사 화면 ② 점수 (매일 발표)
  *   - [하루] 고른 날짜의 모둠 점수 = 체크 점수(만점 10점: 모둠원이 그날 채운 칸 비율 × 10) + 선생님 보너스
+ *       · 🤒 📋 출석부에서 결석한 학생은 그날 채울 칸에서 빠진다(결석자가 있는 모둠도 불리하지 않게) — 지각·조퇴·결과는 그대로
  *       · 그날 보드 = 검사 날짜가 그날인 보드 + 그날 기록이 있는 매일 보드(우유·잔반)
  *       · 🎁 보너스: 모둠 또는 학생에게 정리정돈·착한 일·발표 참여 등 +점 (학생 보너스는 그 학생 모둠에 더함)
  *       · [📣 학생에게 발표] → pub/{날짜}에 그 순간 점수를 올림 (학생 화면 🏆 우리 모둠)
@@ -25,6 +26,7 @@
     if (r.bonusPts) o.bonusPts = r.bonusPts;
     if (r.bonus && r.bonus.length) o.bonus = r.bonus.map(bonusTxt);
     if (r.days != null) o.days = r.days;
+    if (r.abs) o.abs = r.abs;   // 🤒 결석한 모둠원 수만 (누가·왜는 학생에게 보내지 않음)
     return o;
   });
   const same = (a, b) => JSON.stringify(arr(a).map((r) => [r.gid, r.total])) === JSON.stringify(arr(b).map((r) => [r.gid, r.total]));
@@ -45,13 +47,13 @@
       if (view === 'month') return monthView(el, head, groups, M);
 
       const bonusDay = (T.d.bonus || {})[day] || {};
-      const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, bonusDay, day);
+      const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, bonusDay, day, T.d.att);
       const bids = dayBoards(T.d.boards, T.d.days, day);
       const pub = (T.d.pub || {})[day];
       const changed = pub && !same(pub.rows, rows);
       const isToday = day === todayStr();
       el.innerHTML = '<div class="card">' + head +
-        '<p class="muted small">' + esc(day) + (isToday ? ' (오늘)' : '') + ' · 체크 점수 만점 10점 + 선생님 보너스 · 이날 보드: ' +
+        '<p class="muted small">' + esc(day) + (isToday ? ' (오늘)' : '') + ' · 체크 점수 만점 10점 + 선생님 보너스 · 📋 출석부의 결석 학생은 빼고 계산 · 이날 보드: ' +
         (bids.length ? bids.map((b) => '<span class="chip">' + esc(T.d.boards[b].emoji || '') + ' ' + esc(T.d.boards[b].title) + '</span>').join(' ') : '없음 (보드의 검사 날짜가 이날이어야 들어가요)') + '</p>' +
         '<div class="row tools noprint">' +
         '<button class="btn warn" id="bon">🎁 보너스 주기</button>' +
@@ -63,10 +65,11 @@
           const mem = Object.keys((groups[r.gid] || {}).members || {}).filter((s) => T.d.roster[s] && T.d.roster[s].active !== false)
             .sort((a, b) => T.d.roster[a].no - T.d.roster[b].no);
           return '<div class="score-row"><span class="rk">' + medal(r.rank) + '</span>' +
-            '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">체크 ' + r.got + '/' + r.max + '칸 → <b>' + r.check + '점</b>' + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span>' +
+            '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">체크 ' + r.got + '/' + r.max + '칸 → <b>' + r.check + '점</b>' + (r.abs ? ' · 🤒 결석 ' + r.abs + '명 빼고 계산' : '') + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span>' +
             '<button class="btn sm ghost noprint" data-bg="' + r.gid + '">🎁 +</button></div>' +
             '<div class="bar"><i style="width:' + (r.max ? r.got / r.max * 100 : 0) + '%"></i></div>' +
-            '<div class="mem">' + mem.map((s) => { const c = studentDay(T.d.boards, T.d.checks, T.d.days, s, day); const p = c.max ? Math.round(c.got / c.max * 100) : null;
+            '<div class="mem">' + mem.map((s) => { const c = studentDay(T.d.boards, T.d.checks, T.d.days, s, day, T.d.att); const p = c.max ? Math.round(c.got / c.max * 100) : null;
+              if (c.abs) return '<span class="chip abs" title="' + esc(attLabel(attOf(T.d.att, s, day))) + ' — 이날 점수 계산에서 빠져요">🤒 ' + esc(T.name(s)) + ' 결석</span>';
               return '<span class="chip ' + (p === 100 ? 'ok' : p != null && p < 50 ? 'bad' : '') + '">' + esc(T.name(s)) + (p == null ? '' : ' ' + p + '%') + '</span>'; }).join('') + '</div>' +
             (r.bonus.length ? '<div class="mem bon">' + r.bonus.map((x) => '<span class="chip warn">' + esc(bonusTxt(x)) + '<button class="x noprint" data-del="' + x.id + '" title="지우기">✕</button></span>').join('') + '</div>' : '') +
             '</div><b class="rate">' + r.total + '<small>점</small></b></div>';
@@ -121,7 +124,7 @@
       '<button class="btn" id="showA">🖥 큰 화면으로 다시 보기</button><span class="grow"></span><button class="btn ghost sm" id="back">닫기</button></div>' +
       '<div class="score-list">' + rows.map((r) => '<div class="score-row"><span class="rk">' + medal(r.rank) + '</span>' +
         '<div class="grow"><div class="row"><b class="gname">' + esc(r.name) + '</b><span class="muted small">' +
-        (r.max != null ? '체크 ' + r.got + '/' + r.max + '칸 → ' : '체크 ') + '<b>' + (r.check || 0) + '점</b>' + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span></div>' +
+        (r.max != null ? '체크 ' + r.got + '/' + r.max + '칸 → ' : '체크 ') + '<b>' + (r.check || 0) + '점</b>' + (r.abs ? ' · 🤒 결석 ' + r.abs + '명' : '') + (r.bonusPts ? ' · 보너스 <b>' + (r.bonusPts > 0 ? '+' : '') + r.bonusPts + '</b>' : '') + '</span></div>' +
         (r.max ? '<div class="bar"><i style="width:' + (r.got / r.max * 100) + '%"></i></div>' : '') +
         '<div class="mem">' + arr(r.members).map((n) => '<span class="chip">' + esc(n) + '</span>').join('') + '</div>' +
         (arr(r.bonus).length ? '<div class="mem bon">' + arr(r.bonus).map((x) => '<span class="chip warn">' + esc(x) + '</span>').join('') + '</div>' : '') +
@@ -141,7 +144,7 @@
   const canon = (x) => JSON.stringify(x, (k, v) => (Array.isArray(v) && !v.length) || v === '' || v == null ? undefined : (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((n) => /^\d+$/.test(n)) && Object.keys(v).length ? arr(v) : v));
   T.arcSync = () => { clearTimeout(arcT); arcT = setTimeout(arcRun, 1000); };
   function arcRun() {
-    if (arcBusy || T.arcDenied || !T.d.scoreArc || !T.d.boards || !T.d.bonus || !T.d.days || !T.d.checks || !T.d.months || !T.d.roster) return;
+    if (arcBusy || T.arcDenied || !T.d.att || !T.d.scoreArc || !T.d.boards || !T.d.bonus || !T.d.days || !T.d.checks || !T.d.months || !T.d.roster) return;
     const today = todayStr(), A = arc(), up = {}, ms = {};
     Object.keys(T.d.bonus).forEach((d) => { ms[d.slice(0, 7)] = 1; });
     Object.keys(T.d.boards).forEach((b) => { const B = T.d.boards[b] || {}; if (B.date) ms[String(B.date).slice(0, 7)] = 1; if (B.month) ms[B.month] = 1; });
@@ -149,7 +152,7 @@
     Object.keys(ms).filter((M) => /^\d{4}-\d{2}$/.test(M)).forEach((M) => {
       const groups = T.groups(M); if (!Object.keys(groups).length) return;
       scoreDays(T.d.boards, T.d.days, T.d.bonus, M).filter((d) => d <= today).forEach((d) => {
-        const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus[d], d);
+        const rows = dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus[d], d, T.d.att);
         if (!rows.length) return;
         const v = { rows: arcRows(rows) }, pub = (T.d.pub || {})[d];
         if (pub) v.pub = true;
@@ -164,7 +167,7 @@
   }
 
   function monthView(el, head, groups, M) {
-    const r = monthScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus, M);
+    const r = monthScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, T.d.bonus, M, T.d.att);
     const pub = (T.d.pub || {})[M];
     const changed = pub && !same(pub.rows, r.rows);
     el.innerHTML = '<div class="card">' + head +
@@ -274,10 +277,10 @@
       rows.push([s.no, s.name, gOf[s.sid] || ''].concat(cols.map((c) => c.get(s.sid)), [r == null ? '' : r]));
     });
     // 아래에 날짜별 모둠 점수
-    rows.push([]); rows.push(['날짜', '모둠', '체크 점수', '보너스', '합계', '보너스 내역']);
+    rows.push([]); rows.push(['날짜', '모둠', '체크 점수', '보너스', '합계', '결석(명)', '보너스 내역']);
     scoreDays(T.d.boards, T.d.days, T.d.bonus, M).forEach((d) => {
-      dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, (T.d.bonus || {})[d], d).forEach((x) =>
-        rows.push([d, x.name, x.check, x.bonusPts, x.total, x.bonus.map(bonusTxt).join(' / ')]));
+      dayScores(T.d.boards, T.d.checks, T.d.days, groups, T.d.roster, (T.d.bonus || {})[d], d, T.d.att).forEach((x) =>
+        rows.push([d, x.name, x.check, x.bonusPts, x.total, x.abs || '', x.bonus.map(bonusTxt).join(' / ')]));
     });
     download((T.d.meta.name || '체크보드') + '_' + M + '.csv', toCSV(rows), 'text/csv;charset=utf-8');
   }

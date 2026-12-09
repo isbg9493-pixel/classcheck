@@ -344,6 +344,19 @@
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
     },
+    "att": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$day": {
+        ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/)",
+        "$sid": {
+          ".validate": "newData.hasChildren(['t', 'r', 'at']) && newData.child('t').isString() && newData.child('t').val().matches(/^(abs|late|early|out)$/) && newData.child('r').isString() && newData.child('r').val().matches(/^(sick|unexc|etc|ok)$/) && newData.child('at').isNumber() && (!newData.child('why').exists() || (newData.child('why').isString() && newData.child('why').val().length <= 40)) && (!newData.child('g').exists() || (newData.child('g').isString() && newData.child('g').val().length <= 20))",
+          "$other": {
+            ".validate": "$other === 't' || $other === 'r' || $other === 'at' || $other === 'why' || $other === 'g'"
+          }
+        }
+      }
+    },
     "tsecret": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"

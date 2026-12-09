@@ -125,6 +125,25 @@ t('하루 점수: 체크 10점 만점 + 보너스, 누적', () => {
   assert.deepStrictEqual(mo.days, ['2027-03-02', '2027-03-03']);   // 3일 보드는 아무도 안 했어도 검사 날짜라 들어감
   assert.strictEqual(mo.rows.find((x) => x.gid === 'g1').total, 8.5);
 });
+t('🤒 결석한 학생은 하루 점수 계산에서 빠짐 · 지각은 그대로', () => {
+  const boards = { h: { kind: 'hw', date: '2027-03-02', month: '2027-03' } };
+  const roster = { s01: { name: '가' }, s02: { name: '나' } };
+  const groups = { g1: { name: 'A', members: { s01: true, s02: true } } };
+  const checks = { h: { s01: { d: true } } };
+  const no = C.dayScores(boards, checks, {}, groups, roster, {}, '2027-03-02')[0];
+  assert.strictEqual(no.check, 5);
+  const att = { '2027-03-02': { s02: { t: 'abs', r: 'sick', at: 1 } } };
+  const r = C.dayScores(boards, checks, {}, groups, roster, {}, '2027-03-02', att)[0];
+  assert.strictEqual(r.check, 10); assert.strictEqual(r.abs, 1); assert.strictEqual(r.max, 1);
+  const late = C.dayScores(boards, checks, {}, groups, roster, {}, '2027-03-02', { '2027-03-02': { s02: { t: 'late', r: 'sick', at: 1 } } })[0];
+  assert.strictEqual(late.check, 5); assert.strictEqual(late.abs, 0);
+  assert.strictEqual(C.attLabel(att['2027-03-02'].s02), '질병결석'); assert.strictEqual(C.attShort({ t: 'abs', r: 'ok' }), '인결');
+  assert.strictEqual(C.monthScores(boards, checks, {}, groups, roster, {}, '2027-03', att).rows[0].total, 10);
+});
+t('🔗 보드 링크 읽기', () => {
+  assert.deepStrictEqual(C.boardLinks({ links: { l2: { n: 'B', u: 'https://b' }, l1: { n: 'A', u: 'https://a' }, l3: { n: '', u: '' } } }).map((x) => x.n), ['A', 'B']);
+  assert.deepStrictEqual(C.boardLinks({}), []);
+});
 t('보드 순서', () => {
   const l = [{ created: 1 }, { created: 3 }, { order: 1, created: 0 }, { order: -1, created: 2 }].sort(C.boardSort);
   assert.deepStrictEqual(l.map((x) => x.created), [2, 0, 3, 1]);

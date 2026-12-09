@@ -124,8 +124,11 @@
           const tr = ((T.d.quizTry || {})[b.bid] || {})[s.sid];
           by = dn ? (c.by === 's' ? '<em class="by s">' + (c.n || '?') + '번째 통과</em>' : '<em class="by t">선생님</em>') : (tr && tr.n ? '<em class="by try">도전 ' + tr.n + '번</em>' : '');
         }
+        // 🤒 📋 출석부에서 결석한 날이면 표시 (그날 모둠 점수 계산에서 빠짐 — 선생님은 그래도 체크할 수 있다)
+        const ab = !dn && absentOn(T.d.att, s.sid, b.daily ? day : b.date);
+        if (ab) by = '<em class="by abs">🤒 결석</em>' + by;
         const pills = items ? '<div class="pills">' + items.map((k, n) => '<button class="pill' + ((c.i || {})[k] ? ' on' : '') + '" data-s="' + s.sid + '" data-k="' + k + '" title="' + esc(b.items[k]) + '">' + (n + 1) + '</button>').join('') + '</div>' : '';
-        return '<div class="stu' + (dn ? ' done' : dual && c.d === true ? ' ask' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
+        return '<div class="stu' + (dn ? ' done' : dual && c.d === true ? ' ask' : ab ? ' absent' : '') + '" data-s="' + s.sid + '"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
           (!items ? '<span class="ico' + (dn ? ' on' : '') + (pop ? ' pop' : '') + '">' + esc(dn ? b.done || '✓' : b.emoji || '') + '</span>' : '') +
           (pf ? '<button class="pf-badge" data-pf="' + s.sid + '" title="증빙 보기">📎' + (pf.img ? '📷' : '') + (pf.url ? '🔗' : '') + '</button>' : '') + by + pills + '</div>';
       }).join('') || '<div class="empty"><b>🎉</b>모두 했어요!</div>';
@@ -137,7 +140,9 @@
         (b.daily ? ' <span class="chip warn">📅 매일</span>' + (((T.d.meta || {}).dayHours || {}).on === true ? ' <span class="chip">⏰ ' + T.d.meta.dayHours.open + '~' + T.d.meta.dayHours.close + '시</span>' : '') : '') + (dual ? ' <span class="chip pri">👀 이중 확인</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
-        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p></div>' +
+        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p>' +
+        (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="btn sm link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '">🔗 ' + esc(x.n || '링크 열기') + '</a>').join('') + '</div>' : '') +
+        '</div>' +
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
         '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat + memoStat +
         '<div class="row tools noprint">' +
@@ -390,11 +395,23 @@
         '<div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
         '<input type="datetime-local" id="schAt" value="' + localDT(waiting(b) ? b.pubAt : defaultPub()) + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div>' +
         (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로 · 예약이면 게시될 때)</label>' : '') + '</div>' +
+      '<div class="field" id="linkBox"><span>🔗 링크 (선택 · 최대 3개 · 학생 화면에 단추로 보이고, 누르면 그 페이지가 새 탭으로 열려요)</span><div id="links"></div><button type="button" class="btn sm ghost" id="addL">＋ 링크 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
     wireSound(m);
     let items = itemKeys.length ? itemKeys.map((k) => ({ k, v: b.items[k] })) : [{ k: null, v: '' }];
+    // 🔗 링크: [{n: 단추 이름, u: 주소}] 최대 3개
+    let links = boardLinks(b).map((x) => ({ n: x.n, u: x.u }));
+    if (!links.length) links = [{ n: '', u: '' }];
+    const drawLinks = () => {
+      m.querySelector('#links').innerHTML = links.map((x, n) => '<div class="row item-row link-row"><b>🔗</b><input class="ln" data-n="' + n + '" maxlength="20" value="' + esc(x.n) + '" placeholder="단추 이름 (예: 클래스카드 과제)">' +
+        '<input class="grow lu" data-n="' + n + '" inputmode="url" maxlength="500" value="' + esc(x.u) + '" placeholder="https://"><button type="button" class="btn sm ghost" data-lx="' + n + '">✕</button></div>').join('');
+      m.querySelectorAll('#links .ln').forEach((i) => { i.oninput = () => { links[+i.dataset.n].n = i.value; }; });
+      m.querySelectorAll('#links .lu').forEach((i) => { i.oninput = () => { links[+i.dataset.n].u = i.value; }; });
+      m.querySelectorAll('#links [data-lx]').forEach((x) => { x.onclick = () => { links.splice(+x.dataset.lx, 1); if (!links.length) links = [{ n: '', u: '' }]; drawLinks(); }; });
+      m.querySelector('#addL').disabled = links.length >= 3;
+    };
     const drawItems = () => {
       m.querySelector('#items').innerHTML = items.map((it, n) => '<div class="row item-row"><b>' + '①②③④⑤'[n] + '</b><input class="grow" data-n="' + n + '" maxlength="20" value="' + esc(it.v) + '" placeholder="예) 현장체험학습 동의서"><button type="button" class="btn sm ghost" data-x="' + n + '">✕</button></div>').join('');
       m.querySelectorAll('#items input').forEach((i) => { i.oninput = () => { items[+i.dataset.n].v = i.value; }; });
@@ -495,7 +512,8 @@
     });
     if (m.querySelector('#tmgr')) m.querySelector('#tmgr').onclick = () => { m.close(); typesManager(); };
     m.querySelector('#addI').onclick = () => { if (items.length < 5) { items.push({ k: null, v: '' }); drawItems(); m.querySelectorAll('#items input')[items.length - 1].focus(); } };
-    drawItems(); drawQuiz(); draw();
+    m.querySelector('#addL').onclick = () => { if (links.length < 3) { links.push({ n: '', u: '' }); drawLinks(); m.querySelectorAll('#links .ln')[links.length - 1].focus(); } };
+    drawItems(); drawQuiz(); drawLinks(); draw();
     setTimeout(() => (st.kind === 'memo' ? m.querySelector('#bmL') : m.querySelector('#bt')).focus(), 50);
 
     m.querySelector('#ok').onclick = async () => {
@@ -506,6 +524,9 @@
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
         proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: (st.kind === 'memo' ? m.querySelector('#bmL').value : m.querySelector('#bm').value).trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
+      // 🔗 링크: 주소가 있는 칸만, 주소는 다듬어서(https:// 붙이기·공유 글에서 주소만), 이름이 없으면 '링크 열기'
+      const lk = links.map((x) => ({ n: String(x.n || '').trim().slice(0, 20), u: String(x.u || '').trim() })).filter((x) => x.u);
+      if (lk.length) { nb.links = {}; lk.forEach((x, i) => { nb.links['l' + (i + 1)] = { n: x.n || '링크 열기', u: normUrl(x.u) }; }); }
       // 👀 이중 확인: 켠 때(dualAt)부터만 선생님 확인이 필요 — 그 전에 체크한 기록은 그대로 인정(지난 점수가 바뀌지 않게)
       if (st.kind === 'hw' && st.dual) { nb.dual = true; nb.dualAt = b.dual && b.dualAt ? b.dualAt : Date.now(); nb.dualFrom = b.dual && b.dualFrom ? b.dualFrom : todayStr(); }
       // ⏰ 예약 게시 (알림장만)
