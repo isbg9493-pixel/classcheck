@@ -645,12 +645,14 @@
       const sk = {}; Object.keys(skipSel).forEach((k) => { if (skipSel[k]) sk[k] = true; });
       if (Object.keys(sk).length || !isNew) up['skip/' + bid] = Object.keys(sk).length ? sk : null;
       if (quizKey) up['quizKey/' + bid] = quizKey;
+      // 알림장이던 보드를 다른 방식으로 바꿨을 때만 퀴즈 기록을 지운다
+      // (예전엔 이 줄이 아래 '지난 알림장 보관' if 에 붙어 있어서, 알림장을 '수정'하면 방금 고른 정답까지 지워졌음 — 2026-12-10 고침)
+      else if (!isNew && b.kind === 'memo') { up['quizKey/' + bid] = null; up['quizTry/' + bid] = null; up['quizOk/' + bid] = null; }
       // 새 알림장을 올리면 지난 알림장은 보관함으로 (학생 탭에 하나만 — 점수 계산에는 그대로 들어감)
       if (isNew && st.kind === 'memo' && m.querySelector('#archOld') && m.querySelector('#archOld').checked) {
         if (pubAt) nb.archOld = true;   // 예약이면 게시될 때 정리(memoCleanup) — 그 전까지는 어제 알림장이 학생에게 그대로 보이게
         else Object.keys(T.d.boards || {}).forEach((ob) => { const o = T.d.boards[ob]; if (o && o.kind === 'memo' && !o.archived) up['boards/' + ob + '/archived'] = true; });
       }
-      else if (!isNew && b.kind === 'memo') { up['quizKey/' + bid] = null; up['quizTry/' + bid] = null; up['quizOk/' + bid] = null; }
       if (!isNew) {
         if (!!b.daily !== daily) { up['checks/' + bid] = null; up['days/' + bid] = null; }
         else if (!daily) {

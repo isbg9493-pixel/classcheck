@@ -595,6 +595,16 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   const mb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(0) + ' 알림장');
   ok(mb && db.data.boards[mb].kind === 'memo' && /리코더/.test(db.data.boards[mb].memo), '알림장 보드 만들기');
   ok(JSON.stringify(db.data.quizKey[mb]) === JSON.stringify({ q1: 0, q2: 2 }) && db.data.boards[mb].quiz.q2.o.length === 3 && !('a' in db.data.boards[mb].quiz.q1), '정답은 quizKey 에만 (보드에는 보기만)');
+  // 알림장을 '수정'해도 정답이 지워지지 않음 (정답 단추를 바꾸면 바뀐 정답으로)
+  tw.T.go('boards'); tw.T.openBoard(mb); await tick(60);
+  click(tw, '#edit'); await tick(60);
+  tw.document.querySelector('.modal .qz-item[data-n="1"] .qa-b[data-a="1"]').click();
+  click(tw, '.modal #ok'); await tick(120);
+  ok(JSON.stringify(db.data.quizKey[mb]) === JSON.stringify({ q1: 0, q2: 1 }), '알림장 수정: 정답이 그대로 남고 바꾼 정답이 저장됨');
+  tw.T.openBoard(mb); await tick(40); click(tw, '#edit'); await tick(60);
+  tw.document.querySelector('.modal .qz-item[data-n="1"] .qa-b[data-a="2"]').click();
+  click(tw, '.modal #ok'); await tick(120);
+  ok(JSON.stringify(db.data.quizKey[mb]) === JSON.stringify({ q1: 0, q2: 2 }), '다시 수정해도 정답 유지');
   let peek = false; await db.client('stuUID1').get('quizKey/' + mb).catch(() => { peek = true; });
   ok(peek, '학생은 정답(quizKey)을 못 읽음');
   await tick(120);
