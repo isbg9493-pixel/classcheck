@@ -395,7 +395,7 @@ textarea#bmL{min-height:140px}
   .t-nav button{width:auto;min-height:54px;border:0;background:transparent;border-radius:12px;font-size:11.5px;color:var(--sub);padding:4px 2px}
   .t-nav button i{font-size:22px}
   .t-nav button.on{background:var(--pri-soft);color:var(--pri);border:0}
-  .t-nav button[data-p="roster"],.t-nav button[data-p="seats"],.t-nav button[data-p="bank"],.t-nav button[data-p="settings"],.t-nav a.ext,.t-nav .ext-sep{display:none}
+  .t-nav button[data-p="portal"],.t-nav button[data-p="roster"],.t-nav button[data-p="seats"],.t-nav button[data-p="bank"],.t-nav button[data-p="settings"],.t-nav a.ext,.t-nav .ext-sep{display:none}
   .t-nav .more{display:flex}
   .t-main{padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -421,3 +421,46 @@ textarea#bmL{min-height:140px}
 .b-more summary::after{content:' ▾'}
 .b-more[open] summary::after{content:' ▴'}
 .b-more .row{padding:2px 0 10px}
+
+/* ---------- 🏫 학급 (학급 포털 관리, js/t-portal.js) ---------- */
+#pvSeg{margin:10px 0 12px;max-width:100%;overflow-x:auto}
+#pvSeg button{white-space:nowrap}
+.page-head p{margin-top:2px}
+.pv h3{margin:4px 0 8px}
+.pv hr{border:0;border-top:2px dashed var(--line);margin:20px 0}
+.pv .row.between,.modal .row.between{justify-content:space-between}
+.tbl-wrap{overflow-x:auto}
+.tbl.tt th,.tbl.tt td{text-align:center;min-width:64px}
+.tbl.tt tr th:first-child{min-width:28px;width:28px}
+.tbl.tt.edit input{width:100%;min-width:70px;min-height:38px;padding:6px;text-align:center}
+.chip .x{background:transparent;min-height:0;padding:0 2px;font-size:12px;color:var(--sub)}
+.meal-week{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+.meal-day{background:var(--paper);border-radius:12px;padding:10px;min-height:120px}
+.meal-day.today{box-shadow:inset 0 0 0 2px var(--pri)}
+.meal-day ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px;line-height:1.5}
+.meal-edit{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.meal-edit textarea{width:100%;font-size:14px;padding:6px}
+.sc-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sc-item{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px;background:var(--paper);border-radius:10px;color:var(--ink)}
+.sc-item small{color:var(--sub);font-weight:400}
+.fix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.fix-grid label{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.fix-grid select{min-height:38px;padding:4px 8px;max-width:130px}
+.pv-list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pv-list li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px}
+.pv-list li>div:first-child{flex:1;min-width:0}
+.pv-list p{margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.pv-list .re{color:#0d6b40}
+.pv-list.done li{background:var(--paper);border-color:transparent}
+.quote{background:var(--paper);border-radius:10px;padding:10px 12px;margin-bottom:10px;white-space:pre-wrap}
+.vote-card{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.vote-card.open{border-color:var(--ok)}
+.vres{display:grid;grid-template-columns:minmax(90px,30%) 1fr 34px;gap:10px;align-items:center;padding:4px 0;font-size:15px}
+.vres em{font-style:normal;text-align:right;font-weight:800}
+.chk{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:15px}
+.chk input{min-height:0;width:20px;height:20px}
+@media (max-width:560px){
+  .meal-week,.meal-edit{grid-template-columns:1fr}
+  .meal-day{min-height:0}
+  .pv-list li{flex-direction:column}
+}

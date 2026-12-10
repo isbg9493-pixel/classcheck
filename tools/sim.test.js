@@ -89,6 +89,21 @@ function makeDB() {
       const okImg = (x) => typeof x === 'string' && x.indexOf('data:image/') === 0 && x.length <= 700000;
       return me(k[2]) && open(k[1], k[2]) && (v == null || okImg(v) || (typeof v === 'object' && Object.keys(v).length && Object.keys(v).every((q) => /^p[1-5]$/.test(q) && okImg(v[q]))));
     }
+    // 🏫 학급 포털 (database.rules.json portal 핵심) — 학생이 쓸 수 있는 것만
+    if (k[0] === 'portal') {
+      const act = (sid) => me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
+      if (k[1] === 'jobdone' && k.length === 4) return !!act(k[2]) && /^\d{4}-\d{2}-\d{2}$/.test(k[3]) && (v == null || v === true);
+      if (k[1] === 'praise' && k.length === 3) {
+        if (getAt(p) != null || !v || !act(v.from)) return false;
+        if (Object.keys(v).some((x) => ['from', 'to', 'text', 'at', 'st', 'anon'].indexOf(x) < 0)) return false;
+        return typeof v.text === 'string' && v.text.length >= 1 && v.text.length <= 200 && v.st === 'wait' && typeof v.at === 'number' && !!getAt('roster/' + v.to) && v.to !== v.from && (v.anon == null || v.anon === true);
+      }
+      if (k[1] === 'inbox' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/inbox/' + k[2] + '/' + k[3]) != null && v === true;
+      if (k[1] === 'suggest' && k.length === 4) return !!act(k[2]) && getAt(p) == null && !!v && typeof v.text === 'string' && v.text.length >= 1 && v.text.length <= 300 && typeof v.at === 'number' && v.re == null && v.seen == null && (v.kind == null || /^(class|agenda|me)$/.test(v.kind));
+      if (k[1] === 'suggest' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/suggest/' + k[2] + '/' + k[3] + '/re') != null && v === true;
+      if (k[1] === 'cast' && k.length === 4) return !!act(k[2]) && getAt('portal/votes/' + k[3] + '/open') === true && (v == null || (typeof v === 'string' && getAt('portal/votes/' + k[3] + '/opts/' + v) != null));
+      return false;
+    }
     // MKL 은행 (database.rules.json bank 핵심)
     if (k[0] === 'bank') {
       const sid = k[2], meOk = sid && me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
@@ -127,6 +142,8 @@ function makeDB() {
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
+    if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
@@ -206,7 +223,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/portal.js', 'js/t-portal.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1127,7 +1144,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.querySelector('#p-home .h-tile[data-go="att"]').click(); await tick(60);
     ok(tw.T.page === 'att', '출석 칸 → 출석부');
     tw.document.getElementById('navMore').click(); await tick(40);
-    ok(tw.document.querySelectorAll('.modal.more-menu [data-mp]').length === 4, '더보기: 명단·자리·MKL·설정');
+    ok(tw.document.querySelectorAll('.modal.more-menu [data-mp]').length === 5, '더보기: 학급·명단·자리·MKL·설정');
     tw.document.querySelector('.modal.more-menu [data-mp="bank"]').click(); await tick(60);
     ok(tw.T.page === 'bank' && !tw.document.querySelector('.modal.more-menu'), '더보기 → MKL');
     tw.T.go('home'); await tick(40);
@@ -1303,6 +1320,169 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.set('boards/oldmemo', { title: '지난 알림장', kind: 'memo', memo: '어제 내용', date: '2020-01-01', month: '2020-01', created: 1577800000000, order: -99 }); await tick(120);
     ok(db.data.boards.oldmemo.archived === true, '📋 출석부 화면에 있어도 날짜 지난 알림장이 보관됨');
     await tw.T.FB.update('', { 'boards/oldmemo': null }); await tick(60);
+  }
+
+  // ㉚ 🏫 학급 포털 (2026-12-11): 시간표·급식(나이스 흉내)·1인 1역·칭찬 우체통·달력·건의함·투표·내 기록
+  console.log('㉚ 학급 포털 (오늘·우리 반·내 기록)');
+  {
+    const PT = tw.PORTAL, day = tw.todayStr(), mon = PT.mondayOf(day);
+    await tw.T.FB.update('', { 'meta/allowOff': true }); await tick(40);   // 주말에 돌려도 같은 결과가 나오게
+    // 계산: 돌아가기
+    const ros = {}; for (let i = 1; i <= 5; i++) ros['s0' + i] = { no: i, name: '학생' + i };
+    const J = { list: { a: { name: '가', n: 1, order: 0 }, b: { name: '나', n: 2, order: 1 } }, cfg: { mode: 'rot', start: '2026-12-07', every: 1 } };
+    const wk = (d) => Object.keys(ros).map((x) => (PT.jobOf(x, ros, J, d) || {}).jid || '-').join('');
+    ok(wk('2026-12-09') === 'abb--' && wk('2026-12-14') === 'bb--a' && wk('2026-12-13') === 'abb--', '1인 1역: 주마다 한 칸씩 돌고(쉬는 학생 2명) 같은 주에는 그대로');
+    ok(PT.jobOf('s02', ros, Object.assign({}, J, { cfg: { mode: 'fix' }, fix: { s02: 'a' } }), day).jid === 'a' && PT.jobOf('s01', ros, Object.assign({}, J, { cfg: { mode: 'fix' } }), day) === null, '1인 1역: 고정이면 정한 대로');
+    ok(PT.cleanMeal('현미밥 (5.6.)<br/>미역국 (5.6.13.)<br/>*배추김치 (9.)') === '현미밥\n미역국\n배추김치' && PT.dday(day, day) === 'D-Day' && PT.dday(PT.addDays(day, 3), day) === 'D-3' && PT.dday(PT.addDays(day, -1), day) === null, '급식 글 다듬기·D-day');
+    ok(PT.ttOf({ base: { 1: '국어,수학' }, day: { '2026-12-14': '체육' } }, '2026-12-14').join() === '체육' && PT.ttOf({ base: { 1: '국어,,수학' } }, '2026-12-07').join('|') === '국어||수학' && PT.ttOf({ base: { 1: '국어' } }, '2026-12-12').length === 0, '시간표: 하루만 바꾼 날 우선·빈 교시 유지·주말 없음');
+
+    // 선생님: 시간표 고치기 창
+    tw.T.go('portal'); await tick(80);
+    ok(tw.document.querySelector('#p-portal #pvSeg') && !tw.T.portalDenied, '🏫 학급 메뉴가 열림');
+    tw.document.getElementById('ttEdit').click(); await tick(30);
+    const wdN = new Date().getDay(), wcol = wdN >= 1 && wdN <= 5 ? wdN : 1;
+    [1, 2, 3, 4, 5].forEach((w) => { tw.document.querySelector('.modal input[data-w="' + w + '"][data-r="0"]').value = '국어'; tw.document.querySelector('.modal input[data-w="' + w + '"][data-r="2"]').value = '체육'; });
+    tw.document.getElementById('ttSave').click(); await tick(80);
+    ok(db.data.portal.tt.base[wcol] === '국어,,체육' && !tw.document.querySelector('.modal-bg'), '시간표 저장(빈 교시 유지)');
+    // 급식: 나이스 흉내 — 학교 찾기 → 고르면 이번 주 급식을 저절로 채움
+    const calls = [];
+    tw.fetch = (url) => {
+      calls.push(url);
+      const body = /schoolInfo/.test(url) ? { schoolInfo: [{ head: [] }, { row: [{ ATPT_OFCDC_SC_CODE: 'S10', SD_SCHUL_CODE: '9000001', SCHUL_NM: '한려초등학교', ORG_RDNMA: '경상남도 통영시' }] }] }
+        : /MLSV_FROM_YMD=(\d+)/.test(url) && RegExp.$1 === mon.replace(/-/g, '') ? { mealServiceDietInfo: [{ head: [] }, { row: [0, 1, 2, 3, 4].map((i) => ({ MLSV_YMD: PT.addDays(mon, i).replace(/-/g, ''), DDISH_NM: '현미밥 (5.)<br/>미역국 (5.6.)<br/>불고기 (10.)' })) }] }
+        : { RESULT: { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' } };
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+    };
+    tw.document.getElementById('mSchool').click(); await tick(30);
+    tw.document.getElementById('scQ').value = '한려초'; tw.document.getElementById('scGo').click(); await tick(60);
+    tw.document.querySelector('.sc-item').click(); await tick(150);
+    ok(db.data.portal.cfg.school.c === '9000001' && db.data.portal.cfg.school.o === 'S10', '학교 정하기(나이스 찾기)');
+    ok(db.data.portal.meal && db.data.portal.meal[PT.addDays(mon, 4)] === '현미밥\n미역국\n불고기', '급식: 학교를 정하면 이번 주가 저절로 채워짐(알레르기 번호 뺌)');
+    const nCalls = calls.length; await tw.T.FB.update('', { 'portal/events/e1': { title: '현장체험학습', date: PT.addDays(day, 3), icon: '🚌' } }); await tick(120);
+    ok(calls.length === nCalls, '급식 자동 채우기는 주마다 한 번만(데이터가 올 때마다 다시 부르지 않음)');
+    await tw.T.FB.update('', { ['portal/meal/' + PT.addDays(mon, 4)]: '직접 쓴 급식' });
+    ok((await tw.T._neis('mealServiceDietInfo', { MLSV_FROM_YMD: '20200101' })).length === 0, '나이스에 자료가 없으면 빈 목록');
+    // 1인 1역: 기본 역할 넣기
+    tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+    tw.document.getElementById('jPre').click(); await tick(100);
+    ok(Object.keys(db.data.portal.jobs.list).length === 12 && db.data.portal.jobs.cfg.mode === 'rot' && tw.document.querySelectorAll('#p-portal .tbl.jobs tr').length === 13, '기본 역할 12개 + 이번 주 표');
+    // 달력 창
+    tw.document.querySelector('#pvSeg [data-v="cal"]').click(); await tick(80);
+    tw.document.getElementById('evAdd').click(); await tick(30);
+    tw.document.getElementById('eT').value = '수행평가'; tw.document.getElementById('eD').value = PT.addDays(day, 1); tw.document.getElementById('eS').click(); await tick(80);
+    ok(Object.values(db.data.portal.events).some((e) => e.title === '수행평가') && tw.document.querySelectorAll('#p-portal .pv-list li').length === 2, '일정 더하기');
+
+    // 학생 둘 (비밀번호를 아직 안 정한 번호로)
+    const free = tw.T.students().filter((x) => !(db.data.pins || {})[x.sid]);
+    const A = free[0], B = free[1];
+    ok(!!A && !!B, '시험할 학생 두 명');
+    await tw.T.FB.update('', { ['pins/' + A.sid]: '2468', ['pinset/' + A.sid]: true, ['pins/' + B.sid]: '1357', ['pinset/' + B.sid]: true, 'bind/stuPA': { s: A.sid, p: '2468' }, 'bind/stuPB': { s: B.sid, p: '1357' } });
+    const sScr = ['js/config.js', 'js/common.js', 'js/bank.js', 'js/portal.js', 'js/s-portal.js', 'js/student.js'];
+    const fa = db.client('stuPA'), fb2 = db.client('stuPB');
+    const pa = page('index.html', sScr, fa), pb = page('index.html', sScr, fb2);
+    await tick(200);
+    const txt = (w) => w.document.getElementById('view').textContent;
+    ok(pa.document.querySelector('.tab.on[data-t="home"]') && pa.document.querySelector('.hm-top'), '학생: 들어오면 🏠 오늘부터');
+    ok(/현장체험학습/.test(txt(pa)) && /D-1/.test(txt(pa)) && pa.document.querySelectorAll('.dd').length === 2, 'D-day 쪽지(가까운 순)');
+    const sd = (() => { let d = day; for (let i = 0; i < 14 && pa.offDay(d, {}); i++) d = PT.addDays(d, 1); return d; })();
+    ok(pa.document.querySelectorAll('.tt-list li').length === 3 && pa.document.querySelector('.tt-list li.none'), '시간표 3교시(빈 교시 표시)');
+    ok(sd > PT.addDays(mon, 4) || /미역국|직접 쓴 급식/.test(txt(pa)), '오늘 급식이 보임');
+    const jobA = PT.jobOf(A.sid, db.data.roster, db.data.portal.jobs, day);
+    if (jobA) {
+      ok(new RegExp(jobA.name).test(txt(pa)) && pa.document.getElementById('jobDone'), '내 역할이 오늘 할 일에 보임 (' + jobA.name + ')');
+      const led = () => Object.values((db.data.bank.ledger || {})[A.sid] || {});
+      pa.document.getElementById('jobDone').click(); await tick(120);
+      ok(db.data.portal.jobdone[A.sid][day] === true && led().filter((e) => e.app === 'class' && e.amt === 1).length === 1, '[했어요] → 기록 + MKL +1 (🏫 학급 생활)');
+      pa.document.getElementById('jobDone').click(); await tick(120);
+      ok(!((db.data.portal.jobdone || {})[A.sid] || {})[day] && led().filter((e) => e.app === 'class' && e.amt === -1).length === 1, '[취소] → 기록 지움 + MKL 되돌림');
+      pa.document.getElementById('jobDone').click(); await tick(120);
+      ok(led().filter((e) => e.app === 'class').reduce((a, e) => a + e.amt, 0) === 1, '다시 [했어요] → 다시 받음(합계 1)');
+      tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+      ok(/✓/.test(tw.document.querySelector('#p-portal .tbl.jobs').textContent), '선생님 역할표에 오늘 한 학생 ✓');
+    } else ok(true, '(이 학생은 이번 주 쉬는 차례)');
+    const goTodo = pa.document.querySelector('.todo[data-go]');
+    if (goTodo) { const bid = goTodo.dataset.go; goTodo.click(); await tick(60); ok(pa.document.querySelector('.tab.on[data-t="' + bid + '"]') || pa.document.querySelector('.tabs.sub .tab.on[data-t="' + bid + '"]'), '오늘 할 일의 보드를 누르면 그 보드로'); click(pa, '.tab[data-t="home"]'); await tick(60); }
+
+    // 💌 칭찬: 보내기 → 선생님 전달(+1) → 받은 학생
+    click(pa, '.tab[data-t="cls"]'); await tick(60);
+    pa.document.querySelector('.p-nav [data-s="praise"]').click(); await tick(40);
+    pa.document.getElementById('prNew').click(); await tick(30);
+    pa.document.getElementById('prTo').value = B.sid; pa.document.getElementById('prText').value = '줄넘기를 끝까지 알려 줘서 고마워'; pa.document.getElementById('prAnon').checked = true;
+    pa.document.getElementById('prSend').click(); await tick(100);
+    const wait = Object.entries(db.data.portal.praise || {});
+    ok(wait.length === 1 && wait[0][1].from === A.sid && wait[0][1].to === B.sid && wait[0][1].anon === true && !pa.document.querySelector('.modal-bg'), '칭찬 보내기 → 선생님 대기함');
+    const den = (pr) => pr.then(() => false, () => true);
+    ok(await den(fa.set('portal/praise/fake1', { from: B.sid, to: A.sid, text: '남의 이름으로', at: 1, st: 'wait' })), '규칙: 남의 이름으로 칭찬 보내기 거절');
+    ok(await den(fa.set('portal/praise/fake2', { from: A.sid, to: A.sid, text: '나에게', at: 1, st: 'wait' })) && await den(fa.set('portal/inbox/' + A.sid + '/x', { text: '가짜', at: 1 })), '규칙: 나에게 보내기·받은 편지 지어내기 거절');
+    ok(await den(fa.get('portal/praise')) && await den(fa.get('portal/inbox/' + B.sid)) && await den(fb2.get('portal/suggest/' + A.sid)), '규칙: 대기 중인 칭찬·남의 편지·남의 건의는 못 읽음');
+    tw.T.go('home'); await tick(80);
+    ok(tw.document.querySelector('#p-home .h-alert[data-pv="praise"]'), '🏠 오늘 알림: 전달을 기다리는 칭찬');
+    tw.document.querySelector('#p-home .h-alert[data-pv="praise"]').click(); await tick(80);
+    const balB = () => tw.BANK.balance((db.data.bank.ledger || {})[B.sid]);
+    const b0 = balB();
+    tw.document.querySelector('#p-portal [data-ok][data-m]').click(); await tick(100);
+    const inb = Object.values((db.data.portal.inbox || {})[B.sid] || {});
+    ok(!db.data.portal.praise && inb.length === 1 && inb[0].from === '비밀 친구' && balB() === b0 + 1, '전달 + 💰1 → 받은 학생 편지함(보낸 이름 숨김)·MKL +1');
+    await tick(60);
+    ok(/칭찬 편지가 1통/.test(txt(pb)), '받은 학생 🏠 오늘에 새 편지 알림');
+    pb.document.querySelector('.todo[data-sec="praise"]').click(); await tick(60);
+    ok(/줄넘기/.test(txt(pb)) && pb.document.querySelector('.letter-list li.new'), '칭찬 우체통에서 읽음');
+    await tick(1700);
+    ok(inb.length && Object.values(db.data.portal.inbox[B.sid])[0].seen === true, '읽은 표시');
+
+    // 📮 건의함 → 답장 → 투표로
+    pb.document.querySelector('.p-nav [data-s="box"]').click(); await tick(40);
+    pb.document.getElementById('bxNew').click(); await tick(30);
+    pb.document.querySelector('.modal [data-k="agenda"]').click(); pb.document.getElementById('bxText').value = '학급 놀이 시간에 할 놀이 정하기'; pb.document.getElementById('bxSend').click(); await tick(100);
+    const sg = Object.entries((db.data.portal.suggest || {})[B.sid] || {});
+    ok(sg.length === 1 && sg[0][1].kind === 'agenda', '건의함: 회의 안건 쓰기');
+    ok(await den(fb2.set('portal/suggest/' + B.sid + '/fake', { text: '내가 답장까지', at: 1, re: '좋아요' })) && await den(fb2.set('portal/suggest/' + B.sid + '/' + sg[0][0] + '/seen', true)), '규칙: 답장 지어내기·답장 전 읽음 표시 거절');
+    tw.document.querySelector('#pvSeg [data-v="box"]').click(); await tick(80);
+    tw.document.querySelector('#p-portal [data-re]').click(); await tick(30);
+    tw.document.getElementById('reT').value = '좋은 생각이에요. 투표로 정해 봐요!'; tw.document.getElementById('reS').click(); await tick(100);
+    ok(db.data.portal.suggest[B.sid][sg[0][0]].re && /좋은 생각/.test(txt(pb)) && pb.document.querySelector('.box-list .re.new'), '선생님 답장 → 학생 화면');
+    tw.document.querySelector('#p-portal [data-tv]').click(); await tick(100);
+    ok(tw.document.getElementById('vT') && tw.document.getElementById('vT').value === '학급 놀이 시간에 할 놀이 정하기', '안건 → 투표 만들기 창(제목 채움)');
+    tw.document.getElementById('vO').value = '피구\n보드게임\n피구'; tw.document.getElementById('vS').click(); await tick(100);
+    const vid = Object.keys(db.data.portal.votes)[0], V = () => db.data.portal.votes[vid];
+    ok(V().open === true && Object.keys(V().opts).length === 2, '투표 열기(같은 보기는 한 번만)');
+    // 🗳️ 투표
+    click(pa, '.tab[data-t="home"]'); await tick(60);
+    ok(/투표: 학급 놀이/.test(txt(pa)), '학생 🏠 오늘에 열린 투표');
+    pa.document.querySelector('.todo[data-sec="vote"]').click(); await tick(60);
+    pa.document.querySelector('.vopt[data-o="o1"]').click(); await tick(60);
+    pb.document.querySelector('.p-nav [data-s="vote"]').click(); await tick(40);
+    pb.document.querySelector('.vopt[data-o="o2"]').click(); await tick(60);
+    pb.document.querySelector('.vopt[data-o="o1"]').click(); await tick(60);
+    ok(db.data.portal.cast[A.sid][vid] === 'o1' && db.data.portal.cast[B.sid][vid] === 'o1' && pb.document.querySelector('.vopt.on[data-o="o1"]'), '투표하기·마감 전 바꾸기');
+    ok(await den(fa.set('portal/cast/' + B.sid + '/' + vid, 'o2')) && await den(fa.set('portal/cast/' + A.sid + '/' + vid, 'o9')) && await den(fa.get('portal/cast/' + B.sid)) && !/\d명|[12]표/.test(pa.document.querySelector('.vote').textContent), '규칙: 남의 표·없는 보기 거절, 남의 표 못 읽음, 진행 중 결과 안 보임');
+    tw.T.go('portal'); await tick(80);
+    ok(/2\/\d+명 투표/.test(tw.document.querySelector('#p-portal .vote-card').textContent), '선생님: 실시간 투표 수');
+    tw.document.querySelector('#p-portal [data-vc]').click(); await tick(100);
+    ok(V().open === false && V().res.o1 === 2 && V().res.o2 === 0 && await den(fa.set('portal/cast/' + A.sid + '/' + vid, 'o2')), '마감 → 결과 발표, 마감 뒤 투표 거절');
+    ok(pa.document.querySelector('.vote.done .vres.top') && /피구/.test(pa.document.querySelector('.vote.done .vres.top').textContent), '학생 화면에 결과');
+    tw.document.querySelector('#p-portal [data-vx]').click(); await confirmAsk(tw); await tick(60);
+    ok(!db.data.portal.votes && !db.data.portal.cast, '투표를 지우면 표도 함께 지움');
+    // 📒 내 기록
+    click(pb, '.tab[data-t="me"]'); await tick(60);
+    const tiles = Array.from(pb.document.querySelectorAll('.me-tile b')).map((x) => x.textContent);
+    ok(tiles.length === 4 && tiles[2] === '1' && /이번 달 모은 MKL/.test(txt(pb)), '내 기록: 받은 칭찬 1 · 이번 달 MKL');
+    // 고치는 길: 역할을 지우면 고정 배정도 풀림 / 포털을 못 읽는 옛 규칙이면 안내만
+    const j1 = Object.keys(db.data.portal.jobs.list)[0];
+    await tw.T.FB.update('', { 'portal/jobs/cfg/mode': 'fix', ['portal/jobs/fix/' + A.sid]: j1 }); await tick(60);
+    tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+    tw.document.querySelector('#p-portal [data-je="' + j1 + '"]').click(); await tick(30);
+    tw.document.getElementById('jDel').click(); await confirmAsk(tw); await tick(80);
+    ok(!db.data.portal.jobs.list[j1] && !(db.data.portal.jobs.fix || {})[A.sid], '역할을 지우면 그 역할의 고정 배정도 풀림');
+    if (process.env.DUMP) {
+      const dir = process.env.DUMP, save = (w, name) => fs.writeFileSync(path.join(dir, name + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));
+      await tw.T.FB.update('', { 'portal/jobs/cfg/mode': 'rot', 'portal/votes/v9': { title: '학급 티셔츠 색', opts: { o1: '하늘색', o2: '노랑', o3: '초록' }, open: true, at: tw.T.FB.now() }, 'portal/votes/v8': { title: '학급 놀이', opts: { o1: '피구', o2: '보드게임' }, open: false, res: { o1: 12, o2: 6 }, at: 5 } }); await tick(100);
+      click(pa, '.tab[data-t="home"]'); await tick(60); save(pa, 'sp-home');
+      click(pb, '.tab[data-t="home"]'); await tick(60); save(pb, 'sp-home-b');
+      for (const sct of ['jobs', 'praise', 'cal', 'box', 'vote']) { click(pb, '.tab[data-t="cls"]'); await tick(40); pb.document.querySelector('.p-nav [data-s="' + sct + '"]').click(); await tick(40); save(pb, 'sp-' + sct); }
+      click(pb, '.tab[data-t="me"]'); await tick(60); save(pb, 'sp-me');
+      for (const sct of ['tt', 'jobs', 'praise', 'cal', 'box', 'vote']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
+    }
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

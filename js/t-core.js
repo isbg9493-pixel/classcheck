@@ -214,7 +214,7 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -246,6 +246,7 @@
         if (T.arcSync) T.arcSync();   // 📚 점수 기록 맞추기 (t-score.js, 1초 모아서)
         if (k === 'bank' && T.soldSync) T.soldSync();
         if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤
+        if (k === 'portal') { T.portalDenied = false; if (T.mealSync) T.mealSync(); }   // 🍚 급식 자동 채우기(나이스) — 어느 메뉴에 있든 (t-portal.js)
         if (k === 'boards' && T.memoCleanup) T.memoCleanup();   // 📢 지난·예약 알림장 정리 — 체크보드 메뉴를 안 열어도   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
       }, (e) => {
         // 📚 점수 기록이 막히면 = 보안 규칙이 옛것. 기록만 쉬고 다른 기능은 그대로
@@ -253,6 +254,8 @@
         // 📋 출석부가 막히면 = 보안 규칙이 옛것(att 경로 없음). 출석부만 안내하고 점수는 결석 없이 계산
         if (k === 'att') { T.d.att = {}; T.attDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
         // 🙅 해당 없는 학생 목록이 막히면 = 규칙이 옛것. 해당 없음 없이 계산(모두 채울 칸에 들어감)
+        // 🏫 학급 포털이 막히면 = 규칙이 옛것(portal 경로 없음). 포털만 안내하고 나머지는 그대로
+        if (k === 'portal') { T.d.portal = {}; T.portalDenied = true; T.render(); return; }
         if (k === 'skip') { T.d.skip = {}; T.skipDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
         // bank 만 막히면 = Firebase 콘솔의 보안 규칙이 옛날 것(MKL 경로 없음)
         // 알림장 퀴즈 경로만 막히면 = 보안 규칙이 옛것(퀴즈 경로 없음). 다른 기능은 그대로 쓴다
@@ -275,7 +278,7 @@
     T.page = p; store.set('tpage', p);
     T.scrollable($('nav'), true);   // 위 메뉴 줄도 PC 에서 휠·끌기로 넘기기 (한 번만 붙음)
     $('nav').querySelectorAll('button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
-    if ($('navMore')) $('navMore').classList.toggle('on', ['roster', 'seats', 'bank', 'settings'].includes(p));   // 휴대폰: 더보기 안의 메뉴를 보고 있으면 더보기에 불
+    if ($('navMore')) $('navMore').classList.toggle('on', ['portal', 'roster', 'seats', 'bank', 'settings'].includes(p));   // 휴대폰: 더보기 안의 메뉴를 보고 있으면 더보기에 불
     if (window.scrollY) window.scrollTo(0, 0);
     // 휴대폰: 고른 메뉴가 보이게 메뉴 줄만 옆으로 민다(화면 전체는 움직이지 않게)
     const nav = $('nav'), on = nav.querySelector('button.on');

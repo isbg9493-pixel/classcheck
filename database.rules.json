@@ -367,6 +367,80 @@
         }
       }
     },
+    "portal": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "tt": {
+        ".read": "auth != null"
+      },
+      "meal": {
+        ".read": "auth != null"
+      },
+      "events": {
+        ".read": "auth != null"
+      },
+      "jobs": {
+        ".read": "auth != null"
+      },
+      "votes": {
+        ".read": "auth != null"
+      },
+      "cfg": {
+        ".read": "auth != null"
+      },
+      "jobdone": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$day": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+            ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.val() === true"
+          }
+        }
+      },
+      "praise": {
+        "$pid": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('bind/' + auth.uid + '/s').val() === newData.child('from').val() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + newData.child('from').val()).val() && root.child('roster/' + newData.child('from').val() + '/active').val() !== false",
+          ".validate": "newData.hasChildren(['from', 'to', 'text', 'at', 'st']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && newData.child('st').val() === 'wait' && newData.child('at').isNumber() && newData.child('to').isString() && root.child('roster/' + newData.child('to').val()).exists() && newData.child('to').val() !== newData.child('from').val() && (!newData.child('anon').exists() || newData.child('anon').val() === true)",
+          "$o": {
+            ".validate": "$o.matches(/^(from|to|text|at|st|anon)$/)"
+          }
+        }
+      },
+      "inbox": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$pid": {
+            ".validate": "newData.hasChildren(['text', 'at'])",
+            "seen": {
+              ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && data.parent().exists()",
+              ".validate": "newData.val() === true"
+            }
+          }
+        }
+      },
+      "suggest": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$id": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && !data.exists() && newData.exists() && !newData.child('re').exists() && !newData.child('seen').exists()",
+            ".validate": "newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('at').isNumber() && (!newData.child('kind').exists() || newData.child('kind').val().matches(/^(class|agenda|me)$/))",
+            "seen": {
+              ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && data.parent().child('re').exists()",
+              ".validate": "newData.val() === true"
+            }
+          }
+        }
+      },
+      "cast": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$vid": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && root.child('portal/votes/' + $vid + '/open').val() === true",
+            ".validate": "newData.isString() && root.child('portal/votes/' + $vid + '/opts/' + newData.val()).exists()"
+          }
+        }
+      }
+    },
     "tsecret": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"

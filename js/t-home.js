@@ -59,13 +59,16 @@
       Object.entries(bank.orders || {}).forEach(([sid, os]) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') waits.push(sid); }));
       const goal = bank.goal && bank.goal.title ? bank.goal : null;
       const noPin = T.d.pinset ? st.filter((s) => !(T.d.pinset || {})[s.sid]) : [];
-      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
 
       // ----- ① 알림 줄 -----
       const alerts = [];
       if (denied.length) alerts.push('<button class="h-alert bad" data-go="settings"><i>⚠️</i><span><b>Firebase 보안 규칙을 새로 게시해 주세요</b><small>' + denied.join(' · ') + ' 기능이 막혀 있어요 → 설정에서 규칙 복사</small></span><em>›</em></button>');
       if (askAll) { const r0 = rows.find((r) => r.ask.length); alerts.push('<button class="h-alert pri" data-b="' + r0.b.bid + '"><i>👀</i><span><b>확인을 기다리는 체크 ' + askAll + '개</b><small>' + rows.filter((r) => r.ask.length).map((r) => esc(r.b.title) + ' ' + r.ask.length + '명').join(' · ') + '</small></span><em>›</em></button>'); }
       if (waits.length) alerts.push('<button class="h-alert warn" data-go="bank"><i>🛒</i><span><b>구매 신청 ' + waits.length + '건</b><small>' + [...new Set(waits)].map((s) => esc(T.name(s))).slice(0, 6).join(', ') + '</small></span><em>›</em></button>');
+      const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0 };   // 🏫 학급 포털: 전달을 기다리는 칭찬·답장을 기다리는 건의
+      if (pc.praise) alerts.push('<button class="h-alert pri" data-pv="praise"><i>💌</i><span><b>전달을 기다리는 칭찬 ' + pc.praise + '통</b><small>읽어 보고 친구에게 전해 주세요</small></span><em>›</em></button>');
+      if (pc.box) alerts.push('<button class="h-alert warn" data-pv="box"><i>📮</i><span><b>건의함 새 글 ' + pc.box + '개</b><small>답장을 기다리고 있어요</small></span><em>›</em></button>');
       if (scored && !pubToday && !off) alerts.push('<button class="h-alert" data-go="score"><i>📣</i><span><b>오늘 모둠 점수를 아직 발표하지 않았어요</b><small>발표해야 학생 화면 🏆 우리 모둠에 보여요</small></span><em>›</em></button>');
       if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
 
@@ -103,6 +106,7 @@
         (apps ? '<h3 class="sub h-sub">다른 앱 열기 <span class="muted small">— 새 탭</span></h3><div class="h-apps">' + apps + '</div>' : '');
 
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
+      el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));
       const nb = () => { T.go('boards'); T.boardEditor(); };
       if ($('hMemo')) $('hMemo').onclick = () => { T.go('boards'); T.memoPost(); };
@@ -112,7 +116,7 @@
 
   /** 📱 휴대폰 아래 메뉴의 [더보기]: 명단·자리·MKL·설정 + 다른 앱 */
   T.moreMenu = () => {
-    const items = [['roster', '👥', '명단·모둠'], ['seats', '🪑', '자리 배치'], ['bank', '💰', 'MKL'], ['settings', '⚙️', '설정']];
+    const items = [['portal', '🏫', '학급'], ['roster', '👥', '명단·모둠'], ['seats', '🪑', '자리 배치'], ['bank', '💰', 'MKL'], ['settings', '⚙️', '설정']];
     const ext = Array.from(document.querySelectorAll('#nav a.ext')).filter((a) => !a.hidden).map((a) => '<a class="m-item" href="' + a.getAttribute('href') + '" target="_blank" rel="noopener"><i>' + a.querySelector('i').textContent + '</i>' + esc(a.querySelector('span').textContent) + ' ↗</a>').join('');
     const m = T.modal('<h2>더보기</h2><div class="m-grid">' + items.map((x) => '<button class="m-item' + (T.page === x[0] ? ' on' : '') + '" data-mp="' + x[0] + '"><i>' + x[1] + '</i>' + x[2] + '</button>').join('') + '</div>' +
       (ext ? '<h3 class="sub">다른 앱 (새 탭)</h3><div class="m-grid">' + ext + '</div>' : '') + '<div class="row end" style="margin-top:12px"><button class="btn" data-close>닫기</button></div>', 'more-menu');

@@ -1,0 +1,327 @@
+/**
+ * 우리반 체크보드 — 교사 화면 🏫 학급 (학급 포털 관리)
+ *
+ * 학생 화면의 🏠 오늘 · 🏫 우리 반 · 📒 내 기록에 보이는 것을 여기서 넣고 살핀다.
+ *   🗓️ 시간표·급식 : 요일 기본 시간표 + 하루만 바꾸기 / 급식은 나이스(NEIS)에서 주 단위로 가져오거나 직접 쓰기
+ *   🧹 1인 1역     : 역할 목록(아이콘·이름·인원) · 주마다 돌아가기 또는 고정 · 오늘 '했어요' 현황
+ *   💌 칭찬 우체통  : 학생이 보낸 칭찬을 읽고 전달(+1 MKL 선택)·돌려보내기 · 아직 칭찬을 못 받은 학생
+ *   📅 달력        : 일정·D-day
+ *   📮 건의함      : 학급 건의·회의 안건·선생님께만 → 답장 · 안건은 투표로 만들기
+ *   🗳️ 투표        : 만들기 · 실시간 수(누가 무엇을 골랐는지는 보여 주지 않음) · 마감하면 결과 발표
+ *
+ * 고치는 칸은 모두 창(T.modal)으로 — 페이지는 데이터가 올 때마다 다시 그려져서 쓰던 글이 지워지기 때문.
+ * 데이터: portal/… (CLAUDE.md §3-1). 급식 자동 채우기(T.mealSync)는 t-core 가 portal 을 받을 때마다 부른다(어느 메뉴에 있든).
+ */
+(function () {
+  'use strict';
+  const D = () => T.d.portal || {};
+  const today = () => todayStr();
+  const SEC = [['tt', '🗓️ 시간표·급식'], ['jobs', '🧹 1인 1역'], ['praise', '💌 칭찬'], ['cal', '📅 달력'], ['box', '📮 건의함'], ['vote', '🗳️ 투표']];
+  let sec = 'tt', week = null;   // week = 급식을 보는 주의 월요일
+  const up = (obj, msg) => { const p = T.upd('', obj, msg); p.catch(() => {}); return p; };   // 그냥 부른 곳에서 실패해도(안내는 T.upd 가 함) 오류로 남지 않게
+  const WD5 = ['월', '화', '수', '목', '금'];
+
+  /* ----- 세는 것 (🏠 오늘 화면 알림에도 씀) ----- */
+  const praiseWait = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).sort((a, b) => a.at - b.at);
+  const suggAll = () => { const out = []; Object.entries(D().suggest || {}).forEach(([sid, o]) => Object.entries(o || {}).forEach(([id, s]) => out.push(Object.assign({ sid, id }, s)))); return out.sort((a, b) => b.at - a.at); };
+  T.portalCount = () => ({ praise: praiseWait().length, box: suggAll().filter((s) => !s.re).length });
+  T.portalOpen = (s) => { sec = s; T.go('portal'); };
+
+  T.pages.portal = {
+    render(el) {
+      const c = T.portalCount(), nb = { praise: c.praise, box: c.box };
+      el.innerHTML = '<div class="page-head"><h2>🏫 학급</h2><p class="muted small">학생 화면의 🏠 오늘 · 🏫 우리 반에 보이는 것들이에요.</p></div>' +
+        (T.portalDenied ? '<p class="warn-text">⚠️ 학급 포털을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)</p>' : '') +
+        '<div class="seg" id="pvSeg">' + SEC.map((s) => '<button data-v="' + s[0] + '" class="' + (sec === s[0] ? 'on' : '') + '">' + s[1] + (nb[s[0]] ? ' <span class="chip warn">' + nb[s[0]] + '</span>' : '') + '</button>').join('') + '</div>' +
+        '<div class="card pv" id="pv"></div>';
+      el.querySelectorAll('#pvSeg [data-v]').forEach((b) => (b.onclick = () => { sec = b.dataset.v; T._changedAt = Date.now(); T.render(); }));
+      ({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec })[sec]($('pv'));
+    }
+  };
+
+  /* ================= 🗓️ 시간표·급식 ================= */
+  function ttSec(el) {
+    const tt = D().tt || {}, base = tt.base || {};
+    const rows = Math.max(6, ...[1, 2, 3, 4, 5].map((w) => PORTAL.splitTT(base[w]).length));
+    const mon = week || PORTAL.mondayOf(today());
+    const days = [0, 1, 2, 3, 4].map((i) => PORTAL.addDays(mon, i));
+    const ov = Object.keys(tt.day || {}).filter((d) => d >= today()).sort();
+    const sch = (D().cfg || {}).school;
+    let h = '<div class="row between"><h3>요일 시간표</h3><div class="row"><button class="btn sm" id="ttDay">📅 하루만 바꾸기</button><button class="btn sm primary" id="ttEdit">✏️ 시간표 고치기</button></div></div>' +
+      '<div class="tbl-wrap"><table class="tbl tt"><tr><th></th>' + WD5.map((w) => '<th>' + w + '</th>').join('') + '</tr>';
+    for (let r = 0; r < rows; r++) h += '<tr><th>' + (r + 1) + '</th>' + [1, 2, 3, 4, 5].map((w) => '<td>' + esc(PORTAL.splitTT(base[w])[r] || '') + '</td>').join('') + '</tr>';
+    h += '</table></div>' + (Object.keys(base).length ? '' : '<p class="muted small">아직 시간표가 없어요. [시간표 고치기]로 넣어 주세요.</p>') +
+      (ov.length ? '<p class="small"><b>하루만 바꾼 날</b> ' + ov.map((d) => '<span class="chip">' + esc(PORTAL.shortDay(d)) + ' ' + esc(PORTAL.splitTT(tt.day[d]).join('·')) + ' <button class="x" data-ttx="' + d + '" title="지우기">✕</button></span>').join(' ') + '</p>' : '');
+    h += '<hr><div class="row between"><h3>🍚 급식 <small class="muted">' + esc(PORTAL.shortDay(days[0])) + ' ~ ' + esc(PORTAL.shortDay(days[4])) + '</small></h3><div class="row">' +
+      '<button class="btn sm" id="mPrev">◀</button><button class="btn sm" id="mNext">▶</button><button class="btn sm" id="mEdit">✏️ 직접 쓰기</button><button class="btn sm primary" id="mNeis">🔄 나이스에서 가져오기</button></div></div>' +
+      '<p class="small muted">' + (sch ? '🏫 ' + esc(sch.n) + ' · 선생님 화면이 열리면 이번 주·다음 주 급식을 저절로 채워요. ' : '학교를 정하면 나이스(NEIS)에서 급식을 저절로 가져와요. ') + '<button class="btn sm ghost" id="mSchool">' + (sch ? '학교 바꾸기' : '🏫 학교 정하기') + '</button></p>' +
+      '<div class="meal-week">' + days.map((d, i) => '<div class="meal-day' + (d === today() ? ' today' : '') + '"><b>' + WD5[i] + ' <small>' + Number(d.slice(8)) + '일</small></b>' + (((D().meal || {})[d]) ? '<ul>' + D().meal[d].split('\n').map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<span class="muted small">없음</span>') + '</div>').join('') + '</div>';
+    el.innerHTML = h;
+    $('ttEdit').onclick = ttEdit; $('ttDay').onclick = () => ttDayEdit();
+    el.querySelectorAll('[data-ttx]').forEach((b) => (b.onclick = () => up({ ['portal/tt/day/' + b.dataset.ttx]: null }, '지웠어요.')));
+    $('mPrev').onclick = () => { week = PORTAL.addDays(mon, -7); T.render(); };
+    $('mNext').onclick = () => { week = PORTAL.addDays(mon, 7); T.render(); };
+    $('mEdit').onclick = () => mealEdit(days);
+    $('mSchool').onclick = schoolPick;
+    $('mNeis').onclick = () => { if (!sch) { schoolPick(); return; } fetchMeals(mon, true).then((n) => toast(n ? '🍚 급식 ' + n + '일치를 가져왔어요.' : '나이스에 이 주 급식 정보가 없어요.'), (e) => toast('가져오지 못했어요: ' + (e.message || e) + ' — 직접 쓰기를 써 주세요.', 5000)); };
+  }
+  function ttEdit() {
+    const base = (D().tt || {}).base || {}, R = 7;
+    let g = '<table class="tbl tt edit"><tr><th></th>' + WD5.map((w) => '<th>' + w + '</th>').join('') + '</tr>';
+    for (let r = 0; r < R; r++) g += '<tr><th>' + (r + 1) + '</th>' + [1, 2, 3, 4, 5].map((w) => '<td><input data-w="' + w + '" data-r="' + r + '" maxlength="8" value="' + esc(PORTAL.splitTT(base[w])[r] || '') + '"></td>').join('') + '</tr>';
+    const m = T.modal('<h3>✏️ 요일 시간표</h3><p class="small muted">과목 이름을 짧게 써요(국어·수학·창체…). 빈칸은 그 교시 없음.</p><div class="tbl-wrap">' + g + '</table></div>' +
+      '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="ttSave">저장</button></div>', 'wide');
+    m.querySelector('#ttSave').onclick = () => {
+      const v = {};
+      [1, 2, 3, 4, 5].forEach((w) => { const a = []; m.querySelectorAll('input[data-w="' + w + '"]').forEach((i) => (a[Number(i.dataset.r)] = i.value.replace(/,/g, ' ').trim())); const s = PORTAL.splitTT(a.join(',')).join(','); if (s) v[w] = s; });
+      up({ 'portal/tt/base': Object.keys(v).length ? v : null }, '시간표를 저장했어요.').then(() => m.close(), () => {});
+    };
+  }
+  function ttDayEdit() {
+    const m = T.modal('<h3>📅 하루만 바꾸기</h3><p class="small muted">행사·시간표 변경이 있는 날만 따로 넣어요. 그날이 지나면 요일 시간표로 돌아가요.</p>' +
+      '<label class="field"><span>날짜</span><input type="date" id="tdD" value="' + today() + '"></label>' +
+      '<label class="field"><span>그날 시간표 (쉼표로 나눠요)</span><input id="tdV" style="width:100%" maxlength="80"></label>' +
+      '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="tdS">저장</button></div>');
+    const fill = () => { m.querySelector('#tdV').value = PORTAL.ttOf(D().tt, m.querySelector('#tdD').value).join(', '); };
+    fill(); m.querySelector('#tdD').onchange = fill;
+    m.querySelector('#tdS').onclick = () => {
+      const d = m.querySelector('#tdD').value, s = PORTAL.splitTT(m.querySelector('#tdV').value).join(',');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !s) { toast('날짜와 시간표를 넣어 주세요.'); return; }
+      up({ ['portal/tt/day/' + d]: s.slice(0, 120) }, '저장했어요.').then(() => m.close(), () => {});
+    };
+  }
+  function mealEdit(days) {
+    const m = T.modal('<h3>🍚 급식 직접 쓰기</h3><p class="small muted">한 줄에 하나씩. 비우면 그날 급식 정보를 지워요.</p><div class="meal-edit">' +
+      days.map((d, i) => '<label class="field"><span>' + WD5[i] + ' ' + esc(PORTAL.shortDay(d)) + '</span><textarea rows="6" data-d="' + d + '">' + esc((D().meal || {})[d] || '') + '</textarea></label>').join('') + '</div>' +
+      '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="meS">저장</button></div>', 'wide');
+    m.querySelector('#meS').onclick = () => {
+      const o = {}; m.querySelectorAll('textarea[data-d]').forEach((t) => { const v = PORTAL.cleanMeal(t.value).slice(0, 400); o['portal/meal/' + t.dataset.d] = v || null; });
+      up(o, '급식을 저장했어요.').then(() => m.close(), () => {});
+    };
+  }
+
+  /* ----- 나이스(NEIS) 열린 데이터: 선생님 브라우저가 직접 부른다(서버 없음). 키가 없으면 한 번에 5줄까지 → 급식 한 주(5일)는 된다 ----- */
+  async function neis(svc, params) {
+    const key = await T.FB.get('tsecret/neis').catch(() => null);
+    const q = Object.assign({ Type: 'json', pIndex: 1, pSize: key ? 100 : 5 }, params); if (key) q.KEY = key;
+    const url = 'https://open.neis.go.kr/hub/' + svc + '?' + Object.keys(q).map((k) => k + '=' + encodeURIComponent(q[k])).join('&');
+    const r = await fetch(url); if (!r.ok) throw new Error('나이스 응답 ' + r.status);
+    const j = await r.json();
+    if (j[svc]) return (j[svc][1] || {}).row || [];
+    const code = (j.RESULT || {}).CODE || '';
+    if (code === 'INFO-200') return [];   // 해당 자료 없음
+    throw new Error((j.RESULT || {}).MESSAGE || '알 수 없는 응답');
+  }
+  T._neis = neis;
+  /** 그 주(월~금) 중식을 가져와 저장. overwrite=false 면 비어 있는 날만 채운다(직접 고친 급식을 덮지 않게). 돌려줌: 저장한 날 수 */
+  async function fetchMeals(mon, overwrite) {
+    const sch = (D().cfg || {}).school; if (!sch) return 0;
+    const ymd8 = (d) => d.replace(/-/g, '');
+    const rows = await neis('mealServiceDietInfo', { ATPT_OFCDC_SC_CODE: sch.o, SD_SCHUL_CODE: sch.c, MMEAL_SC_CODE: 2, MLSV_FROM_YMD: ymd8(mon), MLSV_TO_YMD: ymd8(PORTAL.addDays(mon, 4)) });
+    const o = {};
+    rows.forEach((r) => {
+      const y = String(r.MLSV_YMD || ''), d = y.slice(0, 4) + '-' + y.slice(4, 6) + '-' + y.slice(6, 8), v = PORTAL.cleanMeal(r.DDISH_NM).slice(0, 400);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && v && (overwrite || !(D().meal || {})[d])) o['portal/meal/' + d] = v;
+    });
+    if (Object.keys(o).length) await T.FB.update('', o);
+    return Object.keys(o).length;
+  }
+  /** 🔁 급식 자동 채우기: 학교가 정해져 있고 이번 주·다음 주에 빈 날이 있으면 한 번씩만 가져온다(이 화면이 열려 있는 동안 주마다 한 번) */
+  const tried = {};
+  T.mealSync = () => {
+    if (!(D().cfg || {}).school || T.portalDenied) return;
+    const m0 = PORTAL.mondayOf(today());
+    [m0, PORTAL.addDays(m0, 7)].forEach((mon) => {
+      if (tried[mon]) return;
+      const miss = [0, 1, 2, 3, 4].some((i) => { const d = PORTAL.addDays(mon, i); return d >= today() && !(D().meal || {})[d] && !offDay(d, T.d.meta); });
+      if (!miss) return;
+      tried[mon] = true;
+      fetchMeals(mon, false).catch(() => {});   // 못 가져오면 조용히 — 직접 쓰기·[가져오기] 단추가 있음
+    });
+  };
+  function schoolPick() {
+    const sch = (D().cfg || {}).school;
+    const m = T.modal('<h3>🏫 우리 학교 정하기</h3><p class="small muted">나이스(NEIS) 열린 데이터에서 학교를 찾아요. 한 번만 정하면 급식을 저절로 가져와요.</p>' +
+      '<div class="row"><input id="scQ" placeholder="학교 이름 (예: 한려초)" value="' + esc(sch ? sch.n : '') + '" style="flex:1"><button class="btn primary" id="scGo">찾기</button></div><div id="scR" class="sc-list"></div>' +
+      '<details style="margin-top:12px"><summary class="small">나이스 인증키 (선택)</summary><p class="small muted">키가 없어도 급식 한 주는 가져올 수 있어요. 안 될 때만 open.neis.go.kr 에서 무료 인증키를 받아 넣어 주세요. 선생님만 읽을 수 있는 곳에 저장돼요.</p>' +
+      '<div class="row"><input id="scK" placeholder="인증키" style="flex:1"><button class="btn sm" id="scKS">키 저장</button></div></details>' +
+      '<div class="row end" style="margin-top:12px">' + (sch ? '<button class="btn ghost" id="scX">학교 지우기</button>' : '') + '<button class="btn" data-close>닫기</button></div>');
+    m.querySelector('#scGo').onclick = async () => {
+      const q = m.querySelector('#scQ').value.trim(); if (q.length < 2) { toast('학교 이름을 두 글자 이상 써 주세요.'); return; }
+      const box = m.querySelector('#scR'); box.innerHTML = '<p class="muted small">찾는 중…</p>';
+      try {
+        const rows = await neis('schoolInfo', { SCHUL_NM: q });
+        box.innerHTML = rows.length ? rows.map((r, i) => '<button class="sc-item" data-i="' + i + '"><b>' + esc(r.SCHUL_NM) + '</b><small>' + esc(r.ORG_RDNMA || r.ATPT_OFCDC_SC_NM || '') + '</small></button>').join('') : '<p class="muted small">찾지 못했어요. 이름을 더 정확히 써 보세요.</p>';
+        box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
+          const r = rows[Number(b.dataset.i)];
+          up({ 'portal/cfg/school': { o: String(r.ATPT_OFCDC_SC_CODE), c: String(r.SD_SCHUL_CODE), n: String(r.SCHUL_NM).slice(0, 30) } }, '🏫 ' + r.SCHUL_NM + ' 로 정했어요.').then(() => { m.close(); Object.keys(tried).forEach((k) => delete tried[k]); T.mealSync(); }, () => {});
+        }));
+      } catch (e) { box.innerHTML = '<p class="warn-text small">나이스에 연결하지 못했어요 (' + esc(e.message || e) + '). 잠시 뒤 다시 하거나 급식을 직접 써 주세요.</p>'; }
+    };
+    m.querySelector('#scKS').onclick = () => { const k = m.querySelector('#scK').value.trim(); T.FB.set('tsecret/neis', k || null).then(() => toast(k ? '키를 저장했어요.' : '키를 지웠어요.'), () => toast('저장하지 못했어요.')); };
+    if (sch) m.querySelector('#scX').onclick = () => up({ 'portal/cfg/school': null }, '학교를 지웠어요.').then(() => m.close(), () => {});
+  }
+
+  /* ================= 🧹 1인 1역 ================= */
+  const JOB_PRESET = [['🧽', '칠판 정리'], ['🥛', '우유 당번'], ['🍚', '급식 도우미'], ['♻️', '분리배출'], ['🪴', '식물 물 주기'], ['📚', '학급 문고 정리'], ['💡', '전등·창문'], ['📄', '학습지 나눔'], ['🧹', '바닥 정리'], ['🧺', '사물함·신발장'], ['📱', '아이패드 충전함'], ['🚪', '줄 서기 안내']];
+  function jobsSec(el) {
+    const J = D().jobs || {}, list = PORTAL.jobList(J), cfg = J.cfg || {}, fix = cfg.mode === 'fix';
+    const t = PORTAL.jobTable(T.d.roster, J, today()), jd = D().jobdone || {}, day = today();
+    const nm = (s) => '<span class="chip' + ((jd[s] || {})[day] ? ' ok' : '') + '">' + esc(T.name(s)) + ((jd[s] || {})[day] ? ' ✓' : '') + '</span>';
+    const slots = list.reduce((a, j) => a + (Number(j.n) || 1), 0), stN = T.students().length;
+    el.innerHTML = '<div class="row between"><h3>이번 주 역할 <small class="muted">✓ = 오늘 \'했어요\'</small></h3><div class="row">' +
+      '<div class="seg" id="jMode"><button data-m="rot" class="' + (fix ? '' : 'on') + '">🔄 주마다 돌아가기</button><button data-m="fix" class="' + (fix ? 'on' : '') + '">📌 고정</button></div>' +
+      '<button class="btn sm primary" id="jAdd">＋ 역할</button></div></div>' +
+      (list.length ? '<table class="tbl jobs"><tr><th>역할</th><th>인원</th><th>이번 주</th><th></th></tr>' + t.rows.map((r) => '<tr><td><b>' + esc((r.job.icon || '🧹') + ' ' + r.job.name) + '</b></td><td>' + (Number(r.job.n) || 1) + '</td><td>' + (r.sids.map(nm).join(' ') || '<span class="muted small">–</span>') + '</td><td><button class="btn sm ghost" data-je="' + r.job.jid + '">✏️</button></td></tr>').join('') + '</table>' +
+        (t.rest.length ? '<p class="small muted">' + (fix ? '역할이 없는 학생' : '이번 주 쉬는 학생') + ': ' + t.rest.map((s) => esc(T.name(s))).join(', ') + '</p>' : '') +
+        '<p class="small muted">역할 자리 ' + slots + '개 · 학생 ' + stN + '명' + (fix ? '' : slots < stN ? ' → 주마다 ' + (stN - slots) + '명이 쉬어요(다음 주에 밀려서 역할이 생겨요).' : slots > stN ? ' → 주마다 ' + (slots - stN) + '자리가 비어요.' : ' → 모두 하나씩 맡아요.') + '</p>' +
+        '<div class="row">' + (fix ? '<button class="btn sm" id="jFix">📌 학생별 역할 정하기</button>' : '<label class="small">바뀌는 간격 <select id="jEvery">' + [1, 2, 4].map((n) => '<option value="' + n + '"' + ((Number(cfg.every) || 1) === n ? ' selected' : '') + '>' + n + '주마다</option>').join('') + '</select></label><button class="btn sm" id="jShift">⏭ 지금 한 칸 밀기</button>') + '</div>' +
+        '<p class="small muted">학생이 🏠 오늘에서 [했어요]를 누르면 MKL +1 (💰 MKL → 앱 상한 \'🏫 학급 생활\'에서 끄거나 바꿀 수 있어요).</p>'
+        : '<div class="empty"><b>🧹</b><p>아직 역할이 없어요.</p><button class="btn primary" id="jPre">기본 역할 12개 넣기</button></div>');
+    $('jAdd').onclick = () => jobEdit();
+    el.querySelectorAll('[data-je]').forEach((b) => (b.onclick = () => jobEdit(b.dataset.je)));
+    el.querySelectorAll('#jMode [data-m]').forEach((b) => (b.onclick = () => up({ 'portal/jobs/cfg/mode': b.dataset.m, 'portal/jobs/cfg/start': cfg.start || PORTAL.mondayOf(today()) })));
+    if ($('jPre')) $('jPre').onclick = () => { const o = {}; JOB_PRESET.forEach((p, i) => (o['j' + (i + 1)] = { icon: p[0], name: p[1], n: 1, order: i })); up({ 'portal/jobs/list': o, 'portal/jobs/cfg': { mode: 'rot', start: PORTAL.mondayOf(today()), every: 1 } }, '기본 역할을 넣었어요. 이름·인원을 고쳐 쓰세요.'); };
+    if ($('jEvery')) $('jEvery').onchange = (e) => up({ 'portal/jobs/cfg/every': Number(e.target.value), 'portal/jobs/cfg/start': PORTAL.mondayOf(today()) }, '오늘 주부터 다시 세요.');
+    // 한 칸 밀기 = 시작 주를 한 간격만큼 앞당긴다
+    if ($('jShift')) $('jShift').onclick = () => up({ 'portal/jobs/cfg/start': PORTAL.addDays(PORTAL.mondayOf(cfg.start || today()), -7 * (Number(cfg.every) || 1)), 'portal/jobs/cfg/mode': 'rot' }, '한 칸 밀었어요.');
+    if ($('jFix')) $('jFix').onclick = fixEdit;
+  }
+  function jobEdit(jid) {
+    const j = jid ? ((D().jobs || {}).list || {})[jid] : null;
+    const m = T.modal('<h3>' + (j ? '✏️ 역할 고치기' : '＋ 역할 더하기') + '</h3>' +
+      '<div class="row"><label class="field" style="width:84px"><span>아이콘</span><input id="jI" maxlength="4" value="' + esc(j ? j.icon || '🧹' : '🧹') + '"></label><label class="field" style="flex:1"><span>이름</span><input id="jN" maxlength="16" value="' + esc(j ? j.name : '') + '" style="width:100%"></label>' +
+      '<label class="field" style="width:84px"><span>인원</span><input id="jC" type="number" min="1" max="10" value="' + (j ? Number(j.n) || 1 : 1) + '"></label></div>' +
+      '<div class="row end">' + (j ? '<button class="btn red" id="jDel">지우기</button>' : '') + '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="jS">저장</button></div>');
+    m.querySelector('#jS').onclick = () => {
+      const name = m.querySelector('#jN').value.trim(); if (!name) { toast('역할 이름을 써 주세요.'); return; }
+      const list = PORTAL.jobList(D().jobs);
+      const v = { icon: m.querySelector('#jI').value.trim() || '🧹', name, n: Math.max(1, Math.min(10, Number(m.querySelector('#jC').value) || 1)), order: j ? j.order || 0 : (list.length ? Math.max(...list.map((x) => x.order || 0)) + 1 : 0) };
+      const o = { ['portal/jobs/list/' + (jid || PORTAL.newId())]: v };
+      if (!(D().jobs || {}).cfg) o['portal/jobs/cfg'] = { mode: 'rot', start: PORTAL.mondayOf(today()), every: 1 };
+      up(o, '저장했어요.').then(() => m.close(), () => {});
+    };
+    if (j) m.querySelector('#jDel').onclick = async () => {
+      if (!(await ask('\'' + j.name + '\' 역할을 지울까요?', '지우기', true))) return;
+      const o = { ['portal/jobs/list/' + jid]: null };
+      Object.entries((D().jobs || {}).fix || {}).forEach(([s, v]) => { if (v === jid) o['portal/jobs/fix/' + s] = null; });   // 고정으로 맡은 학생도 풀기
+      up(o, '지웠어요.').then(() => m.close(), () => {});
+    };
+  }
+  function fixEdit() {
+    const list = PORTAL.jobList(D().jobs), fix = (D().jobs || {}).fix || {};
+    const m = T.modal('<h3>📌 학생별 역할</h3><div class="fix-grid">' + T.students().map((s) => '<label><span>' + s.no + ' ' + esc(s.name) + '</span><select data-s="' + s.sid + '"><option value="">–</option>' +
+      list.map((j) => '<option value="' + j.jid + '"' + (fix[s.sid] === j.jid ? ' selected' : '') + '>' + esc((j.icon || '') + ' ' + j.name) + '</option>').join('') + '</select></label>').join('') + '</div>' +
+      '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="fxS">저장</button></div>', 'wide');
+    m.querySelector('#fxS').onclick = () => { const v = {}; m.querySelectorAll('select[data-s]').forEach((x) => { if (x.value) v[x.dataset.s] = x.value; }); up({ 'portal/jobs/fix': Object.keys(v).length ? v : null }, '저장했어요.').then(() => m.close(), () => {}); };
+  }
+
+  /* ================= 💌 칭찬 우체통 ================= */
+  function praiseSec(el) {
+    const wait = praiseWait(), inbox = D().inbox || {};
+    const got = {}; const recent = [];
+    Object.entries(inbox).forEach(([sid, o]) => Object.entries(o || {}).forEach(([pid, l]) => { got[sid] = (got[sid] || 0) + 1; recent.push(Object.assign({ sid, pid }, l)); }));
+    recent.sort((a, b) => b.at - a.at);
+    const none = T.students().filter((s) => !got[s.sid]);
+    el.innerHTML = '<h3>전달을 기다리는 칭찬 ' + wait.length + '통</h3>' +
+      (wait.length ? '<ul class="pv-list">' + wait.map((p) => '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip">비밀 친구로</span>' : '') + '<p>' + esc(p.text) + '</p></div>' +
+        '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1">전달 + 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">돌려보내기</button></div></li>').join('') + '</ul>'
+        : '<p class="muted small">기다리는 편지가 없어요. 학생은 🏫 우리 반 → 💌 칭찬 우체통에서 하루 3통까지 보낼 수 있어요.</p>') +
+      (T.students().length && recent.length ? '<p class="small"><b>아직 칭찬을 못 받은 학생</b> ' + (none.length ? none.map((s) => esc(s.name)).join(', ') : '없음 🎉') + '</p>' : '') +
+      (recent.length ? '<h3>전달한 칭찬 <small class="muted">최근 20통</small></h3><ul class="pv-list done">' + recent.slice(0, 20).map((l) => '<li><div><b>' + esc(T.name(l.sid)) + '</b> <small class="muted">← ' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + (l.seen ? ' · 읽음' : '') + '</small><p>' + esc(l.text) + '</p></div><button class="btn sm ghost" data-ix="' + l.sid + '/' + l.pid + '">🗑</button></li>').join('') + '</ul>' : '');
+    el.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => {
+      const p = (D().praise || {})[b.dataset.ok]; if (!p) return;
+      const now = T.FB.now(), o = { ['portal/praise/' + b.dataset.ok]: null, ['portal/inbox/' + p.to + '/' + b.dataset.ok]: { text: p.text, from: p.anon ? '비밀 친구' : T.name(p.from), at: now } };
+      if (b.dataset.m) o['bank/ledger/' + p.to + '/' + BANK.newId()] = { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.ok };
+      up(o, '💌 ' + T.name(p.to) + '에게 전했어요.');
+    }));
+    el.querySelectorAll('[data-no]').forEach((b) => (b.onclick = async () => { if (await ask('이 편지를 전하지 않고 지울까요?\n(보낸 학생에게는 알림이 가지 않아요 — 필요하면 따로 이야기해 주세요.)', '지우기', true)) up({ ['portal/praise/' + b.dataset.no]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-ix]').forEach((b) => (b.onclick = async () => { if (await ask('전달한 칭찬을 지울까요? 학생 화면에서도 사라져요.', '지우기', true)) up({ ['portal/inbox/' + b.dataset.ix]: null }, '지웠어요.'); }));
+  }
+
+  /* ================= 📅 달력 ================= */
+  function calSec(el) {
+    const all = PORTAL.eventList(D().events), next = all.filter((e) => e.date >= today()), past = all.filter((e) => e.date < today());
+    const li = (e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(e.date)) + (PORTAL.dday(e.date, today()) ? ' · ' + PORTAL.dday(e.date, today()) : '') + (e.dd === false ? ' · D-day 표시 안 함' : '') + '</small></div><button class="btn sm ghost" data-ee="' + e.eid + '">✏️</button></li>';
+    el.innerHTML = '<div class="row between"><h3>다가오는 일정</h3><button class="btn sm primary" id="evAdd">＋ 일정</button></div>' +
+      (next.length ? '<ul class="pv-list">' + next.map(li).join('') + '</ul>' : '<p class="muted small">일정을 넣으면 학생 🏠 오늘 화면 맨 위에 D-day(가까운 3개)로 보여요. 예) 현장체험학습, 수행평가, 방학식</p>') +
+      (past.length ? '<details><summary class="small">지난 일정 ' + past.length + '개</summary><ul class="pv-list done">' + past.reverse().map(li).join('') + '</ul><button class="btn sm ghost" id="evClean">지난 일정 모두 지우기</button></details>' : '');
+    $('evAdd').onclick = () => evEdit();
+    el.querySelectorAll('[data-ee]').forEach((b) => (b.onclick = () => evEdit(b.dataset.ee)));
+    if ($('evClean')) $('evClean').onclick = async () => { if (await ask('지난 일정 ' + past.length + '개를 지울까요?', '지우기', true)) { const o = {}; past.forEach((e) => (o['portal/events/' + e.eid] = null)); up(o, '지웠어요.'); } };
+  }
+  function evEdit(eid) {
+    const e = eid ? (D().events || {})[eid] : null;
+    const m = T.modal('<h3>' + (e ? '✏️ 일정 고치기' : '＋ 일정') + '</h3><div class="row"><label class="field" style="width:84px"><span>아이콘</span><input id="eI" maxlength="4" value="' + esc(e ? e.icon || '📌' : '📌') + '"></label>' +
+      '<label class="field" style="flex:1"><span>이름</span><input id="eT" maxlength="24" value="' + esc(e ? e.title : '') + '" style="width:100%"></label></div>' +
+      '<label class="field"><span>날짜</span><input type="date" id="eD" value="' + (e ? e.date : today()) + '"></label>' +
+      '<label class="chk"><input type="checkbox" id="eDD"' + (!e || e.dd !== false ? ' checked' : '') + '> 학생 🏠 오늘 화면에 D-day 로 보이기</label>' +
+      '<div class="row end">' + (e ? '<button class="btn red" id="eX">지우기</button>' : '') + '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="eS">저장</button></div>');
+    m.querySelector('#eS').onclick = () => {
+      const title = m.querySelector('#eT').value.trim(), date = m.querySelector('#eD').value;
+      if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('이름과 날짜를 넣어 주세요.'); return; }
+      const v = { title, date, icon: m.querySelector('#eI').value.trim() || '📌' }; if (!m.querySelector('#eDD').checked) v.dd = false;
+      up({ ['portal/events/' + (eid || PORTAL.newId())]: v }, '저장했어요.').then(() => m.close(), () => {});
+    };
+    if (e) m.querySelector('#eX').onclick = () => up({ ['portal/events/' + eid]: null }, '지웠어요.').then(() => m.close(), () => {});
+  }
+
+  /* ================= 📮 건의함 ================= */
+  const KINDS = { class: '🏫 학급 건의', agenda: '🙋 회의 안건', me: '🤫 선생님께만' };
+  function boxSec(el) {
+    const all = suggAll(), wait = all.filter((s) => !s.re), done = all.filter((s) => s.re);
+    const li = (s) => '<li><div><b>' + esc(T.name(s.sid)) + '</b> <span class="chip' + (s.kind === 'me' ? ' warn' : s.kind === 'agenda' ? ' pri' : '') + '">' + esc(KINDS[s.kind] || KINDS.class) + '</span> <small class="muted">' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(s.at)))) + '</small><p>' + esc(s.text) + '</p>' +
+      (s.re ? '<p class="re">↳ ' + esc(s.re) + (s.seen ? ' <small class="muted">· 읽음</small>' : '') + '</p>' : '') + '</div><div class="row">' +
+      '<button class="btn sm' + (s.re ? ' ghost' : ' primary') + '" data-re="' + s.sid + '/' + s.id + '">' + (s.re ? '답장 고치기' : '답장') + '</button>' + (s.kind === 'agenda' ? '<button class="btn sm" data-tv="' + s.sid + '/' + s.id + '">🗳️ 투표로</button>' : '') + '<button class="btn sm ghost" data-sx="' + s.sid + '/' + s.id + '">🗑</button></div></li>';
+    el.innerHTML = '<h3>답장을 기다리는 글 ' + wait.length + '개</h3>' + (wait.length ? '<ul class="pv-list">' + wait.map(li).join('') + '</ul>' : '<p class="muted small">새 글이 없어요. 학생은 🏫 우리 반 → 📮 건의함에서 학급 건의·회의 안건·선생님께만 하고 싶은 말을 쓸 수 있어요.</p>') +
+      (done.length ? '<details' + (wait.length ? '' : ' open') + '><summary class="small">답장한 글 ' + done.length + '개</summary><ul class="pv-list done">' + done.map(li).join('') + '</ul></details>' : '') +
+      '<p class="small muted">학생이 쓴 글은 그 학생과 선생님만 볼 수 있어요. 이 앱은 글을 밖으로 보내지 않아요.</p>';
+    const find = (k) => { const [sid, id] = k.split('/'); return Object.assign({ sid, id }, ((D().suggest || {})[sid] || {})[id]); };
+    el.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => {
+      const s = find(b.dataset.re);
+      const m = T.modal('<h3>💬 ' + esc(T.name(s.sid)) + '에게 답장</h3><p class="quote">' + esc(s.text) + '</p><textarea id="reT" rows="4" maxlength="300" style="width:100%">' + esc(s.re || '') + '</textarea>' +
+        '<div class="row end" style="margin-top:10px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="reS">보내기</button></div>');
+      m.querySelector('#reS').onclick = () => { const t = m.querySelector('#reT').value.trim(); if (!t) { toast('답장을 써 주세요.'); return; } const p = 'portal/suggest/' + s.sid + '/' + s.id + '/'; up({ [p + 're']: t.slice(0, 300), [p + 'reAt']: T.FB.now(), [p + 'seen']: null }, '답장을 보냈어요.').then(() => m.close(), () => {}); };
+    }));
+    el.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => { const s = find(b.dataset.tv); sec = 'vote'; T.render(); voteEdit(s.text.slice(0, 40)); }));
+    el.querySelectorAll('[data-sx]').forEach((b) => (b.onclick = async () => { if (await ask('이 글을 지울까요? 학생 화면에서도 사라져요.', '지우기', true)) up({ ['portal/suggest/' + b.dataset.sx]: null }, '지웠어요.'); }));
+  }
+
+  /* ================= 🗳️ 투표 ================= */
+  /** 투표마다 모은 표: cast 는 {sid: {vid: 보기}} 로 저장돼 있다(학생이 자기 것만 읽게) */
+  const castOf = (vid) => { const r = {}; Object.entries(D().cast || {}).forEach(([sid, o]) => { if (o && o[vid]) r[sid] = o[vid]; }); return r; };
+  function voteSec(el) {
+    const all = Object.keys(D().votes || {}).map((k) => Object.assign({ vid: k }, D().votes[k])).sort((a, b) => b.at - a.at);
+    const st = T.students();
+    const bars = (v, res) => { const tot = Object.values(res).reduce((a, b) => a + b, 0) || 1; return Object.keys(v.opts || {}).sort().map((o) => '<div class="vres"><span>' + esc(v.opts[o]) + '</span><div class="bar"><i style="width:' + Math.round(((res[o] || 0) / tot) * 100) + '%"></i></div><em>' + (res[o] || 0) + '</em></div>').join(''); };
+    el.innerHTML = '<div class="row between"><h3>학급 투표</h3><button class="btn sm primary" id="vAdd">＋ 투표 만들기</button></div>' +
+      (all.length ? all.map((v) => {
+        const c = castOf(v.vid), res = v.open ? PORTAL.tally(v.opts, c) : (v.res || {});
+        const not = st.filter((s) => !c[s.sid]);
+        return '<div class="vote-card' + (v.open ? ' open' : '') + '"><div class="row between"><b>' + esc(v.title) + '</b><span class="chip ' + (v.open ? 'ok">진행 중' : '">끝남') + '</span></div>' + (v.memo ? '<p class="small muted">' + esc(v.memo) + '</p>' : '') + bars(v, res) +
+          (v.open ? '<p class="small muted">' + (st.length - not.length) + '/' + st.length + '명 투표' + (not.length && not.length <= 12 ? ' · 아직: ' + not.map((s) => esc(s.name)).join(', ') : '') + '</p>' : '') +
+          '<div class="row end">' + (v.open ? '<button class="btn sm ok" data-vc="' + v.vid + '">📣 마감하고 결과 발표</button>' : '<button class="btn sm" data-vo="' + v.vid + '">다시 열기</button>') + '<button class="btn sm ghost" data-vx="' + v.vid + '">🗑</button></div></div>';
+      }).join('') : '<p class="muted small">학급 회의에서 정할 일을 투표로 물어봐요. 진행 중에는 학생에게 결과가 보이지 않고, 마감하면 결과가 발표돼요. 누가 무엇을 골랐는지는 이 화면에도 나오지 않아요.</p>');
+    $('vAdd').onclick = () => voteEdit();
+    el.querySelectorAll('[data-vc]').forEach((b) => (b.onclick = () => { const v = D().votes[b.dataset.vc]; up({ ['portal/votes/' + b.dataset.vc + '/open']: false, ['portal/votes/' + b.dataset.vc + '/res']: PORTAL.tally(v.opts, castOf(b.dataset.vc)), ['portal/votes/' + b.dataset.vc + '/endAt']: T.FB.now() }, '📣 결과를 발표했어요.'); }));
+    el.querySelectorAll('[data-vo]').forEach((b) => (b.onclick = () => up({ ['portal/votes/' + b.dataset.vo + '/open']: true, ['portal/votes/' + b.dataset.vo + '/res']: null }, '다시 열었어요.')));
+    el.querySelectorAll('[data-vx]').forEach((b) => (b.onclick = async () => {
+      if (!(await ask('이 투표를 지울까요? 표도 함께 지워져요.', '지우기', true))) return;
+      const o = { ['portal/votes/' + b.dataset.vx]: null }; Object.keys(castOf(b.dataset.vx)).forEach((s) => (o['portal/cast/' + s + '/' + b.dataset.vx] = null));
+      up(o, '지웠어요.');
+    }));
+  }
+  function voteEdit(title) {
+    const m = T.modal('<h3>🗳️ 투표 만들기</h3><label class="field"><span>물어볼 것</span><input id="vT" maxlength="40" style="width:100%" value="' + esc(title || '') + '" placeholder="예) 학급 놀이 시간에 할 놀이"></label>' +
+      '<label class="field"><span>설명 (선택)</span><input id="vM" maxlength="80" style="width:100%"></label>' +
+      '<label class="field"><span>보기 (한 줄에 하나, 2~6개)</span><textarea id="vO" rows="5" style="width:100%" placeholder="피구\n보드게임\n영화 보기"></textarea></label>' +
+      '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="vS">열기</button></div>');
+    m.querySelector('#vS').onclick = () => {
+      const t = m.querySelector('#vT').value.trim(), opts = [...new Set(m.querySelector('#vO').value.split('\n').map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 6);
+      if (!t || opts.length < 2) { toast('물어볼 것과 보기 두 개 이상을 넣어 주세요.'); return; }
+      const v = { title: t, opts: {}, open: true, at: T.FB.now() }; opts.forEach((o, i) => (v.opts['o' + (i + 1)] = o));
+      const memo = m.querySelector('#vM').value.trim(); if (memo) v.memo = memo;
+      up({ ['portal/votes/' + PORTAL.newId()]: v }, '🗳️ 투표를 열었어요.').then(() => m.close(), () => {});
+    };
+  }
+})();

@@ -23,7 +23,7 @@
   let FB = null;
   const S = {
     sid: null, meta: {}, roster: {}, boards: null, mine: {}, proof: {}, proofImg: {}, months: {}, pub: {},
-    tab: store.get('tab', null), offs: [], chkOffs: {}, today: todayStr(),
+    tab: null,   /* 들어올 때는 늘 🏠 오늘부터(포털) — 예전에는 마지막에 보던 탭 */ offs: [], chkOffs: {}, today: todayStr(),
     bank: { apps: {}, shop: {}, sold: {}, goal: null, ledger: {}, daily: {}, orders: {}, season: {} }
   };
   const app = () => $('app');
@@ -172,6 +172,10 @@
     }));
     bk('apps', 'bank/apps'); bk('shop', 'bank/shop'); bk('sold', 'bank/sold'); bk('goal', 'bank/goal'); bk('season', 'bank/season');
     bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
+    // 🏫 학급 포털(오늘·우리 반·내 기록) — js/s-portal.js. 못 불러와도 체크보드는 그대로
+    if (window.SP) SP.start({ FB, S, render: renderAll, bankCtx: () => bankCtx(),
+      go: (t) => { S.tab = t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); },
+      boards: () => visibleBoards().map((b) => ({ b, done: isDone(b), icon: iconOf(b, isDone(b)) })) });
   }
 
   const chkPath = (b) => (b.daily ? 'days/' + b.bid + '/' + S.today + '/' + S.sid : 'checks/' + b.bid + '/' + S.sid);
@@ -226,7 +230,9 @@
     const bs = visibleBoards();
     const oldMemos = !bs.some((b) => b.kind === 'memo') && memoList().length > 0;   // 오늘 알림장 탭이 없으면 지난 알림장 보기 탭
     if (S.tab === 'memos' && !oldMemos) S.tab = null;
-    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !bs.some((b) => b.bid === S.tab))) S.tab = bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
+    const sp = window.SP ? SP : null;   // 🏫 학급 포털 탭(오늘·우리 반·내 기록)
+    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !(sp && sp.isTab(S.tab)) && !bs.some((b) => b.bid === S.tab))) S.tab = sp ? 'home' : bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
+    const spT = sp ? sp.tabsHtml(S.tab) : { head: '', tail: '' };
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 같은 종류 보드가 여럿이면 아랫줄에 그 보드들
     const boardTab = (b, cls) => '<button class="tab' + (cls || '') + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' + esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>';
@@ -234,14 +240,14 @@
     const curG = groups.find((g) => g.boards.some((b) => b.bid === S.tab));
     S.catSel = S.catSel || {};
     if (curG) S.catSel[curG.key] = S.tab;
-    $('tabs').innerHTML = groups.map((g) => {
+    $('tabs').innerHTML = spT.head + groups.map((g) => {
       if (g.boards.length === 1) return boardTab(g.boards[0]);
       const n = g.boards.filter((b) => !isDone(b) && !b.closed).length;   // 아직 할 보드 수
       return '<button class="tab cat' + (g === curG ? ' on' : '') + (n ? '' : ' done') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
         (n ? '<span class="cnt left">' + n + '</span>' : '') + '<span class="caret">▾</span></button>';
     }).join('') +
       '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
-      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' +
+      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' + spT.tail +
       (oldMemos ? '<button class="tab old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
     const sub = $('subtabs');
     if (sub) {
@@ -266,7 +272,8 @@
     // 같은 탭을 다시 그릴 때(답 고르기·저장 알림 등)는 보던 자리를 그대로 둔다
     const y = window.scrollY;
     S.anim = !sameTab;   // 탭을 바꿀 때만 스르륵 나타나기(같은 탭을 다시 그릴 때 깜빡이지 않게)
-    if (S.tab === 'team') teamView();
+    if (sp && sp.view(S.tab)) { /* 포털 화면이 그림 */ }
+    else if (S.tab === 'team') teamView();
     else if (S.tab === 'mkl') mklView();
     else if (S.tab === 'memos') boardView(memoShown(memoList()[0]), left);
     else boardView(memoShown(bs.find((x) => x.bid === S.tab)), left);

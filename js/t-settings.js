@@ -13,9 +13,11 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
-  const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc'].indexOf(k) < 0);
+  const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal'].indexOf(k) < 0);
+  // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
+  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];
@@ -33,7 +35,7 @@
       if (el.querySelector('#nm') && el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // 입력 중이면 다시 그리지 않는다
       const url = T.studentURL();
       // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
-      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.portalDenied && '🏫 학급 포털', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
       const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
@@ -181,7 +183,7 @@
     if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리·출석부·MKL 장부를 모두 지울까요?\n(MKL을 보관하려면 먼저 💰 MKL → 목표·시즌 → 시즌 종료를 해 두세요)\n교사 비밀번호·체크 종류·MKL 상점·📚 지난 점수 기록은 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
     const v = await T.askText('확인을 위해 "초기화"라고 써 주세요', '', 10);
     if (v !== '초기화') return toast('취소했어요.');
-    const up = {}; RESET.forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; });
+    const up = {}; RESET.forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; }); PORTAL_RESET.forEach((k) => { up['portal/' + k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});

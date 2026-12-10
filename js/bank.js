@@ -24,6 +24,7 @@
     writing: { name: '✍️ 마음 쑥쑥', cap: 5, max: 3, on: true, order: 3 },
     goldenbell: { name: '🔔 골든벨', cap: 5, max: 5, on: true, order: 4 },
     study: { name: '📚 몽몽 공부', cap: 7, max: 1, on: true, order: 5 },  // 몽몽 카드섬: 과목마다 그날 30개를 다 모으면 +1 (과목 7개)
+    class: { name: '🏫 학급 생활', cap: 2, max: 1, on: true, order: 7 },   // 학급 포털: 1인 1역 [했어요] 하루 한 번 +1 (s-portal.js)
     teamgame: { name: '🎉 팀게임', cap: 5, max: 5, on: true, order: 6 }   // 와글와글 팀게임: 진행 기기가 게임방마다 참가 1 + 최종 순위 보너스(1등 +3·2등 +2·3등 +1)
   };
   // 'teacher'(선생님 보너스·취소)와 'shop'(구매)은 교사만 쓰는 특별 항목이라 apps 에 넣지 않는다
