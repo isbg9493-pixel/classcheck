@@ -137,3 +137,27 @@ button.link{background:none;border:0;padding:0;color:inherit;text-decoration:und
 .b-links .link-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:800;color:#1d45b8;background:var(--pri-soft);border:1.5px solid #b9cbff;border-radius:12px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .b-links .link-btn:hover{background:#d8e3ff}
 .b-links .link-btn span{opacity:.6;font-size:.9em}
+
+/* 🗓️ 달력 보기 (PORTAL.calHtml — 학생·교사 공용). 교실 벽 달력처럼: 빨간 날, 오늘 동그라미, 칸 안에 일정 쪽지 */
+.cal-bar{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.cal-bar h3{margin:0;min-width:120px;text-align:center;font-size:20px}
+.cal-head,.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-head span{text-align:center;font-size:13px;font-weight:700;color:var(--sub);padding:4px 0}
+.cal-head .sun,.cal-cell.sun>b{color:var(--bad)}
+.cal-head .sat,.cal-cell.sat>b{color:var(--boy)}
+.cal-grid{border-top:1.5px solid var(--line);border-left:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.cal-cell{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:74px;padding:4px;background:#fff;border:0;border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);border-radius:0;text-align:left;font-weight:400;color:var(--ink);overflow:hidden}
+.cal-cell.blank{background:var(--paper)}
+.cal-cell>b{align-self:flex-start;min-width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;font-size:14px}
+.cal-cell.today>b{background:var(--ink);color:#fff}
+.cal-cell.past{background:#fcfaf5}
+.cal-cell.past em{opacity:.55}
+.cal-cell.sel{box-shadow:inset 0 0 0 2.5px var(--pri)}
+.cal-cell em{font-style:normal;font-size:12px;line-height:1.25;padding:2px 4px;border-radius:5px;background:var(--warn-soft);color:#5c3d00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-cell em.more{background:transparent;color:var(--sub);padding:0 4px}
+button.cal-cell:active{transform:none;filter:brightness(.97)}
+@media (max-width:560px){
+  .cal-cell{min-height:58px;padding:2px}
+  .cal-cell>b{min-width:20px;height:20px;line-height:20px;font-size:12px}
+  .cal-cell em{font-size:10px;padding:1px 2px;letter-spacing:-.3px}
+}

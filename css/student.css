@@ -301,3 +301,7 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   .job-list .mates{grid-column:1 / -1}
   .cal-list .d{width:70px}
 }
+
+.cal-day{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--pri-soft)}
+.cal-day p{margin-top:4px}
+.cal-day em{font-style:normal;font-weight:800;color:#7a5200;margin-left:4px}

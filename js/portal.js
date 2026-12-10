@@ -5,6 +5,7 @@
  * 데이터는 모두 portal/ 아래 (CLAUDE.md §3-1). 여기에는 계산만 둔다:
  *   - 시간표: ttOf(tt, 날짜) → ['국어','수학', …]
  *   - 1인 1역: jobOf(sid, 명단, jobs, 날짜) → {jid, name, icon} | null   (돌아가기: 주마다 한 칸씩 / 고정: 선생님이 정한 대로)
+ *   - 달력 보기: calHtml(달, 일정, {today, sel, off}) — 학생·교사가 같은 그림을 쓴다
  *   - 일정 한꺼번에 올리기: parseEvents(표 글) — 날짜 글 읽기 parseDate, 아이콘 짐작
  *   - D-day: dday(날짜, 오늘) → 'D-3' | 'D-Day' | null(지남)
  *   - 급식 글 다듬기: cleanMeal(나이스 글) → 한 줄에 하나
@@ -75,6 +76,37 @@
   const eventList = (events, from) => Object.keys(events || {}).map((k) => Object.assign({ eid: k }, events[k]))
     .filter((e) => e && e.date && (!from || e.date >= from)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
+  /* ---------- 🗓️ 달력 보기 (학생·교사 공용, 글자만 만든다) ---------- */
+  const escH = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const addMonthP = (m, n) => { const p = m.split('-').map(Number), d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+  /** 그 달의 주들: [[날짜|null × 7] …] (일요일부터) */
+  function monthWeeks(month) {
+    const p = month.split('-').map(Number), first = new Date(p[0], p[1] - 1, 1), last = new Date(p[0], p[1], 0).getDate();
+    const cells = []; for (let i = 0; i < first.getDay(); i++) cells.push(null);
+    for (let d = 1; d <= last; d++) cells.push(month + '-' + pad2(d));
+    while (cells.length % 7) cells.push(null);
+    const weeks = []; for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    return weeks;
+  }
+  /**
+   * 달력 한 달 HTML. 칸마다 그날 일정(아이콘 + 이름, 2개까지 + '+n'), 오늘·고른 날·쉬는 날(off(date) 가 참) 표시.
+   *  칸은 button[data-day] — 누르면 무엇을 할지는 부르는 쪽이 정한다(학생: 그날 일정 보기 / 교사: 그날 일정 더하기·고치기)
+   */
+  function calHtml(month, events, opt) {
+    opt = opt || {};
+    const by = {}; eventList(events).forEach((e) => (by[e.date] = by[e.date] || []).push(e));
+    const head = WD.map((w, i) => '<span class="' + (i === 0 ? 'sun' : i === 6 ? 'sat' : '') + '">' + w + '</span>').join('');
+    const body = monthWeeks(month).map((wk) => wk.map((d, i) => {
+      if (!d) return '<span class="cal-cell blank"></span>';
+      const ev = by[d] || [], off = opt.off ? opt.off(d) : null;
+      const cls = 'cal-cell' + (d === opt.today ? ' today' : '') + (d === opt.sel ? ' sel' : '') + (d < (opt.today || '') ? ' past' : '') + (i === 0 || (off && i !== 6) ? ' sun' : i === 6 ? ' sat' : '') + (ev.length ? ' has' : '');
+      return '<button type="button" class="' + cls + '" data-day="' + d + '"' + (off && i > 0 && i < 6 ? ' title="' + escH(off) + '"' : '') + '><b>' + Number(d.slice(8)) + '</b>' +
+        ev.slice(0, 2).map((e) => '<em>' + escH((e.icon || '📌') + ' ' + e.title) + '</em>').join('') + (ev.length > 2 ? '<em class="more">+' + (ev.length - 2) + '</em>' : '') + '</button>';
+    }).join('')).join('');
+    return '<div class="cal"><div class="cal-head">' + head + '</div><div class="cal-grid">' + body + '</div></div>';
+  }
+  const monthTitle = (m) => { const p = m.split('-').map(Number); return p[0] + '년 ' + p[1] + '월'; };
+
   /** 나이스 급식 글 → 한 줄에 하나. <br/>·알레르기 번호 (1.2.5.)·별표를 뺀다 */
   function cleanMeal(s) {
     return String(s || '').split(/<br\s*\/?>|\n/i).map((x) => x.replace(/\([^)]*\)/g, '').replace(/[\d.]+$/g, '').replace(/[*#]/g, '').trim()).filter(Boolean).join('\n');
@@ -133,7 +165,7 @@
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, jobList, jobOf, jobTable, dday, eventList, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
+  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

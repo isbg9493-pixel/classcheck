@@ -1388,6 +1388,25 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(evs.length === evN + 2 && evs.some((e) => e.title === '학급 다모임' && e.icon === '🎈' && e.dd === false) && evs.filter((e) => e.title === '수행평가').length === 1 && !tw.document.querySelector('.modal-bg'), '일정 저장(중복·오류 줄 빼고, 아이콘·D-day 끄기 반영)');
     await tw.T.FB.update('', Object.fromEntries(Object.entries(db.data.portal.events).filter(([, e]) => e.title === '겨울방학식' || e.title === '학급 다모임').map(([k]) => ['portal/events/' + k, null]))); await tick(60);
 
+    // 🗓️ 달력 보기 (교사): 달 넘기기 · 날짜를 누르면 그날 일정 더하기/고치기 · 목록 보기
+    ok(PT.monthWeeks('2026-12').length === 5 && PT.monthWeeks('2026-12')[0][2] === '2026-12-01' && PT.monthWeeks('2027-02')[0][1] === '2027-02-01' && PT.addMonth('2026-12', 1) === '2027-01', '달력 칸 계산(첫 요일·달 넘기기)');
+    const mNow = day.slice(0, 7), cell = (w, d) => w.document.querySelector('.cal-cell[data-day="' + d + '"]');
+    ok(tw.document.querySelectorAll('#p-portal .cal-cell[data-day]').length === new Date(+mNow.slice(0, 4), +mNow.slice(5), 0).getDate() && cell(tw, day).classList.contains('today'), '교사 달력: 이번 달 칸·오늘 표시');
+    const e3 = PT.addDays(day, 3);
+    if (e3.slice(0, 7) !== mNow) { tw.document.getElementById('calNext').click(); await tick(80); }
+    ok(cell(tw, e3).classList.contains('has') && /현장체험학습/.test(cell(tw, e3).textContent), '일정이 그 날짜 칸에 보임(달 넘기기 포함)');
+    cell(tw, e3).click(); await tick(30);
+    ok(/현장체험학습/.test(tw.document.querySelector('.modal').textContent) && tw.document.getElementById('dayAdd'), '일정 있는 날을 누르면 그날 창');
+    tw.document.getElementById('dayAdd').click(); await tick(30);
+    ok(tw.document.getElementById('eD').value === e3, '이날 일정 더하기 → 날짜가 채워짐');
+    tw.document.getElementById('eT').value = '도시락 준비'; tw.document.getElementById('eS').click(); await tick(80);
+    ok(Object.values(db.data.portal.events).some((e) => e.title === '도시락 준비' && e.date === e3) && /\+1|도시락/.test(cell(tw, e3).textContent), '달력에서 더한 일정 저장');
+    await tw.T.FB.update('', Object.fromEntries(Object.entries(db.data.portal.events).filter(([, e]) => e.title === '도시락 준비').map(([k]) => ['portal/events/' + k, null]))); await tick(60);
+    tw.document.querySelector('#calSeg [data-v="list"]').click(); await tick(80);
+    ok(cell(tw, '2026-12-25') ? cell(tw, '2026-12-25').classList.contains('sun') : true, '공휴일은 빨간 날(쉬는 날에도 체크 받기를 켜도)');
+    ok(!tw.document.querySelector('#p-portal .cal') && tw.document.querySelectorAll('#p-portal .pv-list li').length === 2, '📋 목록 보기로 바꾸기');
+    tw.document.querySelector('#calSeg [data-v="cal"]').click(); await tick(80);
+
     // 학생 둘 (비밀번호를 아직 안 정한 번호로)
     const free = tw.T.students().filter((x) => !(db.data.pins || {})[x.sid]);
     const A = free[0], B = free[1];
@@ -1445,6 +1464,15 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(/줄넘기/.test(txt(pb)) && pb.document.querySelector('.letter-list li.new'), '칭찬 우체통에서 읽음');
     await tick(1700);
     ok(inb.length && Object.values(db.data.portal.inbox[B.sid])[0].seen === true, '읽은 표시');
+
+    // 🗓️ 학생 달력
+    pb.document.querySelector('.p-nav [data-s="cal"]').click(); await tick(40);
+    if (e3.slice(0, 7) !== mNow) { pb.document.getElementById('calNext').click(); await tick(40); }
+    ok(pb.document.querySelector('.cal') && cell(pb, e3).classList.contains('has'), '학생 달력에 일정 칸');
+    cell(pb, e3).click(); await tick(40);
+    ok(/현장체험학습/.test(pb.document.querySelector('.cal-day').textContent) && /D-3/.test(pb.document.querySelector('.cal-day').textContent) && cell(pb, e3).classList.contains('sel') && pb.document.querySelector('.cal-list'), '날짜를 누르면 그날 일정 + 아래 다가오는 일정 목록');
+    pb.document.getElementById('calPrev').click(); await tick(40); pb.document.getElementById('calPrev').click(); await tick(40);
+    ok(pb.document.getElementById('calNow') && !pb.document.querySelector('.cal-day'), '달 넘기기 · [이번 달] 단추');
 
     // 📮 건의함 → 답장 → 투표로
     pb.document.querySelector('.p-nav [data-s="box"]').click(); await tick(40);

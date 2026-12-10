@@ -161,15 +161,32 @@
     };
   }
 
+  /** 📅 달력: 위에 한 달 달력(◀ ▶, 날짜를 누르면 그날 일정), 아래에 다가오는 일정 목록 */
   function calSec() {
-    const ev = PORTAL.eventList(P.events, today());
-    if (!ev.length) return '<div class="secret"><b>📅</b><p>다가오는 일정이 아직 없어요.</p></div>';
+    const m = P.calM || today().slice(0, 7);
+    const all = PORTAL.eventList(P.events), ev = all.filter((e) => e.date >= today());
+    const dayEv = P.calDay ? all.filter((e) => e.date === P.calDay) : [];
+    const off = P.calDay ? offDay(P.calDay, { off: (C.S.meta || {}).off }) : null;
+    const grid = '<div class="cal-bar"><button class="btn sm" id="calPrev" aria-label="앞 달">◀</button><h3 class="jua">' + PORTAL.monthTitle(m) + '</h3><button class="btn sm" id="calNext" aria-label="다음 달">▶</button>' +
+      (m !== today().slice(0, 7) ? '<button class="btn sm ghost" id="calNow">이번 달</button>' : '') + '</div>' +
+      PORTAL.calHtml(m, P.events, { today: today(), sel: P.calDay, off: (d) => offDay(d, { off: (C.S.meta || {}).off }) })   /* 빨간 날은 '쉬는 날에도 체크 받기' 설정과 상관없이 */ +
+      (P.calDay ? '<div class="cal-day"><b>' + esc(PORTAL.dayLabel(P.calDay)) + '</b>' + (off && !/요일$/.test(off) ? ' <span class="chip bad">' + esc(off) + '</span>' : '') +
+        (dayEv.length ? dayEv.map((e) => '<p>' + esc((e.icon || '📌') + ' ' + e.title) + (PORTAL.dday(e.date, today()) ? ' <em>' + PORTAL.dday(e.date, today()) + '</em>' : '') + '</p>').join('') : '<p class="muted small">이날은 일정이 없어요.</p>') + '</div>' : '');
+    if (!ev.length) return grid + '<p class="muted small" style="margin-top:12px">다가오는 일정이 아직 없어요.</p>';
     let mon = '';
-    return '<h3 class="sec">다가오는 일정</h3><ul class="cal-list">' + ev.map((e) => {
+    return grid + '<h3 class="sec" style="margin-top:18px">다가오는 일정</h3><ul class="cal-list">' + ev.map((e) => {
       const m = e.date.slice(0, 7); const head = m !== mon ? '<li class="mon">' + Number(m.slice(5)) + '월</li>' : ''; mon = m;
       return head + '<li><span class="d">' + esc(PORTAL.shortDay(e.date)) + '</span><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b><em>' + PORTAL.dday(e.date, today()) + '</em></li>';
     }).join('') + '</ul>';
   }
+
+  bind.cal = () => {
+    const re = () => { C.S.anim = false; clsView(); };
+    const mv = (n) => { P.calM = PORTAL.addMonth(P.calM || today().slice(0, 7), n); P.calDay = null; re(); };
+    $('calPrev').onclick = () => mv(-1); $('calNext').onclick = () => mv(1);
+    if ($('calNow')) $('calNow').onclick = () => { P.calM = null; P.calDay = null; re(); };
+    view().querySelectorAll('.cal-cell[data-day]').forEach((b) => (b.onclick = () => { P.calDay = P.calDay === b.dataset.day ? null : b.dataset.day; re(); }));
+  };
 
   const KINDS = { class: '🏫 학급 건의', agenda: '🙋 회의 안건', me: '🤫 선생님께만' };
   function boxSec() {

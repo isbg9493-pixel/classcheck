@@ -17,7 +17,7 @@
   const D = () => T.d.portal || {};
   const today = () => todayStr();
   const SEC = [['tt', '🗓️ 시간표·급식'], ['jobs', '🧹 1인 1역'], ['praise', '💌 칭찬'], ['cal', '📅 달력'], ['box', '📮 건의함'], ['vote', '🗳️ 투표']];
-  let sec = 'tt', week = null;   // week = 급식을 보는 주의 월요일
+  let sec = 'tt', week = null, calM = null, calView = store.get('pcal', 'cal');   // calView: 달력 | 목록   // week = 급식을 보는 주의 월요일
   const up = (obj, msg) => { const p = T.upd('', obj, msg); p.catch(() => {}); return p; };   // 그냥 부른 곳에서 실패해도(안내는 T.upd 가 함) 오류로 남지 않게
   const WD5 = ['월', '화', '수', '목', '금'];
 
@@ -243,10 +243,28 @@
   function calSec(el) {
     const all = PORTAL.eventList(D().events), next = all.filter((e) => e.date >= today()), past = all.filter((e) => e.date < today());
     const li = (e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(e.date)) + (PORTAL.dday(e.date, today()) ? ' · ' + PORTAL.dday(e.date, today()) : '') + (e.dd === false ? ' · D-day 표시 안 함' : '') + '</small></div><button class="btn sm ghost" data-ee="' + e.eid + '">✏️</button></li>';
-    el.innerHTML = '<div class="row between"><h3>다가오는 일정</h3><div class="row"><button class="btn sm" id="evUp">📥 엑셀로 올리기</button><button class="btn sm primary" id="evAdd">＋ 일정</button></div></div>' +
+    const m = calM || today().slice(0, 7);
+    // 🗓️ 달력 보기: 날짜를 누르면 그날 일정 더하기(일정이 있으면 그날 창에서 고르기). 학생 화면과 같은 그림(PORTAL.calHtml)
+    const cal = '<div class="cal-bar"><button class="btn sm" id="calPrev">◀</button><h3>' + PORTAL.monthTitle(m) + '</h3><button class="btn sm" id="calNext">▶</button>' + (m !== today().slice(0, 7) ? '<button class="btn sm ghost" id="calNow">이번 달</button>' : '') + '</div>' +
+      PORTAL.calHtml(m, D().events, { today: today(), off: (d) => offDay(d, { off: (T.d.meta || {}).off }) }) + '<p class="small muted">날짜를 누르면 그날 일정을 더하거나 고쳐요. 빨간 날은 쉬는 날(주말·공휴일·설정의 쉬는 날).</p>';
+    el.innerHTML = '<div class="row between"><div class="seg" id="calSeg"><button data-v="cal" class="' + (calView === 'cal' ? 'on' : '') + '">🗓️ 달력</button><button data-v="list" class="' + (calView === 'list' ? 'on' : '') + '">📋 목록</button></div><div class="row"><button class="btn sm" id="evUp">📥 엑셀로 올리기</button><button class="btn sm primary" id="evAdd">＋ 일정</button></div></div>' +
+      (calView === 'cal' ? cal : '') + '<h3 style="margin-top:14px">다가오는 일정</h3>' +
       (next.length ? '<ul class="pv-list">' + next.map(li).join('') + '</ul>' : '<p class="muted small">일정을 넣으면 학생 🏠 오늘 화면 맨 위에 D-day(가까운 3개)로 보여요. 예) 현장체험학습, 수행평가, 방학식</p>') +
       (past.length ? '<details><summary class="small">지난 일정 ' + past.length + '개</summary><ul class="pv-list done">' + past.reverse().map(li).join('') + '</ul><button class="btn sm ghost" id="evClean">지난 일정 모두 지우기</button></details>' : '');
     $('evAdd').onclick = () => evEdit(); $('evUp').onclick = evUpload;
+    el.querySelectorAll('#calSeg [data-v]').forEach((b) => (b.onclick = () => { calView = b.dataset.v; store.set('pcal', calView); T._changedAt = Date.now(); T.render(); }));
+    if (calView === 'cal') {
+      const mv = (n) => { calM = n == null ? null : PORTAL.addMonth(m, n); T.render(); };
+      $('calPrev').onclick = () => mv(-1); $('calNext').onclick = () => mv(1); if ($('calNow')) $('calNow').onclick = () => mv(null);
+      el.querySelectorAll('.cal-cell[data-day]').forEach((b) => (b.onclick = () => {
+        const d = b.dataset.day, ev = all.filter((e) => e.date === d);
+        if (!ev.length) { evEdit(null, d); return; }
+        const dm = T.modal('<h3>' + esc(PORTAL.dayLabel(d)) + '</h3><ul class="pv-list">' + ev.map((e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b></div><button class="btn sm ghost" data-de="' + e.eid + '">✏️ 고치기</button></li>').join('') + '</ul>' +
+          '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="dayAdd">＋ 이날 일정 더하기</button></div>', 'small');
+        dm.querySelectorAll('[data-de]').forEach((x) => (x.onclick = () => { dm.close(); evEdit(x.dataset.de); }));
+        dm.querySelector('#dayAdd').onclick = () => { dm.close(); evEdit(null, d); };
+      }));
+    }
     el.querySelectorAll('[data-ee]').forEach((b) => (b.onclick = () => evEdit(b.dataset.ee)));
     if ($('evClean')) $('evClean').onclick = async () => { if (await ask('지난 일정 ' + past.length + '개를 지울까요?', '지우기', true)) { const o = {}; past.forEach((e) => (o['portal/events/' + e.eid] = null)); up(o, '지웠어요.'); } };
   }
@@ -299,11 +317,11 @@
       up(o, '📅 일정 ' + fresh.length + '개를 넣었어요.').then(() => m.close(), () => {});
     };
   }
-  function evEdit(eid) {
+  function evEdit(eid, date) {   // date: 달력에서 고른 날(새 일정의 날짜를 미리 채움)
     const e = eid ? (D().events || {})[eid] : null;
     const m = T.modal('<h3>' + (e ? '✏️ 일정 고치기' : '＋ 일정') + '</h3><div class="row"><label class="field" style="width:84px"><span>아이콘</span><input id="eI" maxlength="4" value="' + esc(e ? e.icon || '📌' : '📌') + '"></label>' +
       '<label class="field" style="flex:1"><span>이름</span><input id="eT" maxlength="24" value="' + esc(e ? e.title : '') + '" style="width:100%"></label></div>' +
-      '<label class="field"><span>날짜</span><input type="date" id="eD" value="' + (e ? e.date : today()) + '"></label>' +
+      '<label class="field"><span>날짜</span><input type="date" id="eD" value="' + (e ? e.date : date || today()) + '"></label>' +
       '<label class="chk"><input type="checkbox" id="eDD"' + (!e || e.dd !== false ? ' checked' : '') + '> 학생 🏠 오늘 화면에 D-day 로 보이기</label>' +
       '<div class="row end">' + (e ? '<button class="btn red" id="eX">지우기</button>' : '') + '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="eS">저장</button></div>');
     m.querySelector('#eS').onclick = () => {
