@@ -236,12 +236,24 @@
   }
 
   /* ---------- 목표·시즌 ---------- */
+  const goalSum = (from) => T.students().reduce((s, x) => s + BANK.earnedSince(ledgerOf(x.sid), from), 0);
+  /** 🎯 반 목표 합계(bank/goal/now) 맞추기 — 교사 화면이 열려 있으면 어느 메뉴에 있든(t-core 가 장부·명단이 바뀔 때마다 부름).
+   *  예전에는 💰 MKL → 반 목표 탭을 열어야만 올라가서, 그 탭을 안 열면 학생 화면 목표 막대가 며칠씩 멈춰 있었다(2026-12-10) */
+  let goalTimer = null;
+  T.goalSync = () => {
+    clearTimeout(goalTimer);
+    goalTimer = setTimeout(() => {
+      const g = (T.d.bank || {}).goal;
+      if (!g || !g.title || T.bankDenied || !T._bankLoaded || !T.d.roster) return;
+      const sum = goalSum(g.from || BANK.periodKey('month'));
+      if ((Number(g.now) || 0) !== sum) T.FB.update('bank/goal', { now: sum, at: T.FB.now() }).catch(() => {});
+    }, 1000);
+  };
   function goal(el) {
     const g = B().goal || {};
     const from = g.from || BANK.periodKey('month');
-    const sum = T.students().reduce((s, x) => s + BANK.earnedSince(ledgerOf(x.sid), from), 0);
-    // 학생은 남의 장부를 못 읽으니, 교사 기기가 반 전체 합을 계산해서 올려 준다
-    if (g.title && g.now !== sum && !T._goalW) { T._goalW = true; T.FB.update('bank/goal', { now: sum, at: T.FB.now() }).finally(() => { T._goalW = false; }); }
+    const sum = goalSum(from);
+    T.goalSync();   // 학생은 남의 장부를 못 읽으니, 교사 기기가 반 전체 합을 계산해서 올려 준다
     const pct = g.target ? Math.min(100, Math.round((sum / g.target) * 100)) : 0;
     el.innerHTML = '<div class="two-col"><div class="card"><h2>🎯 반 목표</h2>' +
       '<label class="field"><span>목표 이름</span><input id="gt" maxlength="30" value="' + esc(g.title || '') + '" placeholder="예) 반 전체 MKL 1000 모으면 영화 보기"></label>' +

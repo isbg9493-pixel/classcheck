@@ -51,6 +51,7 @@
     clearTimeout(memoCleanup.t);
     if (next) memoCleanup.t = setTimeout(() => T.render(), Math.min(next - Date.now() + 1500, 2147483000));
   }
+  T.memoCleanup = () => { if (T.d.boards) memoCleanup(); };
   const types = () => Object.keys(T.d.types || {}).map((k) => Object.assign({ tid: k }, T.d.types[k])).sort((a, b) => (a.order || 99) - (b.order || 99));
 
   T.pages.boards = {

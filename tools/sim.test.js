@@ -1280,6 +1280,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const b0 = tw.document.querySelector('.tabs .tab:not(.add)'); if (b0) { b0.click(); await tick(60); } save(tw, 't-boards2');
     save(sw, 's-main');
   }
+  console.log('㉙ 선생님이 다른 메뉴에 있어도 맞춰지는 것 (반 목표 합계·지난 알림장 보관)');
+  {
+    tw.T.go('home'); await tick(60);
+    const sidG = tw.T.students()[0].sid, led = () => (db.data.bank.ledger || {})[sidG] || {};
+    const sumAll = () => tw.T.students().reduce((a, x) => a + tw.BANK.earnedSince((db.data.bank.ledger || {})[x.sid], '2000-01-01'), 0);
+    await tw.T.FB.set('bank/goal', { title: '과자 파티', target: 9999, from: '2000-01-01', now: 0, at: tw.T.FB.now() }); await tick(1300);
+    const n1 = db.data.bank.goal.now;
+    ok(n1 === sumAll(), '🏠 오늘 화면에 있어도 반 목표 합계가 올라감 (' + n1 + ')');
+    const eid = 'g' + Date.now().toString(36);
+    await tw.T.FB.set('bank/ledger/' + sidG + '/' + eid, { app: 'teacher', amt: 3, why: '시험 보너스', at: tw.T.FB.now(), day: tw.BANK.dayOf(new Date(tw.T.FB.now())), dn: tw.BANK.dayNo(tw.T.FB.now()) }); await tick(1300);
+    ok(db.data.bank.goal.now === n1 + 3 && led()[eid], '장부가 바뀌면 💰 MKL 메뉴를 안 열어도 합계가 따라감 (' + db.data.bank.goal.now + ')');
+    tw.T.go('att'); await tick(40);
+    await tw.T.FB.update('roster/' + sidG, { active: false }); await tick(1300);
+    ok(db.data.bank.goal.now === sumAll() && db.data.bank.goal.now < n1 + 3 + 1, '전학 간 학생은 합계에서 빠짐 (' + db.data.bank.goal.now + ')');
+    await tw.T.FB.update('roster/' + sidG, { active: true }); await tick(1300);
+    const before = JSON.stringify(db.data.bank.goal); await tick(1200);
+    ok(db.data.bank.goal.now === n1 + 3 && JSON.stringify(db.data.bank.goal) === before, '같은 값이면 다시 쓰지 않음(쓰기가 돌고 돌지 않음)');
+    await tw.T.FB.set('bank/goal', null); await tick(1300);
+    ok(db.data.bank.goal == null, '목표를 끄면 다시 만들지 않음');
+    // 날짜 지난 알림장: 체크보드 메뉴를 안 열어도 보관
+    await tw.T.FB.set('boards/oldmemo', { title: '지난 알림장', kind: 'memo', memo: '어제 내용', date: '2020-01-01', month: '2020-01', created: 1577800000000, order: -99 }); await tick(120);
+    ok(db.data.boards.oldmemo.archived === true, '📋 출석부 화면에 있어도 날짜 지난 알림장이 보관됨');
+    await tw.T.FB.update('', { 'boards/oldmemo': null }); await tick(60);
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

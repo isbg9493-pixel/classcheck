@@ -244,7 +244,9 @@
         }
         T.render();
         if (T.arcSync) T.arcSync();   // 📚 점수 기록 맞추기 (t-score.js, 1초 모아서)
-        if (k === 'bank' && T.soldSync) T.soldSync();   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
+        if (k === 'bank' && T.soldSync) T.soldSync();
+        if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤
+        if (k === 'boards' && T.memoCleanup) T.memoCleanup();   // 📢 지난·예약 알림장 정리 — 체크보드 메뉴를 안 열어도   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
       }, (e) => {
         // 📚 점수 기록이 막히면 = 보안 규칙이 옛것. 기록만 쉬고 다른 기능은 그대로
         if (k === 'scoreArc') { T.d.scoreArc = undefined; T.arcDenied = true; return; }
