@@ -467,3 +467,53 @@ textarea#bmL{min-height:140px}
 
 .ev-pv{margin-top:8px}
 .ev-scroll{max-height:260px;overflow:auto}
+
+/* ---------- 🖥️ 칠판 모드 (전자칠판에 체크보드만 — t-boards.js kiosk) ----------
+   멀리서도 보이게 크게, 손가락으로 누르기 쉽게. 칸 수가 많으면(21명↑·31명↑) 글자를 한 단계씩 줄인다 */
+body.kiosk-on{overflow:hidden}
+.kiosk{position:fixed;inset:0;z-index:1400;background:var(--paper);overflow:auto;padding:14px 22px 28px;display:flex;flex-direction:column;gap:10px}
+.k-top{display:flex;align-items:center;gap:14px;color:var(--sub)}
+.k-top b{font-size:24px;font-weight:400;color:var(--ink)}
+.k-top .grow{flex:1}
+.k-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.k-tabs button{min-height:54px;padding:8px 18px;border-radius:16px;background:#fff;border:2px solid var(--line);color:var(--ink);font-size:19px}
+.k-tabs button small{font-size:14px;color:var(--sub);margin-left:4px}
+.k-tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.k-tabs button.on small{color:#cfd3e6}
+.k-tabs button.all{border-color:var(--ok)}
+.k-head{display:flex;align-items:center;gap:16px;margin-top:4px}
+.k-head h1{font-size:44px;font-weight:400;flex:1;line-height:1.1}
+.k-num{font-size:26px;color:var(--sub)}
+.k-num b{font-family:Jua,sans-serif;font-weight:400;font-size:56px;color:var(--ink)}
+.k-hint{color:var(--sub);font-size:18px}
+.k-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;flex:1;align-content:start}
+.k-grid.nM{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.k-grid.nL{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
+.k-tile{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:92px;padding:12px 14px;background:#fff;border:3px solid var(--line);border-radius:20px;color:var(--ink);text-align:left;box-shadow:0 4px 0 rgba(60,45,20,.08)}
+.k-tile:active{transform:translateY(3px);box-shadow:none}
+.k-tile .no{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:11px;background:var(--paper2);font-weight:800;font-size:16px}
+.k-tile b{font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-tile i{font-style:normal;font-size:38px;line-height:1;filter:grayscale(.8);opacity:.3}
+.k-tile small{grid-column:1 / -1;font-size:14px;color:var(--sub);font-weight:700}
+.k-tile.done{background:var(--ok-soft);border-color:var(--ok)}
+.k-tile.done .no{background:var(--ok);color:#fff}
+.k-tile.done i{filter:none;opacity:1}
+.k-tile i.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.k-tile.ask{background:#fff3d6;border-color:#f0b23a}
+.k-tile.ask i,.k-tile.part i{filter:none;opacity:.7}
+.k-tile.part{border-color:var(--pri)}
+.k-tile.absent{opacity:.5}
+.k-grid.nM .k-tile{min-height:80px}.k-grid.nM .k-tile b{font-size:22px}.k-grid.nM .k-tile i{font-size:32px}
+.k-grid.nL .k-tile{min-height:68px;padding:8px 10px}.k-grid.nL .k-tile b{font-size:19px}.k-grid.nL .k-tile i{font-size:26px}.k-grid.nL .k-tile .no{min-width:28px;height:28px;font-size:14px}
+.k-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--sub);font-size:22px}
+.k-empty b{font-size:72px}
+.k-items{display:flex;flex-direction:column;gap:10px;margin:10px 0 14px}
+.k-items button{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;border-radius:16px;background:#fff;border:2.5px solid var(--line);color:var(--ink);font-size:20px;text-align:left}
+.k-items button.on{background:var(--ok-soft);border-color:var(--ok)}
+.k-items button i{font-style:normal;font-size:28px}
+@media (max-width:560px){
+  .kiosk{padding:10px 12px 20px}
+  .k-head h1{font-size:28px}.k-num b{font-size:36px}
+  .k-grid,.k-grid.nM,.k-grid.nL{grid-template-columns:repeat(2,1fr)}
+  .k-tile b{font-size:19px}.k-tile i{font-size:28px}.k-tile{min-height:70px}
+}

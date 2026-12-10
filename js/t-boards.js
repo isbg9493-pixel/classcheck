@@ -158,6 +158,7 @@
         (askN ? '<button class="btn sm primary" id="okAll">👀 체크한 ' + askN + '명 모두 확인</button>' : '') +
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
+        '<button class="btn sm" id="kioskB" title="전자칠판에 체크보드만 띄워 학생이 직접 눌러요">🖥️ 칠판 모드</button>' +
         '<button class="btn sm" id="edit">✏️ 수정</button></div>' +
         // ⚙️ 가끔 쓰는 단추는 접어 둔다 (순서·해당 없음·모둠 점수·마감·보관·지우기) — 펼친 상태는 다시 그려도 그대로
         '<details class="b-more noprint" id="bMore"' + (moreOpen ? ' open' : '') + '><summary>⚙️ 보드 관리' + (skipN ? ' · 🙅 ' + skipN + '명' : '') + (b.noScore ? ' · 점수 빠짐' : '') + (b.closed ? ' · 마감' : '') + '</summary><div class="row">' +
@@ -190,6 +191,7 @@
         SFX.play(b.sound);
       };
       $('big').onclick = () => bigTodo(b);
+      $('kioskB').onclick = () => kioskEnter(b.bid);
       $('bMore').addEventListener('toggle', () => { moreOpen = $('bMore').open; });
       $('skipB').onclick = () => skipPicker(b);
       $('scoreB').onclick = () => T.upd('', { ['boards/' + b.bid + '/noScore']: b.noScore ? null : true }, b.noScore ? '모둠 점수에 넣었어요.' : '모둠 점수에서 뺐어요. (체크·MKL 은 그대로)');
@@ -744,4 +746,120 @@
     };
   }
   T.typesManager = typesManager;
+
+  /* =====================================================================================
+   * 🖥️ 칠판 모드 (2026-12-11) — 1인 1기기가 아닌 교실: 전자칠판에 '체크보드만' 띄우고 학생이 자기 이름을 직접 누른다
+   *  - 화면 전체를 덮어 선생님 메뉴(출석부·명단·MKL·설정)가 안 보이고, 나가려면 교사 비밀번호를 넣어야 한다
+   *    (새로고침해도 칠판 모드로 다시 열린다 — cc_kiosk). 비밀번호는 가려서 입력(칠판에 비치니까).
+   *  - 보이는 보드: 보관·마감·예약 전·알림장(읽고 퀴즈를 푸는 것)을 뺀 보드. 매일 보드는 늘 '오늘' 칸.
+   *  - 누르기: 한 번 체크 = 켜기(끄기는 한 번 물어봄 — 옆 친구 것을 잘못 눌러 지우지 않게) · 통신문 = 항목 고르는 창
+   *            👀 이중 확인 보드 = 학생 체크(🙋)만, 선생님 확인은 [👀 선생님 확인] + 비밀번호 (또는 선생님 폰에서)
+   *  - 저장은 선생님 화면의 setChk 그대로(by 's' = 스스로) → MKL·모둠 점수·결석·해당 없음 규칙이 모두 같다. 새 경로 없음.
+   * ===================================================================================== */
+  let ksel = store.get('ksel', null), kEl = null, kRaf = 0;
+  const kDone = {};   // 보드별로 '모두 했어요' 축하를 한 번만
+  const kBoards = () => list().filter((b) => !b.archived && !b.closed && b.kind !== 'memo' && !waiting(b));
+  /** 교사 비밀번호 확인 창 (가려서 입력). 맞으면 true */
+  function askPw(msg) {
+    return new Promise((res) => {
+      let done = false;
+      const m = T.modal('<h3>🔒 선생님 확인</h3><p class="small muted">' + esc(msg) + '</p><input type="password" id="kPw" autocomplete="off" placeholder="교사 비밀번호" style="width:100%">' +
+        '<p class="small warn-text" id="kPwErr"></p><div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="kPwOk">확인</button></div>', 'small', () => { if (!done) res(false); });
+      const go = async () => {
+        const pw = m.querySelector('#kPw').value;
+        const mine = await T.FB.get('hosts/' + T.FB.uid).catch(() => null);   // 이 기기가 로그인할 때 넣은 비밀번호(규칙이 교사로 인정한 값)
+        if (pw && pw === mine) { done = true; m.close(); res(true); }
+        else { m.querySelector('#kPwErr').textContent = '비밀번호가 달라요.'; m.querySelector('#kPw').select(); }
+      };
+      m.querySelector('#kPwOk').onclick = go;
+      m.querySelector('#kPw').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      setTimeout(() => m.querySelector('#kPw').focus(), 50);
+    });
+  }
+  function kioskEnter(bid) {
+    if (bid) { ksel = bid; store.set('ksel', ksel); }
+    if (!kEl || !kEl.isConnected) { kEl = document.createElement('div'); kEl.id = 'kiosk'; kEl.className = 'kiosk'; document.body.appendChild(kEl); }
+    T.kioskOn = true; store.set('kiosk', 1); document.body.classList.add('kiosk-on');
+    try { const fs = document.documentElement.requestFullscreen; if (fs) fs.call(document.documentElement).catch(() => {}); } catch (e) {}
+    kioskDraw();
+  }
+  async function kioskExit() {
+    if (!(await askPw('칠판 모드에서 나가려면 교사 비밀번호를 넣어 주세요.'))) return;
+    T.kioskOn = false; store.del('kiosk'); document.body.classList.remove('kiosk-on');
+    if (kEl) { kEl.remove(); kEl = null; }
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+    T.render();
+  }
+  T.kioskEnter = kioskEnter;
+  function kioskDraw() {
+    if (!T.kioskOn || !kEl) return;
+    day = todayStr();   // 칠판 모드에서는 매일 보드가 늘 오늘
+    const bs = kBoards(), st = T.students();
+    if (!bs.some((b) => b.bid === ksel)) ksel = bs.length ? (bs.find((b) => needOf(b, st).some((s) => !doneOf(b, s.sid))) || bs[0]).bid : null;
+    const top = '<header class="k-top"><b class="jua">' + esc((T.d.meta || {}).name || '우리반 체크보드') + '</b><span>' + esc(PORTAL.dayLabel(day)) + '</span><span class="grow"></span><button class="btn sm ghost" id="kOut">🔒 나가기</button></header>';
+    if (!ksel) { kEl.innerHTML = top + '<div class="k-empty"><b>📋</b><p>오늘 체크할 보드가 없어요.</p></div>'; $('kOut').onclick = kioskExit; return; }
+    const b = bs.find((x) => x.bid === ksel), items = boardItems(b), dual = isDual(b);
+    const nd = needOf(b, st), done = nd.filter((s) => doneOf(b, s.sid)).length;
+    const askL = dual ? nd.filter((s) => { const c = chk(b, s.sid) || {}; return c.d === true && !doneOf(b, s.sid); }) : [];
+    const tabs = '<nav class="k-tabs">' + bs.map((x) => { const n0 = needOf(x, st), d0 = n0.filter((s) => doneOf(x, s.sid)).length;
+      return '<button class="' + (x.bid === ksel ? 'on' : '') + (n0.length && d0 === n0.length ? ' all' : '') + '" data-kb="' + x.bid + '">' + esc(x.emoji || '📘') + ' ' + esc(x.title) + ' <small>' + d0 + '/' + n0.length + '</small></button>'; }).join('') + '</nav>';
+    const tiles = nd.map((s) => {
+      const c = chk(b, s.sid) || {}, dn = doneOf(b, s.sid), ab = !dn && absentOn(T.d.att, s.sid, b.daily ? day : b.date);
+      const sk = 'k|' + b.bid + '|' + day + '|' + s.sid, pop = dn && seenDone[sk] === false; seenDone[sk] = dn;
+      const part = items ? items.filter((k) => (c.i || {})[k]).length : 0;
+      const st2 = dn ? 'done' : ab ? 'absent' : dual && c.d === true ? 'ask' : part ? 'part' : '';
+      const sub = ab ? '🤒 결석' : dn ? (dual ? '통과!' : '') : dual && c.d === true ? '🙋 확인 기다려요' : items ? part + '/' + items.length : '';
+      return '<button class="k-tile ' + st2 + '" data-ks="' + s.sid + '"><span class="no">' + s.no + '</span><b>' + esc(s.name) + '</b><i class="' + (pop ? 'pop' : '') + '">' + esc(dn ? b.done || '✅' : b.emoji || '⬜') + '</i>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+    }).join('');
+    kEl.innerHTML = top + tabs +
+      '<div class="k-head"><h1 class="jua">' + esc(b.emoji || '📘') + ' ' + esc(b.title) + '</h1>' + (askL.length ? '<button class="btn primary" id="kOk">👀 선생님 확인 ' + askL.length + '명</button>' : '') +
+      '<div class="k-num"><b>' + done + '</b>/' + nd.length + '</div></div><div class="bar"><i style="width:' + (nd.length ? done / nd.length * 100 : 0) + '%"></i></div>' +
+      '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · ' + esc(b.memo) : '') + '</p>' +
+      '<div class="k-grid n' + (nd.length > 30 ? 'L' : nd.length > 20 ? 'M' : 'S') + '">' + tiles + '</div>';
+    $('kOut').onclick = kioskExit;
+    kEl.querySelectorAll('[data-kb]').forEach((x) => (x.onclick = () => { ksel = x.dataset.kb; store.set('ksel', ksel); kioskDraw(); }));
+    if ($('kOk')) $('kOk').onclick = async () => { if (!(await askPw(askL.map((s) => s.name).join(', ') + ' — 확인(통과)할까요?'))) return; askL.forEach((s) => confirmT(b, s.sid, true)); SFX.play(b.sound); };
+    kEl.querySelectorAll('.k-tile').forEach((x) => (x.onclick = () => kioskTap(b, x.dataset.ks)));
+    // 🎉 모두 했으면 한 번만 축하
+    const key = b.bid + '|' + day, all = nd.length > 0 && done === nd.length;
+    if (all && kDone[key] === false) { SFX.fanfare(); FX.confetti(160); }
+    kDone[key] = all;
+  }
+  async function kioskTap(b, sid) {
+    SFX.unlock();
+    const c = chk(b, sid) || {}, items = boardItems(b), name = T.name(sid);
+    if (absentOn(T.d.att, sid, b.daily ? day : b.date) && !doneOf(b, sid)) {
+      if (!(await ask(name + ' — 오늘 결석으로 되어 있어요. 그래도 체크할까요?', '체크하기'))) return;
+    }
+    if (items) return kioskItems(b, sid);
+    if (isDual(b)) {
+      if (c.t === true) return toast(name + ' — 이미 통과했어요! 👍');
+      const v = Object.assign({}, c, { at: Date.now(), by: 's' }); if (c.d === true) delete v.d; else v.d = true;
+      if (c.d === true && !(await ask(name + ' — 체크를 취소할까요?', '취소하기'))) return;
+      setChk(b, sid, v); c.d === true ? SFX.undo() : SFX.pop();
+      return;
+    }
+    if (c.d === true) {   // 끄기는 한 번 묻는다 (남의 칸을 잘못 눌러 지우지 않게)
+      if (!(await ask(name + ' — 체크를 취소할까요?', '취소하기'))) return;
+      setChk(b, sid, { d: false, at: Date.now(), by: 's' }); SFX.undo();
+    } else { setChk(b, sid, { d: true, at: Date.now(), by: 's' }); SFX.play(b.sound); }
+  }
+  /** 통신문(항목별) 보드: 그 학생의 항목을 큰 단추로 고르는 창 */
+  function kioskItems(b, sid) {
+    const items = boardItems(b);
+    const cur = () => (chk(b, sid) || {}).i || {};
+    const m = T.modal('<h3>' + esc(T.name(sid)) + ' — ' + esc(b.title) + '</h3><div class="k-items">' + items.map((k) => '<button data-ki="' + k + '" class="' + (cur()[k] ? 'on' : '') + '"><i>' + (cur()[k] ? '✅' : '⬜') + '</i>' + esc(b.items[k]) + '</button>').join('') + '</div>' +
+      '<div class="row end"><button class="btn" id="kiAll">모두 했어요</button><button class="btn primary" data-close>다 골랐어요</button></div>');
+    const write = (i) => { setChk(b, sid, Object.keys(i).length ? { i, at: Date.now(), by: 's' } : { at: Date.now(), by: 's' });
+      m.querySelectorAll('[data-ki]').forEach((x) => { const on = !!i[x.dataset.ki]; x.classList.toggle('on', on); x.querySelector('i').textContent = on ? '✅' : '⬜'; }); };
+    m.querySelectorAll('[data-ki]').forEach((x) => (x.onclick = () => { const i = Object.assign({}, cur()); if (i[x.dataset.ki]) { delete i[x.dataset.ki]; SFX.undo(); } else { i[x.dataset.ki] = true; SFX.pop(); } write(i); }));
+    m.querySelector('#kiAll').onclick = () => { const i = {}; items.forEach((k) => (i[k] = true)); write(i); SFX.play(b.sound); m.close(); };
+  }
+  // 데이터가 올 때마다(T.render) 칠판 화면도 다시 그린다 · 새로고침 뒤에도 칠판 모드로 돌아온다
+  const render0 = T.render;
+  T.render = function () {
+    render0.apply(T, arguments);
+    if (!T.kioskOn && store.get('kiosk', 0) && T.d.boards && T.d.roster && Object.keys(T.d.roster).length) kioskEnter();
+    if (T.kioskOn && !kRaf) kRaf = requestAnimationFrame(() => { kRaf = 0; kioskDraw(); });
+  };
 })();

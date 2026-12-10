@@ -98,7 +98,7 @@
       el.innerHTML =
         '<div class="h-hello"><div><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
-        '<div class="h-quick"><button class="btn primary" id="hMemo">📢 알림장 올리기</button><button class="btn" id="hNew">＋ 새 보드</button><button class="btn" data-go="att">📋 출결 넣기</button><button class="btn" data-go="score">🎁 보너스·점수</button></div></div>' +
+        '<div class="h-quick"><button class="btn primary" id="hMemo">📢 알림장 올리기</button><button class="btn" id="hNew">＋ 새 보드</button><button class="btn" id="hKiosk" title="전자칠판에 체크보드만 띄워 학생이 직접 눌러요">🖥️ 칠판 모드</button><button class="btn" data-go="att">📋 출결 넣기</button><button class="btn" data-go="score">🎁 보너스·점수</button></div></div>' +
         (alerts.length ? '<div class="h-alerts">' + alerts.join('') + '</div>' : '') +
         '<div class="h-tiles">' + tiles + '</div>' +
         '<h3 class="sub h-sub">오늘 할 체크 <span class="muted small">— 누르면 그 보드가 열려요' + (absent.length ? ' · 결석 ' + absent.length + '명은 빼고 셌어요' : '') + '</span></h3>' +
@@ -110,6 +110,7 @@
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));
       const nb = () => { T.go('boards'); T.boardEditor(); };
       if ($('hMemo')) $('hMemo').onclick = () => { T.go('boards'); T.memoPost(); };
+      if ($('hKiosk')) $('hKiosk').onclick = () => T.kioskEnter();
       if ($('hNew')) $('hNew').onclick = nb; if ($('hNew2')) $('hNew2').onclick = nb;
     },
   };

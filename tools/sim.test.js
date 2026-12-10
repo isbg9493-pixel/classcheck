@@ -223,7 +223,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/portal.js', 'js/t-portal.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1527,6 +1527,85 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       click(pb, '.tab[data-t="me"]'); await tick(60); save(pb, 'sp-me');
       for (const sct of ['tt', 'jobs', 'praise', 'cal', 'box', 'vote']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
     }
+  }
+
+  // ㉛ 🖥️ 칠판 모드: 전자칠판에 체크보드만 띄우고 학생이 직접 누른다
+  console.log('㉛ 칠판 모드 (전자칠판에서 직접 체크)');
+  {
+    const d = tw.document, day = tw.todayStr(), K = () => d.getElementById('kiosk');
+    const st = tw.T.students(), A = st[0], B = st[1];
+    await tw.T.FB.update('', {
+      'boards/kHw': { title: '칠판 과제', kind: 'hw', emoji: '📝', done: '💯', sound: 'ding', date: day, month: day.slice(0, 7), order: -50, created: 1, proof: 'req' },
+      'boards/kMilk': { title: '칠판 우유', kind: 'hw', daily: true, emoji: '🥛', done: '🐄', sound: 'moo', date: day, month: day.slice(0, 7), order: -49, created: 1 },
+      'boards/kDual': { title: '칠판 잔반', kind: 'hw', daily: true, dual: true, dualFrom: '2000-01-01', emoji: '🍱', done: '😋', sound: 'yum', date: day, month: day.slice(0, 7), order: -48, created: 1 },
+      'boards/kNote': { title: '칠판 통신문', kind: 'notice', items: { i1: '동의서', i2: '회신문' }, emoji: '📄', done: '📨', date: day, month: day.slice(0, 7), order: -47, created: 1 },
+      'boards/kMemo': { title: '칠판 알림장', kind: 'memo', memo: '내용', date: day, month: day.slice(0, 7), order: -46, created: 1 },
+      'boards/kClosed': { title: '마감 보드', kind: 'hw', closed: true, date: day, month: day.slice(0, 7), order: -45, created: 1 },
+      ['skip/kHw/' + B.sid]: true, 'bank/apps/check/cap': 50
+    }); await tick(80);
+    tw.T.go('boards'); tw.T.openBoard('kHw'); await tick(80);
+    d.getElementById('kioskB').click(); await tick(80);
+    ok(K() && tw.T.kioskOn && d.body.classList.contains('kiosk-on') && tw.store.get('kiosk', 0) === 1, '🖥️ 칠판 모드 켜기 (화면 전체를 덮음)');
+    const kb = Array.from(K().querySelectorAll('[data-kb]')).map((x) => x.dataset.kb);
+    ok(kb.includes('kHw') && kb.includes('kMilk') && kb.includes('kDual') && kb.includes('kNote') && !kb.includes('kMemo') && !kb.includes('kClosed'), '보드 탭: 알림장·마감 보드는 빠짐');
+    const tile = (sid) => K().querySelector('.k-tile[data-ks="' + sid + '"]');
+    ok(K().querySelector('[data-kb="kHw"].on') && tile(A.sid) && !tile(B.sid), '고른 보드로 열림 · 해당 없는 학생 칸은 없음');
+    const bal = (sid) => tw.BANK.balance((db.data.bank.ledger || {})[sid]), a0 = bal(A.sid);
+    tile(A.sid).click(); await tick(120);
+    ok(db.data.checks.kHw[A.sid].d === true && db.data.checks.kHw[A.sid].by === 's' && tile(A.sid).classList.contains('done') && bal(A.sid) === a0 + 1, '이름을 누르면 체크(스스로) + MKL +1 (증빙 필수 보드도 칠판에서는 바로)');
+    tile(A.sid).click(); await tick(40);
+    ok(d.querySelector('.modal-bg .ask-msg') && /취소할까요/.test(d.querySelector('.modal-bg .ask-msg').textContent) && db.data.checks.kHw[A.sid].d === true, '다시 누르면 취소할지 물어봄(바로 지우지 않음)');
+    d.querySelector('.modal-bg [data-v="0"]').click(); await tick(40);
+    ok(db.data.checks.kHw[A.sid].d === true, '[취소]를 누르면 그대로');
+    tile(A.sid).click(); await confirmAsk(tw); await tick(120);
+    ok(db.data.checks.kHw[A.sid].d === false && bal(A.sid) === a0, '확인하면 체크 풀림 + MKL 되돌림');
+    // 매일 보드는 오늘 칸
+    K().querySelector('[data-kb="kMilk"]').click(); await tick(60);
+    tile(B.sid).click(); await tick(120);
+    ok(((db.data.days.kMilk || {})[day] || {})[B.sid].d === true, '매일 보드는 오늘 칸에 체크');
+    // 이중 확인: 학생은 🙋, 선생님 확인은 비밀번호
+    K().querySelector('[data-kb="kDual"]').click(); await tick(60);
+    tile(A.sid).click(); await tick(120);
+    const dc = () => ((db.data.days.kDual || {})[day] || {})[A.sid] || {};
+    ok(dc().d === true && dc().t !== true && tile(A.sid).classList.contains('ask') && d.getElementById('kOk'), '이중 확인 보드: 학생이 누르면 🙋(아직 통과 아님) + [선생님 확인] 단추');
+    d.getElementById('kOk').click(); await tick(40);
+    d.getElementById('kPw').value = '틀린비번'; d.getElementById('kPwOk').click(); await tick(60);
+    ok(dc().t !== true && /달라요/.test(d.getElementById('kPwErr').textContent) && d.getElementById('kPw').type === 'password', '틀린 비밀번호 → 확인 안 됨 (입력은 가려짐)');
+    const pw = db.data.hosts.teacherUID;
+    d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(150);
+    ok(dc().t === true && dc().d === true && tile(A.sid).classList.contains('done'), '맞는 비밀번호 → 선생님 확인(통과)');
+    tile(A.sid).click(); await tick(60);
+    ok(dc().t === true && !d.querySelector('.modal-bg'), '통과한 칸은 학생이 눌러도 그대로');
+    // 통신문: 항목 창
+    K().querySelector('[data-kb="kNote"]').click(); await tick(60);
+    tile(A.sid).click(); await tick(40);
+    d.querySelector('.k-items [data-ki="i1"]').click(); await tick(100);
+    ok(db.data.checks.kNote[A.sid].i.i1 === true && !db.data.checks.kNote[A.sid].i.i2 && d.querySelector('.k-items [data-ki="i1"]').classList.contains('on'), '통신문: 항목을 골라 체크');
+    d.querySelector('.modal-bg [data-close]').click(); await tick(60);
+    ok(tile(A.sid).classList.contains('part') && /1\/2/.test(tile(A.sid).textContent), '일부만 하면 1/2 표시');
+    tile(A.sid).click(); await tick(40); d.getElementById('kiAll').click(); await tick(120);
+    ok(db.data.checks.kNote[A.sid].i.i2 === true && tile(A.sid).classList.contains('done'), '[모두 했어요] → 완료');
+    // 결석 학생
+    await tw.T.FB.update('', { ['att/' + day + '/' + B.sid]: { t: 'abs', r: 'sick', at: 1 } }); await tick(80);
+    K().querySelector('[data-kb="kHw"]').click(); await tick(60);
+    const C3 = st[2];
+    ok(tile(C3.sid) && !tile(C3.sid).classList.contains('absent'), '출석한 학생 칸은 그대로');
+    // 새로고침해도 칠판 모드 · 나가기는 비밀번호
+    d.getElementById('kOut').click(); await tick(40);
+    d.getElementById('kPw').value = 'x'; d.getElementById('kPwOk').click(); await tick(60);
+    ok(tw.T.kioskOn && K(), '틀린 비밀번호로는 못 나감');
+    d.querySelector('.modal-bg [data-close]').click(); await tick(40);
+    K().remove(); tw.T.kioskOn = false; tw.T.render(); await tick(80);   // 새로고침 흉내: 화면만 사라지고 cc_kiosk 는 남음
+    ok(tw.T.kioskOn && d.getElementById('kiosk'), '새로고침해도 칠판 모드로 다시 열림');
+    if (process.env.DUMP) { fs.writeFileSync(path.join(process.env.DUMP, 'kiosk.html'), '<!doctype html>' + d.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/')); }
+    d.getElementById('kOut').click(); await tick(40);
+    d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
+    ok(!tw.T.kioskOn && !d.getElementById('kiosk') && !tw.store.get('kiosk', 0) && !d.body.classList.contains('kiosk-on'), '맞는 비밀번호 → 선생님 화면으로');
+    tw.T.go('home'); await tick(80);
+    d.getElementById('hKiosk').click(); await tick(80);
+    ok(tw.T.kioskOn && d.getElementById('kiosk'), '🏠 오늘의 [칠판 모드] 단추');
+    d.getElementById('kOut').click(); await tick(40); d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
+    await tw.T.FB.update('', { 'boards/kHw': null, 'boards/kMilk': null, 'boards/kDual': null, 'boards/kNote': null, 'boards/kMemo': null, 'boards/kClosed': null, 'checks/kHw': null, 'checks/kNote': null, 'days/kMilk': null, 'days/kDual': null, 'skip/kHw': null, ['att/' + day + '/' + B.sid]: null }); await tick(80);
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
