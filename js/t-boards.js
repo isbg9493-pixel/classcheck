@@ -487,15 +487,19 @@
         '<div class="seg qt"><button type="button" data-t="ox" class="' + (x.t === 'ox' ? 'on' : '') + '">O·X</button><button type="button" data-t="mc" class="' + (x.t === 'mc' ? 'on' : '') + '">고르기</button></div>' +
         '<button type="button" class="btn sm ghost qx">✕</button></div>' +
         (x.t === 'ox'
-          ? '<div class="row qa">정답: ' + OX.map((lb, i) => '<label class="row small"><input type="radio" name="qa' + n + '" value="' + i + '"' + (x.a === i ? ' checked' : '') + '> ' + lb + '</label>').join(' ') + '</div>'
-          : '<div class="qopts">' + x.o.map((v, i) => '<label class="row small"><input type="radio" name="qa' + n + '" value="' + i + '"' + (x.a === i ? ' checked' : '') + ' title="정답"><input class="grow qo" data-i="' + i + '" maxlength="30" value="' + esc(v) + '" placeholder="보기 ' + (i + 1) + (i < 2 ? '' : ' (비워도 돼요)') + '"></label>').join('') + '<p class="small muted">동그라미를 누른 보기가 정답이에요.</p></div>') +
+          // 정답 고르기: 작은 동그라미(라디오) 대신 큰 단추 — 아이패드·폰에서 동그라미가 잘 안 보이고 안 눌렸음(2026-12-10)
+          ? '<div class="row qa"><span class="small muted">정답</span>' + OX.map((lb, i) => '<button type="button" class="qa-b' + (x.a === i ? ' on' : '') + '" data-a="' + i + '">' + lb + '</button>').join('') + '</div>'
+          : '<div class="qopts">' + x.o.map((v, i) => '<div class="qo-row"><button type="button" class="qa-b' + (x.a === i ? ' on' : '') + '" data-a="' + i + '" title="이 보기를 정답으로">' + (x.a === i ? '✅ 정답' : '정답') + '</button><input class="grow qo" data-i="' + i + '" maxlength="30" value="' + esc(v) + '" placeholder="보기 ' + (i + 1) + (i < 2 ? '' : ' (비워도 돼요)') + '"></div>').join('') + '<p class="small muted">정답인 보기 앞의 [정답] 단추를 눌러 주세요.</p></div>') +
         '</div>').join('');
       m.querySelectorAll('.qz-item').forEach((el) => {
         const x = qs[+el.dataset.n];
         el.querySelector('.qq').oninput = (e) => { x.q = e.target.value; };
         el.querySelectorAll('.qt button').forEach((bt) => { bt.onclick = () => { x.t = bt.dataset.t; x.a = 0; drawQuiz(); }; });
         el.querySelector('.qx').onclick = () => { if (qs.length > 1) { qs.splice(+el.dataset.n, 1); drawQuiz(); } };
-        el.querySelectorAll('input[type=radio]').forEach((r) => { r.onchange = () => { x.a = +r.value; }; });
+        el.querySelectorAll('.qa-b').forEach((r) => { r.onclick = () => {   // 다시 그리지 않고 표시만 바꿈(글 쓰던 칸이 그대로)
+          x.a = +r.dataset.a;
+          el.querySelectorAll('.qa-b').forEach((o) => { const on = +o.dataset.a === x.a; o.classList.toggle('on', on); if (x.t === 'mc') o.textContent = on ? '✅ 정답' : '정답'; });
+        }; });
         el.querySelectorAll('.qo').forEach((o) => { o.oninput = () => { x.o[+o.dataset.i] = o.value; }; });
       });
       m.querySelector('#addQ').disabled = qs.length >= 3;

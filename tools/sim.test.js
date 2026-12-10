@@ -589,7 +589,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   click(tw, '.modal .qz-item[data-n="1"] .qt button[data-t="mc"]'); await tick();
   fire(md.querySelector('.qz-item[data-n="1"] .qq'), '수학 익힘책 몇 쪽을 풀까요?');
   ['50쪽', '51쪽', '52쪽'].forEach((v, i) => fire(md.querySelector('.qz-item[data-n="1"] .qo[data-i="' + i + '"]'), v));
-  const r2 = md.querySelector('.qz-item[data-n="1"] input[type=radio][value="2"]'); r2.checked = true; r2.dispatchEvent(new tw.Event('change'));
+  const r2 = md.querySelector('.qz-item[data-n="1"] .qa-b[data-a="2"]'); r2.click();
+  ok(r2.classList.contains('on') && md.querySelectorAll('.qz-item[data-n="1"] .qa-b.on').length === 1, '정답 단추: 누른 보기만 정답으로 표시');
   click(tw, '.modal #ok'); await tick(120);
   const mb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(0) + ' 알림장');
   ok(mb && db.data.boards[mb].kind === 'memo' && /리코더/.test(db.data.boards[mb].memo), '알림장 보드 만들기');
