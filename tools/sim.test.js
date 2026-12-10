@@ -420,6 +420,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   console.log('⑧ 설정·백업·학생 2 PIN 바꾸기');
   tw.T.go('settings'); await tick(60);
   ok(tw.document.querySelector('#p-settings .link-box') != null, '설정 화면');
+  ok(tw.document.getElementById('cpRule') != null && /console\.firebase\.google\.com\/project\/[a-z0-9-]+\/database\/.+\/rules$/.test(tw.document.getElementById('ruleLink').href) && tw.document.getElementById('ruleHow').children.length === 3, '설정: 🔐 보안 규칙 — 규칙 복사 단추·이 반 규칙 화면 주소·순서 안내가 언제나 있음');
   await tw.T.FB.get('roster');
   click(tw, '#bk'); await tick(80);
   const sw2 = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID2'));

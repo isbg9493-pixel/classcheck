@@ -21,12 +21,20 @@
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];
   let lastSig = '', qrCache = { url: '', svg: '' };
 
+  /** 이 반 Firebase 콘솔의 Realtime Database 규칙 화면 주소 (연결 코드 = apiKey.projectId.region) */
+  function ruleURL() {
+    const code = (T.FB && T.FB.fbParam) || window.DEFAULT_FB || '';   // fbParam: 기본값이 아닌 연결 코드(주소·이 기기 저장값)
+    const pid = (code.split('.')[1] || '').replace(/[^a-z0-9-]/gi, '');
+    return pid ? 'https://console.firebase.google.com/project/' + pid + '/database/' + pid + '-default-rtdb/rules' : 'https://console.firebase.google.com/';
+  }
+
   T.pages.settings = {
     render(el) {
       if (el.querySelector('#nm') && el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // 입력 중이면 다시 그리지 않는다
       const url = T.studentURL();
       // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
-      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url]);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
       el.innerHTML = '<div class="two-col">' +
@@ -67,9 +75,17 @@
         '<p class="small muted">백업 파일에는 명단·PIN·체크·증빙 사진·모둠·자리 기록이 모두 들어 있어요. 학기 끝에 한 번 받아 두세요.</p>' +
         '<h3 class="sub">🧹 새 학년</h3><button class="btn red" id="reset">새 학년 초기화</button>' +
         '<p class="small muted">교사 비밀번호·체크 종류·MKL 상점만 남기고 모든 기록을 지워요. 먼저 백업을 받고, MKL은 시즌 종료로 보관해 두세요.</p>' +
+        // 🔐 보안 규칙: 새 기능(출석부·해당 없음 등)이 나오면 Firebase 콘솔에 규칙을 한 번 다시 게시해야 한다.
+        // 안내 문구들이 '설정 → 규칙 복사'라고 하는데 정작 단추가 없었다(2026-12-10) → 언제나 여기에 둔다
+        '<h3 class="sub">🔐 보안 규칙</h3>' +
+        (denied.length ? '<p class="small warn-text">⚠️ <b>' + denied.join(' · ') + '</b> 기능이 막혀 있어요. 아래 순서대로 규칙을 새로 게시해 주세요.</p>' : '<p class="small muted">✅ 지금은 막힌 기능이 없어요. 새 기능이 나와서 안내가 뜨면 아래 순서대로 하면 돼요.</p>') +
+        '<ol class="small" id="ruleHow"><li>[📋 규칙 복사]를 눌러요.</li><li>[Firebase 규칙 화면 열기] → 규칙 칸의 글을 <b>모두 지우고</b> 붙여 넣어요.</li><li>오른쪽 위 <b>게시</b>를 누르고, 이 화면을 새로 고쳐요.</li></ol>' +
+        '<div class="row"><button class="btn' + (denied.length ? ' primary' : '') + '" id="cpRule">📋 규칙 복사</button><a class="btn ghost" id="ruleLink" target="_blank" rel="noopener" href="' + esc(ruleURL()) + '">Firebase 규칙 화면 열기</a></div>' +
         '<h3 class="sub">기타</h3><div class="row"><a class="btn ghost sm" href="setup.html">다른 선생님께 알려 주기(설정 안내)</a><button class="btn ghost sm" id="lo">이 기기 로그아웃</button></div>' +
         '</div></div>';
 
+      $('cpRule').onclick = () => fetch('database.rules.json?v=' + Date.now()).then((r) => r.text())
+        .then((t) => navigator.clipboard.writeText(t)).then(() => toast('규칙을 복사했어요! Firebase 규칙 칸에 붙여 넣고 게시해 주세요.'), () => toast('복사하지 못했어요. 설정 안내(setup.html)에서 복사해 주세요.'));
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
       document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
       document.querySelectorAll('[data-thub]').forEach((c) => { c.onchange = () => T.save('meta/thub/' + c.dataset.thub, c.checked ? null : false, c.checked ? '선생님 메뉴에 보여요.' : '선생님 메뉴에서 숨겼어요.'); });
