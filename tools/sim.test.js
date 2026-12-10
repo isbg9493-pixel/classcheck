@@ -540,6 +540,29 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   click(tw, '#bbody [data-ok]'); await tick(120);
   ok(ords()[0].state === 'ok' && bal() === 8, '승인 → 장부 −30 (잔액 8)');
   ok(Object.values(db.data.bank.sold.snack)[0] === 1, '이번 주 간식 재고 1개 사용');
+  // 재고 맞추기: 팔린 수가 틀어져 있어도(예전 판·기간 바꿈) 장부에서 다시 세어 고침 + 선생님 상점 카드에 남은 수
+  const wk = tw.BANK.periodKey('week');
+  await tw.T.FB.update('', { ['bank/sold/snack/' + wk]: null }); await tick(1300);
+  ok(db.data.bank.sold.snack[wk] === 1, '팔린 수가 지워져도 장부에서 다시 세어 맞춤');
+  click(tw, '#bseg [data-v="shop"]'); await tick(60);
+  ok(/남은 4 \/ 5개/.test(tw.document.querySelector('#bbody .shop-grid').textContent), '선생님 상점 카드: 남은 4 / 5개');
+  // 환불 → MKL 돌려주고 재고도 다시 참
+  {
+    const sidB = Object.keys(db.data.bank.ledger).find((x) => Object.values(db.data.bank.ledger[x]).some((e) => e.app === 'shop'));
+    const eid = Object.keys(db.data.bank.ledger[sidB]).find((x) => db.data.bank.ledger[sidB][x].app === 'shop');
+    const before = tw.BANK.balance(db.data.bank.ledger[sidB]);
+    click(tw, '#bseg [data-v="acct"]'); await tick(60);
+    tw.document.querySelector('#bbody [data-h="' + sidB + '"]').click(); await tick(60);
+    tw.document.querySelector('.modal [data-x="' + eid + '"]').click(); await tick(40);
+    tw.document.querySelector('.modal.small .ask-msg').parentNode.querySelector('[data-v="1"]').click(); await tick(1400);
+    ok(tw.BANK.balance(db.data.bank.ledger[sidB]) === before + 30 && !((db.data.bank.sold || {}).snack || {})[wk], '구매 환불: +30 돌려주고 재고 다시 5개');
+    // 뒤 시험이 그대로 이어지게 되돌림(다시 사서 승인한 것과 같은 상태)
+    const rid = Object.keys(db.data.bank.ledger[sidB]).find((x) => /^환불:/.test(db.data.bank.ledger[sidB][x].why));
+    await tw.T.FB.update('', { ['bank/ledger/' + sidB + '/' + rid]: null, ['bank/orders/' + sidB + '/' + db.data.bank.ledger[sidB][eid].ref + '/state']: 'ok' }); await tick(1300);
+    ok(db.data.bank.sold.snack[wk] === 1, '(되돌림) 다시 1개 팔림');
+    const mm = tw.document.querySelector('.modal-bg'); if (mm) mm.remove();
+    click(tw, '#bseg [data-v="orders"]'); await tick(40);
+  }
   // 모둠점수 품목 → 승인하면 오늘 보너스 자동
   await tw.T.FB.update('', { ['bank/ledger/s04/t1']: { app: 'teacher', amt: 50, why: 'x', at: db.now, day: '2026-12-06', dn } });
   const sw4 = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/student.js'], db.client('stuUID4'));

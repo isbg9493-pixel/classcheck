@@ -49,6 +49,41 @@
     return ['bank/ledger/' + sid + '/' + BANK.newId(), e];
   }
 
+  /**
+   * 🧮 이번 기간(주·달·전체)에 팔린 개수를 장부에서 다시 센다 → {품목: 개수}
+   * 장부의 상점 줄(app 'shop', ref = 신청 번호) 가운데 환불(취소)되지 않은 것을, 승인한 날이 속한 기간으로 묶는다.
+   * 예전에는 '신청한 때의 기간'에만 더해서, 지난주에 신청한 것을 이번 주에 승인하거나 품목의 기간(매주↔매달↔없음)을 바꾸면
+   * 학생 화면 재고가 줄지 않았다(2026-12-10). 이제 이 값으로 bank/sold 를 맞춘다(T.soldSync).
+   */
+  function soldCount() {
+    const shop = B().shop || {}, orders = B().orders || {}, out = {};
+    Object.keys(B().ledger || {}).forEach((sid) => {
+      const L = B().ledger[sid] || {}, undone = {};
+      Object.values(L).forEach((e) => { if (e && e.app === 'teacher' && e.ref && /^(취소|환불):/.test(e.why || '')) undone[e.ref] = 1; });
+      Object.keys(L).forEach((id) => {
+        const e = L[id]; if (!e || e.app !== 'shop' || !e.ref || undone[id]) return;
+        const o = (orders[sid] || {})[e.ref], it = o && shop[o.item]; if (!it) return;
+        if (BANK.periodKey(it.period, new Date(e.at)) !== BANK.periodKey(it.period, new Date(T.FB.now()))) return;   // 지난 기간에 판 것 (장부 시각끼리 견줌)
+        out[o.item] = (out[o.item] || 0) + 1;
+      });
+    });
+    return out;
+  }
+  const usedNow = (id) => soldCount()[id] || 0;
+  let soldTimer = null;
+  T.soldSync = () => {   // 듣기가 섞여 오므로 1초 모았다가, 다른 것만 올림
+    clearTimeout(soldTimer);
+    soldTimer = setTimeout(() => {
+      if (!T.d.bank || T.bankDenied || !T.d.bank.shop) return;
+      const cnt = soldCount(), sold = B().sold || {}, up = {};
+      Object.keys(B().shop).forEach((id) => {
+        const k = BANK.periodKey(B().shop[id].period), want = cnt[id] || 0, have = Number((sold[id] || {})[k]) || 0;
+        if (want !== have) up['bank/sold/' + id + '/' + k] = want || null;
+      });
+      if (Object.keys(up).length) T.FB.update('', up).catch(() => {});
+    }, 1000);
+  };
+
   /* ---------- 학생 통장 ---------- */
   function acct(el) {
     const weekFrom = BANK.periodKey('week');
@@ -89,17 +124,21 @@
     };
   }
   function history(sid) {
-    const L = ledgerOf(sid), list = BANK.entries(L);
+    const L = ledgerOf(sid), list = BANK.entries(L), undone = {};
+    list.forEach((e) => { if (e.app === 'teacher' && e.ref && /^(취소|환불):/.test(e.why || '')) undone[e.ref] = 1; });   // 이미 되돌린 줄은 다시 못 누르게
     const m = T.modal('<h3>📒 ' + esc(T.name(sid)) + ' 장부 · 잔액 ' + BANK.balance(L) + ' MKL</h3>' +
       '<div style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>날짜</th><th>어디서</th><th>내용</th><th>MKL</th><th></th></tr></thead><tbody>' +
       (list.map((e) => '<tr><td>' + esc((e.day || '').slice(5)) + '</td><td>' + esc(BANK.appName(B().apps, e.app)) + '</td><td>' + esc(e.why) + '</td><td class="num ' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</td>' +
-        '<td>' + (e.app !== 'shop' && !/^취소:/.test(e.why) ? '<button class="btn sm ghost" data-x="' + e.id + '">취소</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">아직 기록이 없어요.</td></tr>') +
+        '<td>' + (undone[e.id] ? '<span class="small muted">취소됨</span>' : !/^(취소|환불):/.test(e.why) ? '<button class="btn sm ghost" data-x="' + e.id + '">' + (e.app === 'shop' ? '환불' : '취소') + '</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">아직 기록이 없어요.</td></tr>') +
       '</tbody></table></div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
     m.querySelectorAll('[data-x]').forEach((x) => (x.onclick = async () => {
       const e = L[x.dataset.x];
       if (!(await ask('"' + e.why + '" ' + (e.amt > 0 ? '+' : '') + e.amt + ' MKL 을 취소할까요?\n(지우지 않고 반대 기록을 더해요)', '취소하기'))) return;
-      const [p, v] = teacherEntry(sid, -e.amt, '취소: ' + e.why, 'teacher', x.dataset.x);
-      await T.upd('', { [p]: v }, '취소했어요.').catch(() => {}); m.close(); history(sid);
+      const shopBuy = e.app === 'shop';   // 🛒 구매 환불: MKL 을 돌려주고, 재고도 다시 채워짐(soldSync), 학생 화면엔 '돌려받았어요'
+      const [p, v] = teacherEntry(sid, -e.amt, (shopBuy ? '환불: ' : '취소: ') + e.why, 'teacher', x.dataset.x);
+      const up = { [p]: v };
+      if (shopBuy && e.ref && ((B().orders || {})[sid] || {})[e.ref]) up['bank/orders/' + sid + '/' + e.ref + '/state'] = 'no';
+      await T.upd('', up, shopBuy ? '환불했어요. 재고도 다시 채워져요.' : '취소했어요.').catch(() => {}); m.close(); history(sid);
     }));
   }
 
@@ -114,7 +153,7 @@
     const pk = Object.keys(perks).filter((s) => perks[s] && perks[s].seatPick).map((s) => esc(T.name(s)) + '(' + esc(perks[s].seatPick) + ')');
     el.innerHTML = '<div class="card"><h2>🛒 대기 중인 구매 신청</h2>' +
       (w.length ? '<table class="tbl"><thead><tr><th>신청</th><th>이름</th><th>품목</th><th>가격</th><th>잔액 → 승인 뒤</th><th>재고</th><th></th></tr></thead><tbody>' + w.map((o) => {
-        const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = Number(((sold[o.item] || {})[o.pk])) || 0;
+        const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = usedNow(o.item);
         const stockTxt = it.stock ? (it.stock - used) + '/' + it.stock : '∞';
         return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + '</td><td class="num">' + o.price + '</td>' +
           '<td class="num ' + (bal < o.price ? 'neg' : '') + '">' + bal + ' → ' + (bal - o.price) + '</td><td>' + stockTxt + '</td>' +
@@ -128,11 +167,11 @@
   async function approve(sid, oid) {
     const o = ((B().orders || {})[sid] || {})[oid]; if (!o || o.state !== 'wait') return;
     const it = (B().shop || {})[o.item] || {}, bal = BANK.balance(ledgerOf(sid));
-    const used = Number((((B().sold || {})[o.item]) || {})[o.pk]) || 0;
+    const used = usedNow(o.item);   // 지금 기간에 이미 승인한 개수 (장부에서 셈)
     if (bal < o.price && !(await ask(T.name(sid) + ' 잔액이 ' + bal + ' MKL 이라 모자라요(' + o.price + ').\n그래도 승인할까요? 잔액이 마이너스가 돼요.', '그래도 승인', true))) return;
     if (it.stock && used >= it.stock && !(await ask('이번 ' + (it.period === 'week' ? '주' : it.period === 'month' ? '달' : '') + ' 재고(' + it.stock + '개)를 다 썼어요. 그래도 승인할까요?', '그래도 승인', true))) return;
     const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name, 'shop', oid);
-    const up = { [p]: e, ['bank/orders/' + sid + '/' + oid + '/state']: 'ok', ['bank/sold/' + o.item + '/' + o.pk]: used + 1 };
+    const up = { [p]: e, ['bank/orders/' + sid + '/' + oid + '/state']: 'ok', ['bank/sold/' + o.item + '/' + BANK.periodKey(it.period)]: used + 1 };   // 승인하는 지금의 기간에 더함
     // 상점 효과
     if (it.effect === 'groupPoint') up['bonus/' + todayStr() + '/' + BANK.newId()] = { s: sid, pts: 1, why: '🛒 MKL 모둠점수', at: T.FB.now() };
     if (it.effect === 'seatPick') up['bank/perks/' + sid + '/seatPick'] = addMonth(monthKey(), 1);
@@ -142,10 +181,12 @@
   /* ---------- 상점 ---------- */
   function shop(el) {
     const list = BANK.shopList(B().shop);
+    const cnt = soldCount(), wait = {};   // 남은 재고 = 재고 − 이번 기간에 승인한 수, ⏳ = 아직 승인 안 한 신청
+    Object.values(B().orders || {}).forEach((os) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') wait[o.item] = (wait[o.item] || 0) + 1; }));
     el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🏪 MKL 상점</h2><button class="btn primary" id="add">＋ 품목 추가</button></div>' +
       '<p class="small muted">가격은 보통 학생이 한 주에 40~60 MKL 버는 것을 기준으로 정했어요. 지운 품목의 지난 구매 기록은 남아요.</p>' +
       '<div class="shop-grid">' + list.map((it, i) => '<div class="shop-card' + (it.on ? '' : ' off') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b>' +
-        '<div class="price">' + it.price + ' MKL</div><div class="small muted">' + (it.stock ? '재고 ' + it.stock + '개 · ' + esc(BANK.PERIODS[it.period]) : '재고 제한 없음') + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
+        '<div class="price">' + it.price + ' MKL</div><div class="small muted">' + (it.stock ? '<b class="' + (it.stock - (cnt[it.id] || 0) <= 0 ? 'neg' : '') + '">남은 ' + Math.max(0, it.stock - (cnt[it.id] || 0)) + ' / ' + it.stock + '개</b> · ' + esc(BANK.PERIODS[it.period]) + (wait[it.id] ? ' · ⏳ 신청 ' + wait[it.id] : '') : '재고 제한 없음' + (cnt[it.id] ? ' · 팔린 ' + cnt[it.id] : '')) + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
         '<div class="row"><button class="btn sm" data-l="' + i + '"' + (i ? '' : ' disabled') + '>◀</button><button class="btn sm" data-r="' + i + '"' + (i < list.length - 1 ? '' : ' disabled') + '>▶</button>' +
         '<button class="btn sm" data-e="' + it.id + '">수정</button><button class="btn sm ghost" data-t="' + it.id + '">' + (it.on ? '끄기' : '켜기') + '</button><button class="btn sm ghost" data-d="' + it.id + '">삭제</button></div></div>').join('') + '</div></div>';
     const move = (i, j) => { const a = list.slice(); [a[i], a[j]] = [a[j], a[i]]; const up = {}; a.forEach((x, k) => { up['bank/shop/' + x.id + '/order'] = k; }); T.upd('', up).catch(() => {}); };
