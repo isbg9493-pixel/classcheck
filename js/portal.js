@@ -5,6 +5,7 @@
  * 데이터는 모두 portal/ 아래 (CLAUDE.md §3-1). 여기에는 계산만 둔다:
  *   - 시간표: ttOf(tt, 날짜) → ['국어','수학', …]
  *   - 1인 1역: jobOf(sid, 명단, jobs, 날짜) → {jid, name, icon} | null   (돌아가기: 주마다 한 칸씩 / 고정: 선생님이 정한 대로)
+ *   - 일정 한꺼번에 올리기: parseEvents(표 글) — 날짜 글 읽기 parseDate, 아이콘 짐작
  *   - D-day: dday(날짜, 오늘) → 'D-3' | 'D-Day' | null(지남)
  *   - 급식 글 다듬기: cleanMeal(나이스 글) → 한 줄에 하나
  *   - 주(월요일) 구하기: mondayOf, addDays
@@ -84,9 +85,55 @@
     Object.values(cast || {}).forEach((v) => { if (r[v] != null) r[v]++; });
     return r;
   }
+  /* ---------- 📥 일정 한꺼번에 올리기 (엑셀·붙여넣기) ---------- */
+  const ICON_GUESS = [[/방학|개학/, '🏖️'], [/졸업|입학|종업|수료/, '🎓'], [/시험|평가|진단|받아쓰기|단원/, '📝'], [/체험|소풍|견학|수련|수학여행/, '🚌'], [/운동회|체육|스포츠|대회/, '🏃'], [/상담/, '💬'], [/학예|발표|공연|축제/, '🎭'], [/생일/, '🎂'], [/회의|다모임/, '🙋'], [/안전|대피|훈련/, '🦺'], [/독서|도서/, '📚'], [/급식|우유/, '🍚'], [/휴업|쉬는|공휴/, '😴']];
+  const guessIcon = (t) => { const h = ICON_GUESS.find((x) => x[0].test(t)); return h ? h[1] : '📌'; };
+  /** 날짜 글 → 'YYYY-MM-DD' | null. 2026-12-24 · 2026.12.24. · 2026/12/24 · 20261224 · 12/24 · 12.24 · 12월 24일 · 12/24/26(엑셀 기본) · '12/24~12/26'(시작 날)
+   *  해가 없으면 today 가 속한 학년도(3월~다음 해 2월) 안의 날짜로 본다 */
+  function parseDate(s, today) {
+    s = String(s == null ? '' : s).trim().split(/[~∼～]|\s-\s/)[0].replace(/\([^)]*\)/g, '').trim();
+    let y, m, d, x;
+    if ((x = /^(\d{4})(\d{2})(\d{2})$/.exec(s))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    else if ((x = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/.exec(s))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    else if ((x = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s))) { m = +x[1]; d = +x[2]; y = +x[3]; if (y < 100) y += 2000; }
+    else if ((x = /^(\d{1,2})\s*[-./월]\s*(\d{1,2})/.exec(s))) {
+      m = +x[1]; d = +x[2];
+      const t = toDate(today || ymd(new Date())), sy = t.getMonth() + 1 >= 3 ? t.getFullYear() : t.getFullYear() - 1;
+      y = m >= 3 ? sy : sy + 1;
+    } else return null;
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d && y >= 2000 && y <= 2100 ? ymd(dt) : null;
+  }
+  /**
+   * 표 글(탭·쉼표로 나눈 줄들) → [{date, title, icon, dd, line, err?}]
+   *  첫 줄이 머리글(날짜·일정…)이면 이름으로 열을 찾고, 아니면 1열 날짜 · 2열 일정 · 3열 아이콘 · 4열 D-day.
+   *  아이콘이 비면 일정 이름으로 짐작한다. D-day 열이 N·X·아니오·false·0 이면 학생 화면 D-day 에 안 보임.
+   */
+  function parseEvents(text, today) {
+    const rows = String(text || '').split(/\r?\n/).map((l) => l.replace(/\s+$/, '')).filter((l) => l.replace(/[\t,\s]/g, ''))
+      .map((l) => (l.indexOf('\t') >= 0 ? l.split('\t') : l.split(',')).map((c) => c.trim().replace(/^"(.*)"$/, '$1')));
+    if (!rows.length) return [];
+    const col = { date: 0, title: 1, icon: 2, dd: 3 };
+    const head = rows[0], isHead = !parseDate(head[0], today) && head.some((c) => /날짜|일자|언제|일정|행사|내용/.test(c));
+    if (isHead) {
+      const find = (re) => head.findIndex((c) => re.test(c));
+      const f = { date: find(/날짜|일자|언제|기간/), title: find(/일정|행사|내용|이름|제목/), icon: find(/아이콘|그림|이모지/), dd: find(/d-?day|디데이/i) };
+      Object.keys(f).forEach((k) => { col[k] = f[k]; });
+      if (col.date < 0) col.date = 0; if (col.title < 0) col.title = col.date === 0 ? 1 : 0;
+    }
+    return rows.slice(isHead ? 1 : 0).map((r, i) => {
+      const date = parseDate(r[col.date], today), title = String(r[col.title] || '').slice(0, 24);
+      const icon = col.icon >= 0 && r[col.icon] && !/^\d|^[A-Za-z가-힣]{3,}/.test(r[col.icon]) ? String(r[col.icon]).slice(0, 4) : guessIcon(title);
+      const e = { date, title, icon, dd: !(col.dd >= 0 && /^(n|no|x|아니오|아니요|false|0|안 ?함)$/i.test(String(r[col.dd] || '').trim())), line: i + 1 + (isHead ? 1 : 0) };
+      if (!date) e.err = '날짜를 읽지 못했어요 (' + String(r[col.date] || '빈칸').slice(0, 14) + ')'; else if (!title) e.err = '일정 이름이 없어요';
+      return e;
+    });
+  }
+  const evKey = (e) => e.date + '|' + String(e.title).replace(/\s/g, '');
+
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, jobList, jobOf, jobTable, dday, eventList, cleanMeal, tally, newId, WD };
+  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, jobList, jobOf, jobTable, dday, eventList, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

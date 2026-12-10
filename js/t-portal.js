@@ -243,12 +243,61 @@
   function calSec(el) {
     const all = PORTAL.eventList(D().events), next = all.filter((e) => e.date >= today()), past = all.filter((e) => e.date < today());
     const li = (e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(e.date)) + (PORTAL.dday(e.date, today()) ? ' · ' + PORTAL.dday(e.date, today()) : '') + (e.dd === false ? ' · D-day 표시 안 함' : '') + '</small></div><button class="btn sm ghost" data-ee="' + e.eid + '">✏️</button></li>';
-    el.innerHTML = '<div class="row between"><h3>다가오는 일정</h3><button class="btn sm primary" id="evAdd">＋ 일정</button></div>' +
+    el.innerHTML = '<div class="row between"><h3>다가오는 일정</h3><div class="row"><button class="btn sm" id="evUp">📥 엑셀로 올리기</button><button class="btn sm primary" id="evAdd">＋ 일정</button></div></div>' +
       (next.length ? '<ul class="pv-list">' + next.map(li).join('') + '</ul>' : '<p class="muted small">일정을 넣으면 학생 🏠 오늘 화면 맨 위에 D-day(가까운 3개)로 보여요. 예) 현장체험학습, 수행평가, 방학식</p>') +
       (past.length ? '<details><summary class="small">지난 일정 ' + past.length + '개</summary><ul class="pv-list done">' + past.reverse().map(li).join('') + '</ul><button class="btn sm ghost" id="evClean">지난 일정 모두 지우기</button></details>' : '');
-    $('evAdd').onclick = () => evEdit();
+    $('evAdd').onclick = () => evEdit(); $('evUp').onclick = evUpload;
     el.querySelectorAll('[data-ee]').forEach((b) => (b.onclick = () => evEdit(b.dataset.ee)));
     if ($('evClean')) $('evClean').onclick = async () => { if (await ask('지난 일정 ' + past.length + '개를 지울까요?', '지우기', true)) { const o = {}; past.forEach((e) => (o['portal/events/' + e.eid] = null)); up(o, '지웠어요.'); } };
+  }
+  /** 📥 일정 한꺼번에 올리기: 엑셀(.xlsx)·CSV 파일 또는 시트에서 복사해 붙여 넣기 → 미리보기(새 일정·이미 있음·오류) → 저장.
+   *  학사일정 표를 그대로 옮기라고 만든 것 — 날짜 글 모양은 PORTAL.parseDate 가 여러 가지로 읽는다 */
+  function evUpload() {
+    const m = T.modal('<h3>📥 일정 한꺼번에 올리기</h3><p class="small muted">엑셀·한셀 표에서 <b>날짜 · 일정</b> 두 열을 복사해 붙여 넣거나 파일을 골라요. (아이콘·D-day 열은 선택 — 아이콘을 비우면 이름을 보고 골라 줘요)<br>날짜는 2026-12-24 · 12/24 · 12월 24일 모두 돼요. <b>해를 안 쓰면 이번 학년도(3월~다음 해 2월)</b>로 봐요 — 다음 학년도 일정은 해까지 써 주세요.</p>' +
+      '<div class="row"><label class="btn sm">📁 파일 고르기<input type="file" id="evF" accept=".csv,.txt,.tsv,.xlsx,.xls" hidden></label><button class="btn sm ghost" id="evTpl">⬇️ 양식 내려받기</button></div>' +
+      '<textarea id="evTa" rows="7" style="width:100%;margin-top:8px" placeholder="12/24\t겨울방학식\n2027-01-04\t개학\n3월 2일\t입학식·시업식"></textarea>' +
+      '<div id="evPv" class="ev-pv"></div><div class="row end" style="margin-top:10px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="evSave" disabled>저장</button></div>', 'wide');
+    const ta = m.querySelector('#evTa'), pv = m.querySelector('#evPv'), sv = m.querySelector('#evSave');
+    let fresh = [];
+    const preview = () => {
+      const rows = PORTAL.parseEvents(ta.value, today());
+      const have = new Set(PORTAL.eventList(D().events).map(PORTAL.evKey)), seen = new Set();
+      fresh = [];
+      const tr = rows.map((e) => {
+        let st = '<span class="chip ok">새 일정</span>';
+        if (e.err) st = '<span class="chip bad">' + esc(e.err) + '</span>';
+        else if (have.has(PORTAL.evKey(e)) || seen.has(PORTAL.evKey(e))) st = '<span class="chip">이미 있음</span>';
+        else { fresh.push(e); seen.add(PORTAL.evKey(e)); }
+        return '<tr><td>' + (e.date ? esc(PORTAL.shortDay(e.date)) + ' <small class="muted">' + e.date.slice(0, 4) + '</small>' : '–') + '</td><td>' + esc(e.icon + ' ' + e.title) + '</td><td>' + (e.dd ? '' : '<small class="muted">D-day 안 보임</small>') + '</td><td>' + st + '</td></tr>';
+      }).join('');
+      const bad = rows.filter((e) => e.err).length;
+      pv.innerHTML = rows.length ? '<p class="small"><b>새 일정 ' + fresh.length + '개</b>' + (rows.length - fresh.length - bad ? ' · 이미 있음 ' + (rows.length - fresh.length - bad) + '개' : '') + (bad ? ' · <span class="warn-text">읽지 못한 줄 ' + bad + '개(저장에서 빠져요)</span>' : '') + '</p><div class="tbl-wrap ev-scroll"><table class="tbl">' + tr + '</table></div>' : '';
+      sv.disabled = !fresh.length; sv.textContent = fresh.length ? '새 일정 ' + fresh.length + '개 저장' : '저장';
+    };
+    ta.oninput = preview;
+    m.querySelector('#evF').onchange = async (ev) => {
+      const file = ev.target.files[0]; if (!file) return;
+      try {
+        if (/\.xlsx?$/i.test(file.name)) {
+          await T.loadXLSX();
+          // 날짜 칸을 '2026-12-24' 글로 읽는다(엑셀 기본 모양 12/24/26 도 parseDate 가 읽지만 해가 분명한 쪽이 안전)
+          const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true, dateNF: 'yyyy-mm-dd' });
+          ta.value = window.XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { FS: '\t', dateNF: 'yyyy-mm-dd' });
+        } else {
+          let txt = await file.text();
+          if (txt.indexOf('\ufffd') >= 0) txt = new TextDecoder('euc-kr').decode(await file.arrayBuffer());   // 옛 엑셀 CSV(한글 깨짐) 대비
+          ta.value = txt.replace(/^\ufeff/, '');
+        }
+        preview();
+      } catch (e) { console.warn(e); toast('파일을 읽지 못했어요. 표를 복사해서 붙여 넣어 보세요.', 4000); }
+      ev.target.value = '';
+    };
+    m.querySelector('#evTpl').onclick = () => download('학급일정_양식.csv', toCSV([['날짜', '일정', '아이콘(선택)', 'D-day(선택, N이면 안 보임)'], ['2026-12-24', '겨울방학식', '🏖️', ''], ['2027-01-04', '개학', '', ''], ['3월 2일', '시업식', '', 'N']]), 'text/csv;charset=utf-8');
+    sv.onclick = () => {
+      if (!fresh.length) return;
+      const o = {}; fresh.forEach((e) => { const v = { date: e.date, title: e.title, icon: e.icon }; if (!e.dd) v.dd = false; o['portal/events/' + PORTAL.newId()] = v; });
+      up(o, '📅 일정 ' + fresh.length + '개를 넣었어요.').then(() => m.close(), () => {});
+    };
   }
   function evEdit(eid) {
     const e = eid ? (D().events || {})[eid] : null;

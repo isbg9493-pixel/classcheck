@@ -1372,6 +1372,22 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.getElementById('eT').value = '수행평가'; tw.document.getElementById('eD').value = PT.addDays(day, 1); tw.document.getElementById('eS').click(); await tick(80);
     ok(Object.values(db.data.portal.events).some((e) => e.title === '수행평가') && tw.document.querySelectorAll('#p-portal .pv-list li').length === 2, '일정 더하기');
 
+    // 📥 일정 한꺼번에 올리기 (엑셀·붙여넣기)
+    const pd = (x) => PT.parseDate(x, '2026-12-11');
+    ok(pd('2026-12-24') === '2026-12-24' && pd('2026. 12. 24.') === '2026-12-24' && pd('20261224') === '2026-12-24' && pd('12/24') === '2026-12-24' && pd('1.5') === '2027-01-05' && pd('3월 2일(화)') === '2026-03-02' && pd('12/24/26') === '2026-12-24' && pd('12/24~12/26') === '2026-12-24' && pd('2/30') === null && pd('방학') === null, '날짜 글 읽기(여러 모양·해 없으면 학년도 안·없는 날 거절)');
+    const pe = PT.parseEvents('날짜\t일정\tD-day\n12/24\t겨울방학식\t\n2027-01-04\t개학\tN\n몰라\t이상한 줄\n1/8,수학 단원평가', '2026-12-11');
+    ok(pe.length === 4 && pe[0].icon === '🏖️' && pe[0].dd === true && pe[1].dd === false && pe[2].err && pe[3].date === '2027-01-08' && pe[3].icon === '📝' && pe[2].line === 4, '일정 표 읽기(머리글·아이콘 짐작·D-day 끄기·오류 줄·쉼표)');
+    const evN = Object.keys(db.data.portal.events).length;
+    tw.document.getElementById('evUp').click(); await tick(30);
+    const eta = tw.document.getElementById('evTa');
+    eta.value = PT.addDays(day, 1) + '\t수행평가\n' + PT.addDays(day, 20) + '\t겨울방학식\n' + PT.addDays(day, 20) + '\t겨울 방학식\n엉터리\t줄\n' + PT.addDays(day, 30) + '\t학급 다모임\t🎈\tN';
+    eta.dispatchEvent(new tw.Event('input')); await tick(30);
+    ok(/새 일정 2개/.test(tw.document.getElementById('evPv').textContent) && /이미 있음 2개/.test(tw.document.getElementById('evPv').textContent) && /읽지 못한 줄 1개/.test(tw.document.getElementById('evPv').textContent) && !tw.document.getElementById('evSave').disabled, '올리기 미리보기: 새 일정 2 · 이미 있음 2(있는 것·표 안 중복) · 오류 1');
+    tw.document.getElementById('evSave').click(); await tick(100);
+    const evs = Object.values(db.data.portal.events);
+    ok(evs.length === evN + 2 && evs.some((e) => e.title === '학급 다모임' && e.icon === '🎈' && e.dd === false) && evs.filter((e) => e.title === '수행평가').length === 1 && !tw.document.querySelector('.modal-bg'), '일정 저장(중복·오류 줄 빼고, 아이콘·D-day 끄기 반영)');
+    await tw.T.FB.update('', Object.fromEntries(Object.entries(db.data.portal.events).filter(([, e]) => e.title === '겨울방학식' || e.title === '학급 다모임').map(([k]) => ['portal/events/' + k, null]))); await tick(60);
+
     // 학생 둘 (비밀번호를 아직 안 정한 번호로)
     const free = tw.T.students().filter((x) => !(db.data.pins || {})[x.sid]);
     const A = free[0], B = free[1];

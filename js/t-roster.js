@@ -200,6 +200,7 @@
       m.close();
     };
   }
+  T.loadXLSX = () => loadXLSX();   // 📅 일정 올리기(t-portal.js)도 같이 쓴다
   function loadXLSX() {
     if (window.XLSX) return Promise.resolve();
     return new Promise((res, rej) => {

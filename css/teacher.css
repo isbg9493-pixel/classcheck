@@ -464,3 +464,6 @@ textarea#bmL{min-height:140px}
   .meal-day{min-height:0}
   .pv-list li{flex-direction:column}
 }
+
+.ev-pv{margin-top:8px}
+.ev-scroll{max-height:260px;overflow:auto}
