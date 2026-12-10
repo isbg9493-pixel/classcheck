@@ -1045,6 +1045,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const B = db.data.boards[hw], hd = B.date || today;
     const grp = tw.T.groups(hd.slice(0, 7)), gOf = Object.keys(grp).find((g) => grp[g].members.s01);
     const sc = () => tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[hd], hd, db.data.att, db.data.skip).find((r) => r.gid === gOf);
+    // 앞 시험(㉒ 출석부)이 모둠을 무작위로 골라 s01 을 그날 결석으로 남겼을 수 있다 → 결석이면 이미 빠져 있어 '한 칸 줄어듦'이 안 보임. 여기서는 출석으로 맞춰 놓고 본다.
+    if (((db.data.att || {})[hd] || {}).s01) { await tw.T.FB.update('', { ['att/' + hd + '/s01']: null }); await tick(60); }
     const before = sc();
     ok(await stuHas(sw, hw), '처음엔 학생 화면에 그 보드가 있음');
     tw.T.go('boards'); tw.T.openBoard(hw); await tick(80);
@@ -1128,6 +1130,138 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.querySelector('.modal.more-menu [data-mp="bank"]').click(); await tick(60);
     ok(tw.T.page === 'bank' && !tw.document.querySelector('.modal.more-menu'), '더보기 → MKL');
     tw.T.go('home'); await tick(40);
+  }
+
+  // ㉖ ✏️ 고치기·보관·지우기 뒤에 남아야 할 것 / 같이 사라져야 할 것 (2026-12-10 — '수정하면 정답이 지워짐' 같은 조용한 버그 막기)
+  console.log('㉖ 고치기·보관·지우기 뒤 기록');
+  {
+    const yes = async () => { const a = [...tw.document.querySelectorAll('.modal.small [data-v="1"]')].pop(); if (a) a.click(); await tick(100); };
+    const edit = async (bid, fn) => { tw.T.go('boards'); tw.T.openBoard(bid); await tick(60); click(tw, '#edit'); await tick(60); await fn(tw.document.querySelector('.modal')); click(tw, '.modal #ok'); await tick(120); };
+    const J = (v) => JSON.stringify(v == null ? null : v);
+    const act = Object.keys(db.data.roster).filter((k) => db.data.roster[k].active !== false).sort();
+    const [a1, a2, a3] = act;
+    const day0 = YMD(0);
+    // --- (가) 과제 보드: 제목·날짜만 고쳐도 체크·해당 없음·순서·마감·만든 때·링크·점수 빼기가 그대로 ---
+    await tw.T.FB.update('', {
+      'boards/zhw': { title: '독서록', kind: 'hw', emoji: '📘', done: '✅', sound: 'ding', daily: false, proof: 'none', type: '', date: day0, month: day0.slice(0, 7), memo: '두 쪽', closed: true, archived: false, created: 1234567, order: -77, noScore: true, links: { l1: { n: '예시', u: 'https://example.com/a' } } },
+      ['checks/zhw/' + a1]: { d: true, at: 5, by: 's' }, ['checks/zhw/' + a2]: { d: true, at: 6, by: 't' },
+      ['skip/zhw/' + a3]: true, ['proofs/zhw/' + a1]: { at: 5, memo: '했어요' },
+    }); await tick(80);
+    const c0 = J(db.data.checks.zhw), p0 = J(db.data.proofs.zhw);
+    await edit('zhw', (m) => { m.querySelector('#bt').value = '독서록(고침)'; });
+    const z = db.data.boards.zhw;
+    ok(z.title === '독서록(고침)' && J(db.data.checks.zhw) === c0 && J(db.data.proofs.zhw) === p0, '과제 보드 수정: 체크·증빙 기록 그대로');
+    ok(z.order === -77 && z.closed === true && z.created === 1234567 && z.noScore === true && z.archived === false, '과제 보드 수정: 순서·마감·만든 때·점수 빼기 그대로');
+    ok(db.data.skip.zhw && db.data.skip.zhw[a3] === true && z.links && z.links.l1.u === 'https://example.com/a' && z.date === day0, '과제 보드 수정: 해당 없는 학생·링크·검사 날짜 그대로');
+    // --- (나) 보관 ↔ 꺼내기: 기록·그날 점수 그대로 ---
+    await tw.T.FB.update('', { 'boards/zhw/noScore': null, 'boards/zhw/closed': false }); await tick(60);
+    const grp = tw.T.groups(day0.slice(0, 7));
+    const scAll = () => J(tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, (db.data.bonus || {})[day0], day0, db.data.att, db.data.skip).map((r) => [r.gid, r.got, r.max]));
+    const s0 = scAll();
+    tw.T.openBoard('zhw'); await tick(60); click(tw, '#arch'); await tick(100);
+    ok(db.data.boards.zhw.archived === true && J(db.data.checks.zhw) === c0 && scAll() === s0, '보관: 체크 기록·그날 모둠 점수 그대로');
+    await tw.T.FB.update('', { 'boards/zhw/archived': false }); await tick(60);
+    ok(scAll() === s0, '꺼내기: 점수 그대로');
+    // --- (다) 통신문: 항목 이름을 고치면 체크 유지, 항목을 지우면 그 항목 체크만 사라짐 ---
+    await tw.T.FB.update('', {
+      'boards/znt': { title: '동의서', kind: 'notice', emoji: '📄', done: '✅', sound: 'ding', daily: false, proof: 'none', type: '', date: day0, month: day0.slice(0, 7), memo: '', closed: false, archived: false, created: 1, order: -78, items: { i1: '참가 동의', i2: '사진 동의', i3: '급식 조사' } },
+      ['checks/znt/' + a1]: { i: { i1: true, i2: true, i3: true }, at: 5, by: 's' }, ['checks/znt/' + a2]: { i: { i2: true }, at: 6, by: 's' },
+    }); await tick(80);
+    await edit('znt', (m) => {
+      const ins = m.querySelectorAll('#items input');
+      ins[0].value = '참가 동의서'; ins[0].dispatchEvent(new tw.Event('input'));
+      ins[1].value = ''; ins[1].dispatchEvent(new tw.Event('input'));   // 둘째 항목 지움
+    });
+    const nt = db.data.boards.znt, nc = db.data.checks.znt || {};
+    ok(J(Object.keys(nt.items).sort()) === J(['i1', 'i3']) && nt.items.i1 === '참가 동의서', '통신문 수정: 고친 항목은 같은 키, 지운 항목만 빠짐');
+    ok(J(nc[a1].i) === J({ i1: true, i3: true }) && !(nc[a2] && nc[a2].i && nc[a2].i.i2), '통신문 수정: 남은 항목 체크는 그대로, 지운 항목 체크만 사라짐');
+    ok(tw.cellScore(nt, nc[a1]).got === 2 && tw.cellScore(nt, nc[a1]).max === 2, '통신문 수정 뒤 채운 칸 계산이 맞음 (2/2)');
+    // --- (라) 매일 보드: 제목을 고쳐도 날마다 기록 그대로 ---
+    await tw.T.FB.update('', {
+      'boards/zdy': { title: '물 마시기', kind: 'hw', emoji: '💧', done: '✅', sound: 'ding', daily: true, proof: 'none', type: '', date: day0, month: day0.slice(0, 7), memo: '', closed: false, archived: false, created: 2, order: -79 },
+      ['days/zdy/' + YMD(-1) + '/' + a1]: { d: true, at: 1, by: 's' }, ['days/zdy/' + day0 + '/' + a2]: { d: true, at: 2, by: 't' },
+    }); await tick(80);
+    const d0 = J(db.data.days.zdy);
+    await edit('zdy', (m) => { m.querySelector('#bt').value = '물 마시기!'; });
+    ok(db.data.boards.zdy.title === '물 마시기!' && db.data.boards.zdy.daily === true && J(db.data.days.zdy) === d0, '매일 보드 수정: 날마다 기록 그대로');
+    // --- (마) 예약 알림장: 고쳐도 예약 시각·'게시될 때 지난 알림장 보관'·정답 그대로 ---
+    const at = Date.now() + 3600000;
+    await tw.T.FB.update('', {
+      'boards/zmm': { title: '예약 알림장', kind: 'memo', emoji: '📢', done: '✅', sound: 'ding', daily: false, proof: 'none', type: '', date: YMD(1), month: YMD(1).slice(0, 7), memo: '내일 체육복', closed: false, archived: false, created: 3, order: -80, pubAt: at, archOld: true, quiz: { q1: { q: '내일 체육복을 입는다.', o: ['⭕ 맞아요', '❌ 아니에요'] } } },
+      'quizKey/zmm': { q1: 0 },
+    }); await tick(80);
+    await edit('zmm', (m) => { m.querySelector('#bt').value = '예약 알림장(고침)'; });
+    const zm = db.data.boards.zmm;
+    ok(zm.title === '예약 알림장(고침)' && Math.abs(zm.pubAt - at) < 60000 && zm.archOld === true, '예약 알림장 수정: 예약 시각·지난 알림장 보관 약속 그대로');
+    ok(J(db.data.quizKey.zmm) === J({ q1: 0 }) && zm.quiz.q1.q === '내일 체육복을 입는다.', '예약 알림장 수정: 문제·정답 그대로');
+    // --- (바) 지우기: 그 보드의 체크·증빙·해당 없음·퀴즈는 함께, 다른 보드와 이미 받은 MKL 장부는 그대로 ---
+    const led0 = J(db.data.bank && db.data.bank.ledger), other0 = J(db.data.checks.znt);
+    for (const bid of ['zhw', 'zmm']) { tw.T.openBoard(bid); await tick(60); click(tw, '#del'); await tick(40); await yes(); }
+    ok(!db.data.boards.zhw && !(db.data.checks || {}).zhw && !(db.data.proofs || {}).zhw && !(db.data.skip || {}).zhw, '보드 지우기: 체크·증빙·해당 없음도 함께');
+    ok(!db.data.boards.zmm && !(db.data.quizKey || {}).zmm, '알림장 지우기: 정답도 함께');
+    ok(J(db.data.checks.znt) === other0 && J(db.data.bank && db.data.bank.ledger) === led0, '보드 지우기: 다른 보드 기록·MKL 장부는 그대로');
+    await tw.T.FB.update('', { 'boards/znt': null, 'checks/znt': null, 'boards/zdy': null, 'days/zdy': null }); await tick(60);
+  }
+
+  // ㉗ 💰 상점 품목을 고치거나 지운 뒤 (재고·기간·가격·신청)
+  console.log('㉗ 상점 품목 수정·삭제 뒤');
+  {
+    const J = (v) => JSON.stringify(v == null ? null : v);
+    const sidB = Object.keys(db.data.roster).filter((k) => db.data.roster[k].active !== false).sort()[2];
+    const wk = tw.BANK.periodKey('week'), mo = tw.BANK.periodKey('month');
+    const led = (e) => Object.assign({ at: db.now, day: '2025-12-06', dn: Math.floor((db.now + 9 * 3600000) / 86400000) }, e);
+    await tw.T.FB.update('', {
+      'bank/shop/zpen': { icon: '✏️', name: '연필', price: 5, stock: 3, period: 'week', effect: '', order: 99, on: true },
+      ['bank/ledger/' + sidB + '/zt1']: led({ app: 'teacher', amt: 40, why: '시험' }),
+      ['bank/orders/' + sidB + '/zo1']: { item: 'zpen', name: '연필', price: 5, at: db.now, state: 'ok', pk: '2000-01-03' },   // 옛 기간키로 신청된 것
+      ['bank/ledger/' + sidB + '/zs1']: led({ app: 'shop', amt: -5, why: '✏️ 연필', ref: 'zo1' }),
+      ['bank/orders/' + sidB + '/zo2']: { item: 'zpen', name: '연필', price: 5, at: db.now, state: 'wait', pk: wk },
+    }); await tick(1300);
+    ok(((db.data.bank.sold || {}).zpen || {})[wk] === 1, '옛 기간키로 신청·승인된 구매도 이번 주 재고에서 빠짐');
+    // 기간을 매주 → 매달로 바꿈: 이번 달 칸으로 다시 셈
+    await tw.T.FB.update('', { 'bank/shop/zpen/period': 'month' }); await tick(1300);
+    ok(((db.data.bank.sold || {}).zpen || {})[mo] === 1, '품목 기간을 매달로 바꾸면 이번 달 칸에 다시 맞춤');
+    // 가격을 올린 뒤 승인: 신청할 때 값(5)으로 차감, 재고는 2개 팔림
+    await tw.T.FB.update('', { 'bank/shop/zpen/price': 9 }); await tick(60);
+    const bal0 = tw.BANK.balance(db.data.bank.ledger[sidB]);
+    tw.T.go('bank'); click(tw, '#bseg [data-v="orders"]'); await tick(80);
+    tw.document.querySelector('#bbody [data-ok="' + sidB + '|zo2"]').click(); await tick(1400);
+    ok(tw.BANK.balance(db.data.bank.ledger[sidB]) === bal0 - 5 && db.data.bank.orders[sidB].zo2.state === 'ok', '가격을 올린 뒤 승인: 신청할 때 값(5)만큼만 차감');
+    ok(db.data.bank.sold.zpen[mo] === 2, '승인 뒤 팔린 수 2');
+    click(tw, '#bseg [data-v="shop"]'); await tick(60);
+    ok(/남은 1 \/ 3개/.test(tw.document.querySelector('#bbody .shop-grid').textContent), '선생님 상점 카드: 남은 1 / 3개');
+    // 품목을 지워도 지난 구매 기록·잔액은 그대로
+    const L0 = J(db.data.bank.ledger[sidB]);
+    await tw.T.FB.update('', { 'bank/shop/zpen': null }); await tick(1300);
+    ok(J(db.data.bank.ledger[sidB]) === L0 && db.data.bank.orders[sidB].zo1.state === 'ok', '품목 삭제: 장부·구매 기록 그대로');
+    await tw.T.FB.update('', { ['bank/ledger/' + sidB + '/zt1']: null, ['bank/ledger/' + sidB + '/zs1']: null, ['bank/orders/' + sidB + '/zo1']: null, ['bank/orders/' + sidB + '/zo2']: null, 'bank/sold/zpen': null }); await tick(200);
+    Object.keys(db.data.bank.ledger[sidB] || {}).forEach(() => {});
+  }
+
+  // ㉘ 👥 명단을 다시 올린 뒤 (이름 고침·한 명 빠짐): 같은 번호 = 같은 학생, 기록은 남음
+  console.log('㉘ 명단 다시 올리기 뒤 기록');
+  {
+    const J = (v) => JSON.stringify(v == null ? null : v);
+    const R0 = db.data.roster, act = Object.keys(R0).filter((k) => R0[k].active !== false).sort((a, b) => R0[a].no - R0[b].no);
+    const keep = act.slice(0, -1), out = act[act.length - 1], ren = keep[1];
+    const pins0 = J(db.data.pins), chk0 = J(db.data.checks), days0 = J(db.data.days), led0 = J(db.data.bank && db.data.bank.ledger), grp0 = J((db.data.months[tw.T.M] || {}).groups), g0 = J(db.data.students);
+    tw.T.go('roster'); await tick(60);
+    click(tw, '#up'); await tick();
+    const ta = tw.document.getElementById('ta');
+    ta.value = '번호\t이름\n' + keep.map((sid) => R0[sid].no + '\t' + (sid === ren ? '새이름' : R0[sid].name)).join('\n');
+    ta.dispatchEvent(new tw.Event('input')); await tick();
+    click(tw, '.modal #ok'); await tick(150);
+    const R = db.data.roster;
+    ok(R[ren].name === '새이름' && R[ren].no === R0[ren].no && R[ren].active !== false, '이름만 고친 학생: 같은 번호·같은 학생');
+    ok(R[out] && R[out].active === false && R[out].name === R0[out].name, '목록에서 빠진 학생: 지우지 않고 전학 처리');
+    ok(J(db.data.pins) === pins0 && J(db.data.checks) === chk0 && J(db.data.days) === days0, '명단 다시 올리기: 비밀번호·체크 기록 그대로');
+    ok(J(db.data.bank && db.data.bank.ledger) === led0, '명단 다시 올리기: MKL 장부 그대로 (전학 간 학생 것도)');
+    ok(J((db.data.months[tw.T.M] || {}).groups) === grp0, '모둠 칸 없이 올리면 모둠은 그대로');
+    ok(J(db.data.students) === g0, '성별 칸 없이 올리면 성별은 그대로');
+    const grp = tw.T.groups(YMD(0).slice(0, 7));
+    const rows = tw.dayScores(db.data.boards, db.data.checks, db.data.days, grp, db.data.roster, {}, YMD(0), db.data.att, db.data.skip) || [];
+    ok(tw.T.students().every((x) => x.sid !== out) && rows.every((r) => (r.members || []).indexOf(R0[out].name) < 0), '전학 간 학생은 명단·모둠 점수에서 빠짐');
+    await tw.T.FB.update('', { ['roster/' + out + '/active']: true, ['roster/' + ren + '/name']: R0[ren].name }); await tick(80);
   }
 
   // 화면 사진용: DUMP=폴더 를 주면 교사·학생 화면을 HTML 로 남긴다 (스크립트 없이 CSS 만으로 다시 그려 봄)

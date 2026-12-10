@@ -603,6 +603,7 @@
         if (pubAt < Date.now() - 60000) return toast('지난 시각이에요. 지금 바로 올리려면 ⏰ 예약 게시를 꺼 주세요.');
         nb.pubAt = pubAt;
       }
+      if (!isNew && b.archOld && pubAt) nb.archOld = true;   // 예약 알림장을 고쳐도 '게시될 때 지난 알림장 보관' 약속은 그대로
       // 순서: 고칠 때는 그대로, 새 보드는 맨 앞
       if (b.order != null) nb.order = b.order;
       else if (isNew) nb.order = Math.min(0, ...Object.values(T.d.boards || {}).map((x) => (x.order == null ? 0 : x.order))) - 1;
