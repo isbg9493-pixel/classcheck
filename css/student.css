@@ -354,3 +354,30 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   body:has(.s-bnav) #tabs .tab,body:has(.s-bnav) #subtabs .tab{flex:0 1 auto;max-width:100%;min-height:40px;padding:6px 12px;font-size:14.5px}
   body:has(.s-bnav) #tabs .tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* ---------- 📌 게시판 · 💬 채팅 · 🤝 짝 매칭 (2026-12-11) ---------- */
+.post-list,.room-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:10px}
+.post-list li{border:1.5px solid var(--line);border-radius:16px;padding:12px 16px;background:#fff}
+.post-list li.pin{border-color:var(--pri)}
+.post-list li.new{box-shadow:0 0 0 3px var(--pri-soft)}
+.post-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.post-h b{font-size:18px}
+.post-h small{color:var(--sub);white-space:nowrap}
+.post-list p{white-space:pre-wrap;word-break:break-word;margin-top:6px}
+.room{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);text-align:left}
+.room i{font-style:normal;font-size:26px}
+.room span{flex:1;min-width:0;display:flex;flex-direction:column}
+.room span small{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room em{font-style:normal;color:var(--sub)}
+.room.new{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+.room.off{background:var(--paper2)}
+.room .cnt,.post-h .cnt{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--pri);color:#fff}
+.modal.chat{width:min(560px,100%)}
+.match-card{text-align:center;padding:10px 0 16px}
+.match-card b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(40px,12vw,72px);line-height:1.2;margin:6px 0 12px}
+.match-card .mates-line{font-size:20px}
+.todo.match{border-color:var(--pri)}
+@media (max-width:560px){
+  .chat-log{height:46dvh}
+  .mem-pick{grid-template-columns:repeat(3,1fr)}
+}

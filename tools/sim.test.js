@@ -109,7 +109,25 @@ function makeDB() {
       if (k[1] === 'suggest' && k.length === 4) return !!act(k[2]) && getAt(p) == null && !!v && typeof v.text === 'string' && v.text.length >= 1 && v.text.length <= 300 && typeof v.at === 'number' && v.re == null && v.seen == null && (v.kind == null || /^(class|agenda|me)$/.test(v.kind));
       if (k[1] === 'suggest' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/suggest/' + k[2] + '/' + k[3] + '/re') != null && v === true;
       if (k[1] === 'cast' && k.length === 4) return !!act(k[2]) && getAt('portal/votes/' + k[3] + '/open') === true && (v == null || (typeof v === 'string' && getAt('portal/votes/' + k[3] + '/opts/' + v) != null));
+      // 💬 채팅: 방 신청(내가 멤버인 wait 방 새로 만들기)·내 신청 취소 / 내 방 목록 / 마지막 글 시각
+      const my = (getAt('bind/' + uid) || {}).s, okMe = my && act(my);
+      const after = (q) => (nd ? nd(q) : getAt(q));
+      if (k[1] === 'chat' && k.length === 3) {
+        const old = getAt(p);
+        if (!okMe) return false;
+        if (old == null && v) return v.by === my && v.st === 'wait' && (v.m || {})[my] === true && v.lastAt == null && typeof v.name === 'string' && v.name.length >= 1 && v.name.length <= 20 && typeof v.at === 'number' && Object.keys(v.m).every((x) => !!getAt('roster/' + x) && v.m[x] === true);
+        return !!old && old.by === my && old.st === 'wait' && v == null;
+      }
+      if (k[1] === 'chat' && k.length === 4 && k[3] === 'lastAt') { const r = getAt('portal/chat/' + k[2]); return !!okMe && !!r && r.st === 'open' && (r.m || {})[my] === true && typeof v === 'number' && v <= db.now + 120000; }
+      if (k[1] === 'chatIdx' && k.length === 4) return !!act(k[2]) && ((v === true && (after('portal/chat/' + k[3]) || {}).by === k[2]) || (v == null && after('portal/chat/' + k[3]) == null));
       return false;
+    }
+    // 💬 채팅 글: 열린 방의 멤버가 자기 이름으로 새 글만(고치기·지우기·가리기 표시 못 함)
+    if (k[0] === 'chatmsg' && k.length === 3) {
+      const my = (getAt('bind/' + uid) || {}).s, r = getAt('portal/chat/' + k[1]);
+      if (!my || !me(my) || getAt('roster/' + my + '/active') === false || getAt(p) != null || !v || !r) return false;
+      if (Object.keys(v).some((x) => ['s', 't', 'at'].indexOf(x) < 0)) return false;
+      return v.s === my && r.st === 'open' && (r.m || {})[my] === true && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 300 && v.at > db.now - 120000 && v.at < db.now + 120000;
     }
     // MKL 은행 (database.rules.json bank 핵심)
     if (k[0] === 'bank') {
@@ -149,7 +167,10 @@ function makeDB() {
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
-    if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'pfile' && k.length >= 2) return true;
+    if (k[0] === 'portal' && ['matchw', 'chatIdx'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
+    if ((k[0] === 'portal' && k[1] === 'chat' && k[2]) || (k[0] === 'chatmsg' && k[1])) { const b = getAt('bind/' + uid) || {}, rid = k[0] === 'chatmsg' ? k[1] : k[2]; if (b.s && b.p === getAt('pins/' + b.s) && (getAt('portal/chat/' + rid + '/m') || {})[b.s] === true) return true; }
     if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
@@ -230,7 +251,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1551,11 +1572,174 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.querySelector('#p-portal [data-je="' + j1 + '"]').click(); await tick(30);
     tw.document.getElementById('jDel').click(); await confirmAsk(tw); await tick(80);
     ok(!db.data.portal.jobs.list[j1] && !(db.data.portal.jobs.fix || {})[A.sid], '역할을 지우면 그 역할의 고정 배정도 풀림');
+
+    // ㉝ 🎲 뽑기 · 🤝 짝 매칭 · 💬 채팅방 · 📌 게시판 (2026-12-11)
+    console.log('㉝ 발표자 뽑기 · 짝 매칭 · 채팅방 · 게시판');
+    {
+      const tday = tw.todayStr(), td = tw.document, q = (sel) => td.querySelector(sel), closeM = (w) => { const b = w.document.querySelector('.modal-bg [data-close]'); if (b) b.click(); };
+      await tw.T.FB.update('', { ['att/' + tday]: null }); await tick(60);   // 앞 시험이 남긴 오늘 결석(아무 학생)을 지우고 시작 — 시험할 학생이 결석이면 낱말을 못 받는다
+      const stAll = tw.T.students(), isAbs = (x) => tw.absentOn(db.data.att, x.sid, tday);
+      const X = stAll.find((x) => x.sid !== A.sid && x.sid !== B.sid && !isAbs(x)), pres0 = stAll.filter((x) => !isAbs(x)).length;   // 앞 시험이 남긴 결석이 있을 수 있어 지금 출석 수를 센다
+      const sSec = async (w, sct) => { click(w, '.tab[data-t="cls"]'); await tick(50); w.document.querySelector('.p-nav [data-s="' + sct + '"]').click(); await tick(50); };
+      // --- 🎲 발표자 뽑기 ---
+      tw.__fastPick = true; tw.localStorage.removeItem('cc_pick_' + tday);
+      tw.T.portalOpen('pick'); await tick(100);
+      ok(!!q('#p-portal #pkGo') && !!q('#p-portal #mtGo'), '🎲 뽑기 화면(발표자 뽑기 + 짝 매칭)');
+      q('#pkGo').click(); await tick(200);
+      ok(td.querySelectorAll('.modal-bg .pick-roll b.fin').length === 1, '뽑기: 한 명이 뽑힘');
+      closeM(tw); await tick(80);
+      const first = q('#p-portal .pick-res b').textContent;
+      q('#pkN [data-n="3"]').click(); await tick(80); q('#pkGo').click(); await tick(200);
+      const three = [...td.querySelectorAll('.modal-bg .pick-roll b.fin')].map((b) => b.textContent);
+      ok(three.length === 3 && new Set(three).size === 3 && three.indexOf(first) < 0, '3명 뽑기: 서로 다르고, 앞에서 뽑힌 학생은 빠짐');
+      closeM(tw); await tick(80);
+      ok(/4명 뽑힘/.test(q('#pkReset').textContent), '뽑힌 학생 수 기억');
+      await tw.T.FB.update('', { ['att/' + tday + '/' + X.sid]: { t: 'abs', r: 'sick', at: 1 } }); await tick(120);
+      ok(new RegExp('출석한 학생 ' + (pres0 - 1) + '명').test(q('#p-portal .pv').textContent) && new RegExp('결석 ' + (stAll.length - pres0 + 1) + '명').test(q('#p-portal .pv').textContent), '결석 학생은 뽑기에서 빠짐');
+      q('#pkReset').click(); await tick(80);
+      ok(!q('#pkReset') && !q('#p-portal .pick-res'), '[처음부터]');
+      // --- 🤝 짝 매칭 ---
+      q('#mtGo').click(); await tick(150);
+      const MW = () => db.data.portal.matchw || {};
+      const cnt = {}; Object.values(MW()).forEach((o) => (cnt[o.w] = (cnt[o.w] || 0) + 1));
+      ok(db.data.portal.match.at > 0 && Object.keys(MW()).length === pres0 - 1 && !MW()[X.sid] && Object.values(cnt).every((n) => n >= 2 && n <= 3), '짝 매칭 시작: 출석한 학생에게 낱말, 혼자 남는 학생 없음');
+      ok(!q('#p-portal .match-tbl') && /진행 중/.test(q('#p-portal .pv').textContent), '선생님 화면: 낱말은 가려 둠');
+      click(pa, '.tab[data-t="home"]'); await tick(80);
+      ok(pa.document.querySelector('#mtOpen') && txt(pa).indexOf(MW()[A.sid].w) >= 0, '학생 🏠 오늘: 내 낱말이 보임');
+      ok(await den(fa.get('portal/matchw/' + B.sid)) && await den(fa.get('portal/matchw')) && await den(fa.set('portal/matchw/' + A.sid, { w: '바꿈', at: 1 })), '규칙: 남의 낱말은 못 읽고, 내 낱말도 못 바꿈');
+      pa.document.querySelector('#mtOpen').click(); await tick(40);
+      ok(/같은 낱말을 가진 친구/.test(pa.document.querySelector('.match-card').textContent), '낱말 크게 보기(결과 공개 전)');
+      closeM(pa); await tick(40);
+      q('#mtRes').click(); await tick(150);
+      const myG = Object.values(db.data.portal.match.res).find((g) => g.m[A.sid]);
+      const mate = Object.keys(myG.m).find((x) => x !== A.sid);
+      ok(myG.w === MW()[A.sid].w && txt(pa).indexOf(db.data.roster[mate].name) >= 0 && !!q('#p-portal .match-tbl'), '📣 결과 공개 → 학생 화면에 내 짝 이름');
+      q('#mtEnd').click(); await confirmAsk(tw); await tick(120);
+      ok(!db.data.portal.match && !db.data.portal.matchw && !pa.document.querySelector('#mtOpen'), '끝내기 → 낱말이 사라짐');
+      await tw.T.FB.update('', { ['att/' + tday + '/' + X.sid]: null }); await tick(60);
+
+      // --- 💬 채팅방 ---
+      tw.T.portalOpen('chat'); await tick(100);
+      const mkRoom = async (name, sids) => {
+        q('#cAdd').click(); await tick(40);
+        td.querySelector('.modal-bg #cName').value = name;
+        sids.forEach((sid) => { const c = td.querySelector('.modal-bg .mem-pick input[value="' + sid + '"]'); c.checked = true; });
+        td.querySelector('.modal-bg #cSave').click(); await tick(120);
+        return Object.keys(db.data.portal.chat).find((k) => db.data.portal.chat[k].name === name);
+      };
+      q('#cAdd').click(); await tick(40); td.querySelector('.modal-bg #cName').value = '혼자 방'; td.querySelector('.modal-bg .mem-pick input[value="' + A.sid + '"]').checked = true; td.querySelector('.modal-bg #cSave').click(); await tick(60);
+      ok(!db.data.portal.chat && !!td.querySelector('.modal-bg'), '방 만들기: 멤버 한 명이면 안 만들어짐'); closeM(tw); await tick(40);
+      const r1 = await mkRoom('역사신문 모둠', [A.sid, B.sid]), r2 = await mkRoom('다른 모둠', [A.sid, X.sid]);
+      const CH = () => db.data.portal.chat;
+      ok(CH()[r1].st === 'open' && CH()[r1].by === 't' && db.data.portal.chatIdx[A.sid][r1] === true && db.data.portal.chatIdx[B.sid][r1] === true && !db.data.portal.chatIdx[B.sid][r2], '선생님이 방 열기 → 멤버에게만 방이 생김');
+      await sSec(pa, 'chat'); await sSec(pb, 'chat');
+      ok(pa.document.querySelectorAll('[data-room]').length === 2 && pb.document.querySelectorAll('[data-room]').length === 1 && /선생님이 모든 방의 대화를 볼 수 있어요/.test(txt(pb)), '학생: 내 방만 보임 + "선생님이 볼 수 있어요" 안내');
+      pa.document.querySelector('[data-room="' + r1 + '"]').click(); await tick(60);
+      const say = async (w, t) => { w.document.querySelector('.modal-bg #chTxt').value = t; w.document.querySelector('.modal-bg #chSend').click(); await tick(80); };
+      await say(pa, '자료 내가 찾을게');
+      const M1 = () => Object.values((db.data.chatmsg || {})[r1] || {});
+      ok(M1().length === 1 && M1()[0].s === A.sid && M1()[0].t === '자료 내가 찾을게' && CH()[r1].lastAt === M1()[0].at && pa.document.querySelectorAll('.modal-bg .msg.me').length === 1, '글 보내기 → 내 말풍선 + 마지막 글 시각');
+      await sSec(pb, 'chat');
+      ok(!!pb.document.querySelector('.room.new[data-room="' + r1 + '"]') && /\d/.test((pb.document.querySelector('.tab[data-t="cls"] .cnt') || {}).textContent || ''), '다른 멤버 화면: 새 글 표시(방·탭 숫자)');
+      pb.document.querySelector('[data-room="' + r1 + '"]').click(); await tick(60);
+      ok(pb.document.querySelectorAll('.modal-bg .msg').length === 1 && pb.document.querySelector('.modal-bg .msg b').textContent === A.name, '받는 쪽: 실명으로 보임');
+      await say(pb, '좋아!'); closeM(pb); await tick(60);
+      ok(M1().length === 2 && !pb.document.querySelector('.room.new'), '답장 · 읽으면 새 글 표시 사라짐');
+      const mid1 = Object.keys(db.data.chatmsg[r1])[0], now1 = db.now;
+      ok(await den(fb2.get('chatmsg/' + r2)) && await den(fb2.get('portal/chat/' + r2)) && await den(fb2.get('portal/chat')) && await den(fb2.update('', { ['chatmsg/' + r2 + '/zz1']: { s: B.sid, t: '몰래', at: now1 }, ['portal/chat/' + r2 + '/lastAt']: now1 })), '규칙: 멤버가 아닌 방은 못 읽고 못 씀');
+      ok(await den(fa.set('chatmsg/' + r1 + '/' + mid1, { s: A.sid, t: '고친 글', at: now1 })) && await den(fa.remove('chatmsg/' + r1 + '/' + mid1)) && await den(fa.set('chatmsg/' + r1 + '/zz2', { s: B.sid, t: '남인 척', at: now1 })) && await den(fa.set('chatmsg/' + r1 + '/zz3', { s: A.sid, t: '가림', at: now1, hid: true })) && await den(fa.set('chatmsg/' + r1 + '/zz4', { s: A.sid, t: 'x'.repeat(301), at: now1 })), '규칙: 글 고치기·지우기·남인 척·가림 표시·너무 긴 글 거절');
+      ok(await den(fa.set('portal/chat/' + r1 + '/st', 'closed')) && await den(fa.set('portal/chat/' + r1 + '/m/' + X.sid, true)) && await den(fa.set('portal/chatIdx/' + B.sid + '/' + r2, true)) && await den(fb2.set('portal/chatIdx/' + B.sid + '/' + r2, true)), '규칙: 방 닫기·멤버 넣기·방 목록 지어내기 거절');
+      // 선생님 들여다보기 · 선생님으로 말하기 · 가리기
+      q('#p-portal [data-cv="' + r1 + '"]').click(); await tick(80);
+      ok(td.querySelectorAll('.modal-bg .chat-log .msg').length === 2 && /보이지 않아요/.test(td.querySelector('.modal-bg').textContent), '👻 들여다보기: 선생님이 모든 글을 봄');
+      td.querySelector('.modal-bg #cTxt').value = '잘하고 있어요'; td.querySelector('.modal-bg #cSend').click(); await tick(80);
+      ok(M1().some((x) => x.s === 't' && x.t === '잘하고 있어요') && pa.document.querySelectorAll('.modal-bg .msg.tch').length === 1, '선생님으로 말하기 → 학생 창에 바로');
+      td.querySelector('.modal-bg [data-hid="' + mid1 + '"]').click(); await tick(80);
+      ok(db.data.chatmsg[r1][mid1].hid === true && /선생님이 가린 글/.test(pa.document.querySelector('.modal-bg .msg.hid').textContent) && pa.document.querySelector('.modal-bg .msg.hid').textContent.indexOf('자료 내가') < 0 && db.data.chatmsg[r1][mid1].t === '자료 내가 찾을게', '가리기: 학생에게는 안 보이고 기록은 남음');
+      closeM(tw); await tick(60);
+      ok(db.subs.filter((x) => x.p === 'chatmsg/' + r1).length === 1, '창을 닫으면 그 방 듣기를 끔(선생님 창)');
+      closeM(pa); await tick(60);
+      q('#p-portal [data-ccl="' + r1 + '"]').click(); await tick(100);
+      ok(CH()[r1].st === 'closed' && await den(fa.update('', { ['chatmsg/' + r1 + '/zz5']: { s: A.sid, t: '닫힌 뒤', at: db.now }, ['portal/chat/' + r1 + '/lastAt']: db.now })), '방 닫기 → 학생은 더 못 씀');
+      pa.document.querySelector('[data-room="' + r1 + '"]').click(); await tick(60);
+      ok(!pa.document.querySelector('.modal-bg #chTxt') && pa.document.querySelectorAll('.modal-bg .msg').length === 3, '닫힌 방: 읽기만'); closeM(pa); await tick(40);
+      // 학생 신청 → 승인 / 거절
+      const reqRoom = async (w, name, sid) => { w.document.querySelector('#chNew').click(); await tick(40); w.document.querySelector('.modal-bg #chName').value = name; w.document.querySelector('.modal-bg .mem-pick input[value="' + sid + '"]').checked = true; w.document.querySelector('.modal-bg #chAsk').click(); await tick(100); return Object.keys(CH()).find((k) => CH()[k].name === name); };
+      await sSec(pb, 'chat');
+      const r3 = await reqRoom(pb, '과학 발표', A.sid);
+      ok(CH()[r3].st === 'wait' && CH()[r3].by === B.sid && CH()[r3].m[A.sid] && db.data.portal.chatIdx[B.sid][r3] && !db.data.portal.chatIdx[A.sid][r3], '학생 방 신청 → 승인 전에는 신청한 학생에게만 보임');
+      ok(await den(fb2.set('portal/chat/zzr', { name: '몰래 방', m: { [B.sid]: true, [A.sid]: true }, st: 'open', by: B.sid, at: 1 })) && await den(fb2.set('portal/chat/zzq', { name: '남 이름', m: { [B.sid]: true }, st: 'wait', by: A.sid, at: 1 })) && await den(fb2.update('', { ['chatmsg/' + r3 + '/zz6']: { s: B.sid, t: '승인 전', at: db.now } })), '규칙: 승인 없이 열린 방 만들기·남 이름으로 신청·승인 전 글쓰기 거절');
+      pb.document.querySelector('#chNew').click(); await tick(40);
+      ok(!pb.document.querySelector('.modal-bg'), '기다리는 신청이 있으면 또 신청 못 함');
+      await tick(60);
+      ok(tw.T.portalCount().chat === 1 && !!q('#p-portal [data-cok="' + r3 + '"]'), '선생님: 승인을 기다리는 방 알림');
+      q('#p-portal [data-cok="' + r3 + '"]').click(); await tick(120);
+      ok(CH()[r3].st === 'open' && db.data.portal.chatIdx[A.sid][r3] === true, '승인 → 멤버 모두에게 방이 열림');
+      await sSec(pa, 'chat');
+      ok(!!pa.document.querySelector('[data-room="' + r3 + '"]'), '초대받은 학생 화면에 방이 보임');
+      const r4 = await reqRoom(pb, '거절될 방', A.sid);
+      q('#p-portal [data-cno="' + r4 + '"]').click(); await confirmAsk(tw); await tick(100);
+      ok(!CH()[r4] && !db.data.portal.chatIdx[B.sid][r4], '거절 → 방과 목록에서 사라짐');
+      const r5 = await reqRoom(pb, '취소할 방', A.sid);
+      await sSec(pb, 'chat'); pb.document.querySelector('[data-room="' + r5 + '"]').click(); await tick(50); pb.document.querySelector('.modal-bg #chCancel').click(); await tick(100);
+      ok(!CH()[r5] && !(db.data.portal.chatIdx[B.sid] || {})[r5], '학생이 신청 취소');
+      // 멤버 고치기 · 지우기
+      q('#p-portal [data-cmem="' + r3 + '"]').click(); await tick(40);
+      td.querySelector('.modal-bg .mem-pick input[value="' + A.sid + '"]').checked = false; td.querySelector('.modal-bg .mem-pick input[value="' + X.sid + '"]').checked = true; td.querySelector('.modal-bg #cSave').click(); await tick(120);
+      ok(!CH()[r3].m[A.sid] && CH()[r3].m[X.sid] && !db.data.portal.chatIdx[A.sid][r3] && db.data.portal.chatIdx[X.sid][r3] === true && await den(fa.get('chatmsg/' + r3)), '멤버 고치기 → 빠진 학생은 방을 못 봄');
+      q('#p-portal [data-cx="' + r1 + '"]').click(); await confirmAsk(tw); await tick(120);
+      ok(!CH()[r1] && !(db.data.chatmsg || {})[r1] && !db.data.portal.chatIdx[A.sid][r1], '방 지우기 → 대화·목록도 함께');
+
+      // --- 📌 게시판 ---
+      tw.T.portalOpen('notice'); await tick(100);
+      const NT = () => db.data.portal.notice || {};
+      const putFiles = async (files) => { const inp = td.querySelector('.modal-bg #nF'); Object.defineProperty(inp, 'files', { value: files, configurable: true }); inp.dispatchEvent(new tw.Event('change')); await tick(150); };
+      q('#nAdd').click(); await tick(40);
+      td.querySelector('.modal-bg #nT').value = '현장체험학습 안내'; td.querySelector('.modal-bg #nX').value = '도시락과 물을 챙겨요.';
+      td.querySelector('.modal-bg .nLn').value = '신청서'; td.querySelector('.modal-bg .nLu').value = 'forms.gle/abc';
+      await putFiles([new tw.File(['안내문 내용'], '안내문.txt', { type: 'text/plain' }), new tw.File([new Uint8Array(1100000)], '큰파일.pdf', { type: 'application/pdf' })]);
+      ok(td.querySelectorAll('.modal-bg #nFiles .chip').length === 1, '파일 붙이기: 1MB 넘는 파일은 빠짐');
+      td.querySelector('.modal-bg #nPin').checked = true; td.querySelector('.modal-bg #nS').click(); await tick(200);
+      const nid = Object.keys(NT())[0], N0 = NT()[nid];
+      ok(N0 && N0.title === '현장체험학습 안내' && N0.pin === true && N0.links.l1.u === 'https://forms.gle/abc' && N0.files.f1.n === '안내문.txt' && /^data:text\/plain/.test(db.data.pfile[nid].f1) && !td.querySelector('.modal-bg'), '글 올리기: 제목·내용·링크(주소 다듬기)·파일·고정');
+      q('#nAdd').click(); await tick(40); td.querySelector('.modal-bg #nT').value = '나쁜 링크'; td.querySelector('.modal-bg .nLu').value = 'javascript:alert(1)'; td.querySelector('.modal-bg #nS').click(); await tick(80);
+      ok(Object.keys(NT()).length === 1 && !!td.querySelector('.modal-bg'), '이상한 주소는 저장 안 됨'); closeM(tw); await tick(40);
+      click(pb, '.tab[data-t="home"]'); await tick(80);
+      ok(/새 공지: 현장체험학습 안내/.test(txt(pb)), '학생 🏠 오늘: 새 공지 알림');
+      await sSec(pb, 'notice');
+      const pl = pb.document.querySelector('.post-list li');
+      ok(pl && /도시락과 물/.test(pl.textContent) && pl.querySelector('a[href="https://forms.gle/abc"][target="_blank"]') && pl.querySelector('[data-nf="' + nid + '/f1"]'), '학생 게시판: 글·링크 단추·파일 단추');
+      ok(await fb2.get('pfile/' + nid + '/f1').then((d) => /^data:text\/plain/.test(d)) && await den(fb2.set('portal/notice/zz', { title: '가짜 공지', at: 1 })) && await den(fb2.set('pfile/' + nid + '/f1', 'data:,x')) && await den(fb2.remove('portal/notice/' + nid)), '규칙: 학생은 파일을 읽기만, 글·파일 쓰기·지우기 거절');
+      q('#p-portal [data-ne="' + nid + '"]').click(); await tick(40);
+      td.querySelector('.modal-bg [data-fk="0"]').click(); await tick(20); td.querySelector('.modal-bg #nT').value = '현장체험학습 안내(수정)';
+      await putFiles([new tw.File(['새 파일'], '준비물.txt', { type: 'text/plain' })]);
+      td.querySelector('.modal-bg #nS').click(); await tick(200);
+      ok(NT()[nid].title === '현장체험학습 안내(수정)' && NT()[nid].at === N0.at && NT()[nid].files.f1.n === '준비물.txt' && Object.keys(db.data.pfile[nid]).length === 1 && /새 파일|data:text/.test(db.data.pfile[nid].f1) && NT()[nid].links.l1.u === 'https://forms.gle/abc', '고치기: 파일 바꾸기·링크와 올린 날짜 유지');
+      q('#p-portal [data-nx="' + nid + '"]').click(); await confirmAsk(tw); await tick(120);
+      ok(!NT()[nid] && !(db.data.pfile || {})[nid], '글 지우기 → 파일도 함께');
+    }
     if (process.env.DUMP) {
       const dir = process.env.DUMP, save = (w, name) => fs.writeFileSync(path.join(dir, name + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));
       await tw.T.FB.update('', { 'portal/jobs/cfg/mode': 'rot', 'portal/votes/v9': { title: '학급 티셔츠 색', opts: { o1: '하늘색', o2: '노랑', o3: '초록' }, open: true, at: tw.T.FB.now() }, 'portal/votes/v8': { title: '학급 놀이', opts: { o1: '피구', o2: '보드게임' }, open: false, res: { o1: 12, o2: 6 }, at: 5 } }); await tick(100);
       click(pa, '.tab[data-t="home"]'); await tick(60); save(pa, 'sp-home');
       click(pb, '.tab[data-t="home"]'); await tick(60); save(pb, 'sp-home-b');
+      { // 📌 게시판 · 💬 채팅 · 🤝 짝 매칭 화면용 자료
+        const rid = Object.keys(db.data.portal.chat || {}).find((k) => db.data.portal.chat[k].m[B.sid] && db.data.portal.chat[k].st === 'open'), n0 = tw.T.FB.now();
+        const o = { 'portal/notice/n1': { title: '현장체험학습 안내', text: '12월 18일(금) 통영 옻칠미술관에 가요.\n도시락과 물, 편한 신발을 준비해요.', at: n0, pin: true, links: { l1: { n: '신청서', u: 'https://forms.gle/abc' } }, files: { f1: { n: '안내문.pdf', size: 420000 }, f2: { n: '지도.jpg', size: 180000, img: true } } },
+          'portal/notice/n2': { title: '학급 문고 반납', text: '빌려 간 책은 이번 주 금요일까지 돌려줘요.', at: n0 - 5 } };
+        if (rid) { ['자료 내가 찾을게', '그럼 나는 그림 그릴게!', '발표는 누가 해?'].forEach((t, i) => (o['chatmsg/' + rid + '/d' + i] = { s: i === 1 ? B.sid : Object.keys(db.data.portal.chat[rid].m).find((x) => x !== B.sid), t, at: n0 + i })); o['chatmsg/' + rid + '/d9'] = { s: 't', t: '역할을 잘 나눴네요 👍', at: n0 + 9 }; o['portal/chat/' + rid + '/lastAt'] = n0 + 9; }
+        await tw.T.FB.update('', o); await tick(80);
+        tw.T.portalOpen('pick'); await tick(80); tw.document.querySelector('#mtGo').click(); await tick(120);
+        click(pb, '.tab[data-t="home"]'); await tick(80); save(pb, 'sp-home-new');
+        for (const sct of ['notice', 'chat']) { click(pb, '.tab[data-t="cls"]'); await tick(40); pb.document.querySelector('.p-nav [data-s="' + sct + '"]').click(); await tick(60); save(pb, 'sp-' + sct); }
+        if (rid) { pb.document.querySelector('[data-room="' + rid + '"]').click(); await tick(80); save(pb, 'sp-chatroom'); pb.document.querySelector('.modal-bg [data-close]').click(); await tick(40); }
+        click(pb, '.tab[data-t="home"]'); await tick(60); pb.document.querySelector('#mtOpen').click(); await tick(40); save(pb, 'sp-match'); pb.document.querySelector('.modal-bg [data-close]').click(); await tick(40);
+        tw.document.querySelector('#mtShow').click(); await tick(80);
+        for (const sct of ['pick', 'chat', 'notice']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
+        if (rid) { tw.T.portalOpen('chat'); await tick(80); tw.document.querySelector('#p-portal [data-cv="' + rid + '"]').click(); await tick(80); save(tw, 'tp-chatroom'); tw.document.querySelector('.modal-bg [data-close]').click(); await tick(40); }
+        tw.T.portalOpen('notice'); await tick(60); tw.document.querySelector('#nAdd').click(); await tick(40); save(tw, 'tp-noticeedit'); tw.document.querySelector('.modal-bg [data-close]').click(); await tick(40);
+        await tw.T.FB.update('', { 'portal/match': null, 'portal/matchw': null }); await tick(60);
+      }
       for (const sct of ['jobs', 'praise', 'cal', 'box', 'vote']) { click(pb, '.tab[data-t="cls"]'); await tick(40); pb.document.querySelector('.p-nav [data-s="' + sct + '"]').click(); await tick(40); save(pb, 'sp-' + sct); }
       click(pb, '.tab[data-t="me"]'); await tick(60); save(pb, 'sp-me');
       for (const sct of ['tt', 'jobs', 'praise', 'cal', 'box', 'vote']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
@@ -1566,6 +1750,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   console.log('㉛ 칠판 모드 (전자칠판에서 직접 체크)');
   {
     const d = tw.document, day = tw.todayStr(), K = () => d.getElementById('kiosk');
+    await tw.T.FB.update('', { ['att/' + day]: null }); await tick(60);   // 앞 시험이 남긴 오늘 결석을 지우고 시작(남은 결석이 세 번째 학생이면 '출석한 학생 칸' 검사가 가끔 틀렸다)
     const st = tw.T.students(), A = st[0], B = st[1];
     await tw.T.FB.update('', {
       'boards/kHw': { title: '칠판 과제', kind: 'hw', emoji: '📝', done: '💯', sound: 'ding', date: day, month: day.slice(0, 7), order: -50, created: 1, proof: 'req' },

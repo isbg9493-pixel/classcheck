@@ -443,11 +443,67 @@
             ".validate": "newData.isString() && root.child('portal/votes/' + $vid + '/opts/' + newData.val()).exists()"
           }
         }
+      },
+      "notice": {
+        ".read": "auth != null"
+      },
+      "match": {
+        ".read": "auth != null"
+      },
+      "matchw": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false"
+        }
+      },
+      "chatIdx": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$rid": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && ((newData.val() === true && newData.parent().parent().parent().child('chat/' + $rid + '/by').val() === $sid) || (!newData.exists() && !newData.parent().parent().parent().child('chat/' + $rid).exists()))"
+          }
+        }
+      },
+      "chat": {
+        "$rid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && data.child('m/' + root.child('bind/' + auth.uid + '/s').val()).exists()",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && ((!data.exists() && newData.child('by').val() === root.child('bind/' + auth.uid + '/s').val() && newData.child('st').val() === 'wait' && newData.child('m/' + root.child('bind/' + auth.uid + '/s').val()).val() === true && !newData.child('lastAt').exists()) || (data.child('by').val() === root.child('bind/' + auth.uid + '/s').val() && data.child('st').val() === 'wait' && !newData.exists()))",
+          ".validate": "newData.hasChildren(['name', 'm', 'st', 'by', 'at']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20 && newData.child('st').val().matches(/^(wait|open|closed)$/) && newData.child('at').isNumber()",
+          "m": {
+            "$sid": {
+              ".validate": "root.child('roster/' + $sid).exists() && newData.val() === true"
+            }
+          },
+          "lastAt": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && data.parent().child('st').val() === 'open' && data.parent().child('m/' + root.child('bind/' + auth.uid + '/s').val()).exists()",
+            ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+          }
+        }
       }
     },
     "tsecret": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
+    },
+    "chatmsg": {
+      "$rid": {
+        ".read": "(auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && root.child('portal/chat/' + $rid + '/m/' + root.child('bind/' + auth.uid + '/s').val()).exists())",
+        "$mid": {
+          ".write": "(auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && !data.exists() && newData.child('s').val() === root.child('bind/' + auth.uid + '/s').val() && !newData.child('hid').exists() && root.child('portal/chat/' + $rid + '/st').val() === 'open' && root.child('portal/chat/' + $rid + '/m/' + root.child('bind/' + auth.uid + '/s').val()).exists())",
+          ".validate": "newData.hasChildren(['s', 't', 'at']) && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 300 && newData.child('at').isNumber() && (data.exists() || (newData.child('at').val() > now - 120000 && newData.child('at').val() < now + 120000))",
+          "$o": {
+            ".validate": "$o.matches(/^(s|t|at|hid)$/)"
+          }
+        }
+      }
+    },
+    "pfile": {
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+        "$k": {
+          ".validate": "$k.matches(/^f[1-3]$/) && newData.isString() && newData.val().length <= 1500000"
+        }
+      }
     }
   }
 }

@@ -17,6 +17,7 @@
   const D = () => T.d.portal || {};
   const today = () => todayStr();
   const SEC = [['tt', '🗓️ 시간표·급식'], ['jobs', '🧹 1인 1역'], ['praise', '💌 칭찬'], ['cal', '📅 달력'], ['box', '📮 건의함'], ['vote', '🗳️ 투표']];
+  const X = () => T.portalX || { secs: [], render: {} };   // 🎲 뽑기 · 💬 채팅방 · 📌 게시판 (t-tools.js — 못 불러와도 나머지는 그대로)
   let sec = 'tt', week = null, calM = null, calView = store.get('pcal', 'cal');   // calView: 달력 | 목록   // week = 급식을 보는 주의 월요일
   const up = (obj, msg) => { const p = T.upd('', obj, msg); p.catch(() => {}); return p; };   // 그냥 부른 곳에서 실패해도(안내는 T.upd 가 함) 오류로 남지 않게
   const WD5 = ['월', '화', '수', '목', '금'];
@@ -25,18 +26,19 @@
   const praiseWait = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).filter((p) => p.st !== 'sent').sort((a, b) => a.at - b.at);
   const suggAll = () => { const out = []; Object.entries(D().suggest || {}).forEach(([sid, o]) => Object.entries(o || {}).forEach(([id, s]) => out.push(Object.assign({ sid, id }, s)))); return out.sort((a, b) => b.at - a.at); };
   /** praise = 아직 안 본 칭찬(이 기기에서 💌 칭찬을 마지막으로 연 뒤에 온 것 + 예전 방식으로 기다리는 것) */
-  T.portalCount = () => { const seen = store.get('pr_seen', 0); return { praise: Object.values(D().praise || {}).filter((p) => p && (p.st !== 'sent' || p.at > seen)).length, box: suggAll().filter((s) => !s.re).length }; };
+  T.portalCount = () => { const seen = store.get('pr_seen', 0); return { praise: Object.values(D().praise || {}).filter((p) => p && (p.st !== 'sent' || p.at > seen)).length, box: suggAll().filter((s) => !s.re).length, chat: T.chatWait ? T.chatWait() : 0 }; };
   T.portalOpen = (s) => { sec = s; T.go('portal'); };
 
   T.pages.portal = {
     render(el) {
-      const c = T.portalCount(), nb = { praise: c.praise, box: c.box };
+      const c = T.portalCount(), nb = { praise: c.praise, box: c.box, chat: c.chat };
+      const SECS = SEC.concat(X().secs);
       el.innerHTML = '<div class="page-head"><h2>🏫 학급</h2><p class="muted small">학생 화면의 🏠 오늘 · 🏫 우리 반에 보이는 것들이에요.</p></div>' +
         (T.portalDenied ? '<p class="warn-text">⚠️ 학급 포털을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)</p>' : '') +
-        '<div class="seg" id="pvSeg">' + SEC.map((s) => '<button data-v="' + s[0] + '" class="' + (sec === s[0] ? 'on' : '') + '">' + s[1] + (nb[s[0]] ? ' <span class="chip warn">' + nb[s[0]] + '</span>' : '') + '</button>').join('') + '</div>' +
+        '<div class="seg" id="pvSeg">' + SECS.map((s) => '<button data-v="' + s[0] + '" class="' + (sec === s[0] ? 'on' : '') + '">' + s[1] + (nb[s[0]] ? ' <span class="chip warn">' + nb[s[0]] + '</span>' : '') + '</button>').join('') + '</div>' +
         '<div class="card pv" id="pv"></div>';
       el.querySelectorAll('#pvSeg [data-v]').forEach((b) => (b.onclick = () => { sec = b.dataset.v; T._changedAt = Date.now(); T.render(); }));
-      ({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec })[sec]($('pv'));
+      (Object.assign({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec }, X().render)[sec] || ttSec)($('pv'));
     }
   };
 

@@ -13,11 +13,11 @@
  */
 (function () {
   'use strict';
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'chatmsg', 'pfile'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal'].indexOf(k) < 0);
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
-  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day'];
+  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];

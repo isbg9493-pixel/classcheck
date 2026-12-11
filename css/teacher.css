@@ -577,3 +577,25 @@ body.kiosk-on{overflow:hidden}
   .mbx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
   .mbx-face{min-height:92px;padding:26px 6px 10px}
 }
+
+/* ---------- 🎲 뽑기 · 🤝 짝 매칭 · 💬 채팅방 · 📌 게시판 (t-tools.js, 2026-12-11) ---------- */
+.tool-row{gap:10px;align-items:center;margin:10px 0}
+.row.wrap{flex-wrap:wrap}
+.seg.sm button{min-height:38px;padding:4px 12px;font-size:14px}
+.pick-res{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.pick-res b{font-family:Jua,sans-serif;font-weight:400;font-size:28px;padding:8px 20px;border-radius:16px;background:var(--pri-soft);color:#1d45b8}
+.pick-stage{text-align:center;padding:20px 0 28px}
+.pick-stage p{font-size:20px}
+.pick-roll{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;min-height:120px;align-items:center}
+.pick-roll b{font-family:Jua,sans-serif;font-weight:400;font-size:clamp(44px,9vw,110px);line-height:1.1;color:var(--sub)}
+.pick-roll b.fin{color:var(--ink);animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.match-tbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0}
+.match-tbl div{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+.match-tbl i{font-style:normal;font-weight:800}
+.match-tbl.big{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.match-tbl.big i{font-size:22px}.match-tbl.big span{font-size:24px;font-family:Jua,sans-serif}
+.chat-log.t .msg{max-width:92%}
+.link-row{display:flex;gap:6px;margin-bottom:6px}
+.link-row .nLn{flex:0 0 130px;min-width:0}
+.link-row .nLu{flex:1 1 0;min-width:0;width:0}
+@media (max-width:560px){ .link-row .nLn{flex-basis:96px} .pick-res b{font-size:22px} }

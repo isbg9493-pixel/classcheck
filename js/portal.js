@@ -184,7 +184,48 @@
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
+  /* ---------- 🤝 짝 매칭 · 💬 채팅 · 📌 게시판 공통 ---------- */
+  /** 짝 매칭 낱말(그림 + 낱말) — 한 판에 겹치지 않게 앞에서부터 쓴다. 40개면 2명씩 80명까지 */
+  const MATCH_WORDS = ['🐶 강아지', '🐱 고양이', '🐰 토끼', '🐻 곰', '🦊 여우', '🐼 판다', '🐯 호랑이', '🦁 사자', '🐧 펭귄', '🐬 돌고래', '🐢 거북', '🦉 부엉이',
+    '🍎 사과', '🍌 바나나', '🍇 포도', '🍉 수박', '🍓 딸기', '🍑 복숭아', '🍊 귤', '🥝 키위', '🌻 해바라기', '🌵 선인장', '🍄 버섯', '🌈 무지개',
+    '🚀 로켓', '🚲 자전거', '⛵ 돛단배', '🚂 기차', '🎈 풍선', '🎸 기타', '🥁 북', '🔔 종', '⚽ 축구공', '🏀 농구공', '🪁 연', '🧩 퍼즐', '⭐ 별', '🌙 달', '☀️ 해', '❄️ 눈송이'];
+  /**
+   * 짝 짓기: 학생을 섞어 size 명씩 묶고 묶음마다 낱말 하나.
+   *  남는 학생은 마지막 묶음들에 한 명씩 얹는다(혼자 남는 학생이 없게) — 19명·2명씩이면 2명 묶음 8개 + 3명 묶음 1개.
+   *  돌려주는 것: [{w: 낱말, sids: [...]}]   rnd = 0~1 난수 함수(시험할 때 고정)
+   */
+  function makeMatch(sids, size, rnd) {
+    const r = rnd || Math.random, a = sids.slice(), n = Math.max(2, Math.min(6, Number(size) || 2));
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    if (a.length < 2) return a.length ? [{ w: MATCH_WORDS[0], sids: a }] : [];
+    const g = Math.max(1, Math.floor(a.length / n)), groups = [];
+    for (let i = 0; i < g; i++) groups.push(a.slice(i * n, i * n + n));
+    a.slice(g * n).forEach((s, i) => groups[groups.length - 1 - (i % groups.length)].push(s));
+    const words = MATCH_WORDS.slice(); for (let i = words.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = words[i]; words[i] = words[j]; words[j] = t; }
+    return groups.map((x, i) => ({ w: words[i % words.length] + (i >= words.length ? ' ' + (Math.floor(i / words.length) + 1) : ''), sids: x }));
+  }
+  const fileSize = (n) => (n >= 1048576 ? String(Math.round(n / 104857.6) / 10) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
+  const FILE_MAX = 1048576, FILE_N = 3;   // 게시판 첨부: 한 개 1MB, 글 하나에 3개 (무료 Firebase 에는 파일 저장소가 없어 DB 에 넣는다)
+  /** 채팅 시각: 오늘이면 '오후 2:05', 아니면 '12/11 오후 2:05' */
+  function chatTime(ms, todayYmd) {
+    const d = new Date(ms), h = d.getHours(), t = (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0');
+    return ymd(d) === todayYmd ? t : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + t;
+  }
+  /** 주소 다듬기: http(s) 만. 앞에 아무것도 없으면 https:// 를 붙인다 */
+  function cleanUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(u) ? u.slice(0, 500) : ''; }
+
+  /** data: 주소(파일 내용)를 파일로 내려받기 — 브라우저에서만. 아이패드 사파리는 '다운로드' 물음이 뜬다 */
+  function saveData(dataUrl, name) {
+    const a = document.createElement('a');
+    try {
+      const [head, b64] = String(dataUrl).split(','), mime = (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+      const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      a.href = URL.createObjectURL(new Blob([u8], { type: mime })); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) { a.href = dataUrl; }
+    a.download = name || '파일'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);
