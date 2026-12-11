@@ -1721,6 +1721,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const sidP = db.data.bind.stuPA.s, ps = page('index.html', sScr, db.client('stuPA')); await tick(250);
     const tabs = Array.from(ps.document.querySelectorAll('#tabs > .tab')).map((x) => x.dataset.t || x.dataset.c);
     ok(tabs.indexOf('home') > 0 && tabs.indexOf('cls') === tabs.indexOf('home') + 1 && !ps.document.querySelector('.tab.on[data-t="home"]') && ps.document.querySelector('#tabs .tab.on'), '학생 화면: 체크보드가 맨 앞 → 들어오면 아직 안 한 보드부터');
+    // 📱 폰 아래 메뉴(넓은 화면에서는 CSS 가 숨김): 순서는 위 탭과 같고, ✅ 체크보드를 누르면 보드로
+    { const bn = () => Array.from(ps.document.querySelectorAll('#bnav [data-n]')), keys = () => bn().map((x) => x.dataset.n);
+      ok(keys().join() === 'boards,home,cls,team,mkl,me' && ps.document.querySelector('#bnav [data-n="boards"].on') && ps.document.body.classList.contains('on-board') && ps.document.querySelectorAll('#tabs .tab.bt').length > 0 && !ps.document.querySelector('#tabs .tab[data-t="home"]').classList.contains('bt'), '폰 아래 메뉴: 선생님이 정한 순서 그대로 · 보드를 보는 중이면 ✅ 체크보드가 켜짐');
+      const b0 = ps.document.querySelector('#tabs .tab.on, #subtabs .tab.on');
+      ps.document.querySelector('#bnav [data-n="team"]').click(); await tick(80);
+      ok(ps.document.querySelector('#bnav [data-n="team"].on') && !ps.document.body.classList.contains('on-board') && !ps.document.querySelector('#bnav [data-n="boards"].on'), '아래 메뉴 🏆 우리 모둠 → 그 화면(위 보드 탭 줄은 숨김 표시)');
+      ps.document.querySelector('#bnav [data-n="boards"]').click(); await tick(80);
+      ok(ps.document.body.classList.contains('on-board') && ps.document.querySelector('#subtabs .tab.on[data-t], #tabs .tab.on[data-t]') && /\d/.test(ps.document.querySelector('#bnav [data-n="boards"]').textContent), '아래 메뉴 ✅ 체크보드 → 보던 보드로 돌아옴 · 아직 할 보드 수 표시'); }
     d.getElementById('navReset').click(); await tick(120);
     const tabs2 = Array.from(ps.document.querySelectorAll('#tabs > .tab')).map((x) => x.dataset.t || x.dataset.c);
     ok(!db.data.meta.nav && tabs2[0] === 'home' && tabs2[1] === 'cls' && tabs2.indexOf('me') > tabs2.indexOf('mkl') && tabs2.indexOf('mkl') > tabs2.indexOf('team') && ordOf('att') < ordOf('portal'), '[기본 순서로] → 선생님·학생 모두 처음 순서');

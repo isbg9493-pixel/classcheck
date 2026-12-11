@@ -272,7 +272,7 @@
   }
 
   window.SP = {
-    start, tabsHtml, P,
+    start, tabsHtml, P, badge,   // badge = 🏫 우리 반 새 소식 수 (폰 아래 메뉴 숫자)
     isTab: (t) => !!TABS[t],
     view(tab) { if (!C || !TABS[tab]) return false; ({ home: homeView, cls: clsView, me: meView })[tab](); return true; },
   };

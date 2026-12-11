@@ -132,7 +132,7 @@
     stopAll();
     app().innerHTML =
       '<header class="s-bar"><div class="who" id="who"></div><button class="btn ghost sm" id="out">로그아웃</button></header>' +
-      '<nav class="hub" id="hub"></nav><div class="tabs-wrap stu"><button type="button" class="tabs-arrow" id="tabL" title="앞쪽">◀</button><nav class="tabs" id="tabs"></nav><button type="button" class="tabs-arrow" id="tabR" title="뒤쪽">▶</button></div><nav class="tabs sub" id="subtabs" hidden></nav><section id="view"></section>';
+      '<nav class="hub" id="hub"></nav><div class="tabs-wrap stu"><button type="button" class="tabs-arrow" id="tabL" title="앞쪽">◀</button><nav class="tabs" id="tabs"></nav><button type="button" class="tabs-arrow" id="tabR" title="뒤쪽">▶</button></div><nav class="tabs sub" id="subtabs" hidden></nav><section id="view"></section><nav class="s-bnav" id="bnav" aria-label="메뉴"></nav>';
     // 🖱 PC(마우스): 탭 줄 양 끝 ◀ ▶ 로 한 화면씩 넘기기 (아이패드·휴대폰은 CSS 가 숨기고 손가락 밀기 그대로)
     {
       const x = $('tabs'), w = x.parentNode, L = $('tabL'), Rb = $('tabR');
@@ -241,7 +241,7 @@
     const spT = sp ? sp.tabsHtml(S.tab) : {};
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 같은 종류 보드가 여럿이면 아랫줄에 그 보드들
-    const boardTab = (b, cls) => '<button class="tab' + (cls || '') + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' + esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>';
+    const boardTab = (b, cls) => '<button class="tab bt' + (cls || '') + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' + esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>';
     const groups = boardGroups(bs, S.types);
     const curG = groups.find((g) => g.boards.some((b) => b.bid === S.tab));
     S.catSel = S.catSel || {};
@@ -249,14 +249,33 @@
     const boardsHtml = groups.map((g) => {
       if (g.boards.length === 1) return boardTab(g.boards[0]);
       const n = g.boards.filter((b) => !isDone(b) && !b.closed).length;   // 아직 할 보드 수
-      return '<button class="tab cat' + (g === curG ? ' on' : '') + (n ? '' : ' done') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
+      return '<button class="tab bt cat' + (g === curG ? ' on' : '') + (n ? '' : ' done') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
         (n ? '<span class="cnt left">' + n + '</span>' : '') + '<span class="caret">▾</span></button>';
     }).join('');
     const part = { boards: boardsHtml, home: spT.home || '', cls: spT.cls || '', me: spT.me || '',
       team: '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>',
       mkl: '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' };
     $('tabs').innerHTML = navS.map((k) => part[k]).join('') +
-      (oldMemos ? '<button class="tab old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
+      (oldMemos ? '<button class="tab bt old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
+    // 📱 폰: 탭 줄이 옆으로 길어 보드 탭이 화면 밖으로 밀렸다(밀어야 보임) → 화면 아래에 큰 메뉴(오늘·우리 반·✅ 체크보드·모둠·MKL·내 기록)를 두고,
+    //    위 탭 줄에는 보드만 남긴다(체크보드를 골랐을 때만 보임). 넓은 화면(아이패드·PC)에서는 CSS 가 이 메뉴를 숨긴다. 순서는 위 탭과 같이 선생님 설정대로.
+    const onBoard = S.tab === 'memos' || bs.some((b) => b.bid === S.tab);
+    if (onBoard) S.lastBoard = S.tab;
+    document.body.classList.toggle('on-board', onBoard);
+    const bn = $('bnav');
+    if (bn) {
+      const cnt = (n) => (n ? '<span class="cnt left">' + n + '</span>' : '');
+      const cell = { home: ['🏠', '오늘', ''], cls: ['🏫', '우리 반', cnt(sp && sp.badge ? sp.badge() : 0)], boards: ['✅', '체크보드', cnt(left)], team: ['🏆', '우리 모둠', ''], mkl: ['💰', 'MKL', ''], me: ['📒', '내 기록', ''] };
+      const ks = navS.filter((k) => k !== 'boards' || bs.length || oldMemos);
+      bn.style.setProperty('--n', ks.length);
+      bn.innerHTML = ks.map((k) => '<button data-n="' + k + '" class="' + ((k === 'boards' ? onBoard : S.tab === k) ? 'on' : '') + '"><i>' + cell[k][0] + '</i><span>' + cell[k][1] + '</span>' + cell[k][2] + '</button>').join('');
+      bn.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
+        const k = b.dataset.n;
+        // 체크보드: 마지막에 보던 보드 → 없으면 아직 안 한 첫 보드 (보드가 없고 지난 알림장만 있으면 그리로)
+        const t = k !== 'boards' ? k : (bs.some((x) => x.bid === S.lastBoard) ? S.lastBoard : (firstBoard() || 'memos'));
+        S.tab = t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); window.scrollTo(0, 0);
+      }));
+    }
     const sub = $('subtabs');
     if (sub) {
       const many = curG && curG.boards.length > 1;
