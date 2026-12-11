@@ -1,15 +1,13 @@
 /**
- * 우리반 체크보드 — 교사 화면 메뉴 (2026-12-12 개편: '계기판 + 5묶음')
+ * 우리반 체크보드 — 교사 화면 메뉴 (2026-12-12 개편: 묶음 5개 + 하위 메뉴)
  *
  * 예전에는 위 메뉴 9개 + 다른 앱 4개 + 🏫 학급 안 9칸이 한꺼번에 보여 조잡했다. →
- *   위 메뉴   : 🏠 홈 + 묶음 5개(매일 · 알림·소통 · 학급 운영 · 수업 도구 · 관리)
- *   둘째 줄   : 지금 묶음의 메뉴들(#subnav) — 홈·메뉴 화면에서는 안 보임
- *   메뉴 화면 : T.pages.menu — 묶음 하나(또는 전체)의 메뉴를 한 줄씩, 지금 상태 한마디와 함께
- *   폰 아래   : 홈 · 체크보드 · 출결 · 메뉴 (#bnav)
+ *   위 메뉴   : 🏠 홈 + 묶음 5개(매일 · 알림·소통 · 학급 운영 · 수업 도구 · 관리)   #gnav (폰은 화면 아래 #bnav, 같은 6칸)
+ *   둘째 줄   : 지금 묶음의 하위 메뉴 #subnav — **묶음을 누르면 첫 하위 메뉴가 바로 열린다**(메뉴 고르는 화면을 따로 두지 않음)
  * 화면(페이지)과 기능은 그대로다. 들어가는 길만 바꾼 것 — T.go(p)·T.portalOpen(sec) 은 예전처럼 쓴다.
  *
- * 묶음에 넣는 것 = {k, i(그림), n(이름), p(페이지) | sec(🏫 학급 안 칸) | act(바로 하는 일) | href(다른 앱), st(상태 한마디), nb(빨간 숫자)}
- * 새 메뉴·새 학급 칸을 만들면 아래 GROUPS 에 넣는다(안 넣으면 들어갈 길이 없다).
+ * 묶음에 넣는 것 = {k, i(그림), n(이름), p(페이지) | sec(🏫 학급 안 칸) | act(바로 하는 일) | href(다른 앱), nb(빨간 숫자)}
+ * 새 메뉴·새 학급 칸을 만들면 아래 groups() 에 넣는다(안 넣으면 들어갈 길이 없다).
  */
 (function () {
   'use strict';
@@ -83,58 +81,38 @@
   }
   const badge = (n) => (n ? '<em class="nb">' + n + '</em>' : '');
   function open(it) {
+    if (!it) return;
     if (it.act === 'kiosk') { T.go('boards'); T.kioskEnter(); return; }
     if (it.sec) T.portalOpen(it.sec); else if (it.p) T.go(it.p);
   }
   const findItem = (k) => { for (const g of groups()) { const it = g.items.find((x) => x.k === k); if (it) return it; } return null; };
-  let menuG = null;   // 메뉴 화면에서 보는 묶음(null = 전체)
-  T.openGroup = (g) => { menuG = g || null; T.go('menu'); };
+  /** 묶음을 누르면 그 묶음의 **첫 메뉴가 바로 열린다**(둘째 줄에 나머지 메뉴). 사이에 '메뉴 고르는 화면'을 두지 않는다 */
+  T.openGroup = (g) => { const x = groups().find((y) => y.g === g); if (!x) { T.go('home'); return; } open(x.items.find((it) => it.p || it.sec)); };
 
-  /* ---------- 위 메뉴 · 둘째 줄 · 폰 아래 메뉴 (바뀐 때만 다시 그린다 — 데이터가 올 때마다 불린다) ---------- */
+  /* ---------- 위 메뉴 · 둘째 줄(하위 메뉴) · 폰 아래 메뉴 (바뀐 때만 다시 그린다 — 데이터가 올 때마다 불린다) ---------- */
   const last = {};
-  function put(id, html) { const el = $(id); if (!el || last[id] === html) return el; last[id] = html; el.innerHTML = html; return null; }
+  function put(id, html) { const el = $(id); if (!el || last[id] === html) return false; last[id] = html; el.innerHTML = html; return true; }
+  const SHORT = { daily: '매일', talk: '소통', class: '학급', tools: '도구', admin: '관리' };   // 폰 아래 칸은 좁아서 짧게
   T.drawNav = () => {
     if (!$('gnav')) return;
-    const gs = groups(), w = where(), curG = T.page === 'home' ? 'home' : T.page === 'menu' ? (menuG || 'menu') : w ? w.g.g : '';
-    if (!put('gnav', '<button data-g="home" class="' + (curG === 'home' ? 'on' : '') + '"><i>🏠</i><span>홈</span></button>' +
-      gs.map((g) => '<button data-g="' + g.g + '" class="' + (curG === g.g ? 'on' : '') + '"><i>' + g.i + '</i><span>' + g.n + '</span>' + badge(g.nb) + '</button>').join('')))
-      $('gnav').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => (b.dataset.g === 'home' ? T.go('home') : T.openGroup(b.dataset.g))));
-    // 둘째 줄: 지금 묶음의 메뉴들 (홈·메뉴 화면에서는 숨김)
-    const sub = $('subnav');
-    if (sub) {
-      sub.classList.toggle('hidden', !w);
-      if (w && !put('subnav', '<button class="sn-back" data-sg="' + w.g.g + '" title="' + esc(w.g.n) + ' 메뉴">‹ ' + w.g.i + ' ' + esc(w.g.n) + '</button>' +
-        w.g.items.filter((x) => x.p || x.sec).map((x) => '<button data-sk="' + x.k + '" class="' + (x.k === w.it.k ? 'on' : '') + '">' + x.i + ' ' + esc(x.n) + badge(x.nb) + '</button>').join(''))) {
-        sub.querySelector('[data-sg]').onclick = () => T.openGroup(w.g.g);
-        sub.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => open(findItem(b.dataset.sk))));
-        const on = sub.querySelector('.on'); if (on && sub.scrollWidth > sub.clientWidth) sub.scrollLeft = Math.max(0, on.offsetLeft - sub.offsetLeft - (sub.clientWidth - on.offsetWidth) / 2);
-      }
+    const gs = groups(), w = where(), curG = T.page === 'home' ? 'home' : w ? w.g.g : '';
+    const cells = (short) => '<button data-g="home" class="' + (curG === 'home' ? 'on' : '') + '"><i>🏠</i><span>홈</span></button>' +
+      gs.map((g) => '<button data-g="' + g.g + '" class="' + (curG === g.g ? 'on' : '') + '"><i>' + g.i + '</i><span>' + (short ? SHORT[g.g] : g.n) + '</span>' + badge(g.nb) + '</button>').join('');
+    const bind = (id) => $(id).querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => (b.dataset.g === 'home' ? T.go('home') : T.openGroup(b.dataset.g))));
+    if (put('gnav', cells(false))) bind('gnav');
+    if ($('bnav') && put('bnav', cells(true))) bind('bnav');   // 📱 폰 아래: 위 메뉴와 같은 6칸
+    // 둘째 줄: 지금 묶음의 하위 메뉴 (홈에서는 숨김). 칠판 모드·다른 앱처럼 '화면이 아닌 것'도 여기 단추로
+    const sub = $('subnav'); if (!sub) return;
+    sub.classList.toggle('hidden', !w);
+    if (w && put('subnav', w.g.items.map((x) => (x.href
+      ? '<a class="sn-x" href="' + x.href + '" target="_blank" rel="noopener">' + x.i + ' ' + esc(x.n) + ' ↗</a>'
+      : '<button data-sk="' + x.k + '" class="' + (x.k === w.it.k ? 'on' : '') + (x.act ? ' sn-x' : '') + '">' + x.i + ' ' + esc(x.n) + badge(x.nb) + '</button>')).join(''))) {
+      sub.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => open(findItem(b.dataset.sk))));
+      const on = sub.querySelector('.on'); if (on && sub.scrollWidth > sub.clientWidth) sub.scrollLeft = Math.max(0, on.offsetLeft - sub.offsetLeft - (sub.clientWidth - on.offsetWidth) / 2);
     }
-    // 📱 폰 아래: 홈 · 체크보드 · 출결 · 메뉴
-    const all = gs.reduce((a, g) => a + g.nb, 0), td = T.todo();
-    const cur = T.page === 'home' ? 'home' : T.page === 'boards' ? 'boards' : T.page === 'att' ? 'att' : 'menu';
-    if ($('bnav') && !put('bnav', [['home', '🏠', '홈', 0], ['boards', '✅', '체크보드', td.ask], ['att', '📋', '출결', 0], ['menu', '☰', '메뉴', all - td.ask]]
-      .map((x) => '<button data-bn="' + x[0] + '" class="' + (cur === x[0] ? 'on' : '') + '"><i>' + x[1] + '</i><span>' + x[2] + '</span>' + badge(x[3]) + '</button>').join('')))
-      $('bnav').querySelectorAll('[data-bn]').forEach((b) => (b.onclick = () => (b.dataset.bn === 'menu' ? T.openGroup(null) : T.go(b.dataset.bn))));
   };
   // 화면을 다시 그릴 때마다 메뉴(고른 칸·빨간 숫자)도 맞춘다
   const render0 = T.render;
   T.render = function () { render0.apply(T, arguments); requestAnimationFrame(T.drawNav); };
-
-  /* ---------- 메뉴 화면: 묶음 하나(또는 전체)를 한 줄씩 ---------- */
-  const row = (it) => {
-    const inner = '<i>' + it.i + '</i><span><b>' + esc(it.n) + '</b><small>' + esc(it.st || '') + '</small></span>' + badge(it.nb) + '<em>' + (it.href ? '↗' : '›') + '</em>';
-    return it.href ? '<a class="mn-row" href="' + it.href + '" target="_blank" rel="noopener">' + inner + '</a>' : '<button class="mn-row" data-mk="' + it.k + '">' + inner + '</button>';
-  };
-  T.pages.menu = {
-    render(el) {
-      const gs = groups(), one = gs.find((g) => g.g === menuG);
-      el.innerHTML = one
-        ? '<button class="mn-back" id="mnBack">‹ 홈</button><h2 class="jua mn-h">' + one.i + ' ' + esc(one.n) + '</h2><div class="mn-list">' + one.items.map(row).join('') + '</div>'
-        : '<h2 class="jua mn-h">☰ 메뉴</h2>' + gs.map((g) => '<h3 class="mn-g">' + g.i + ' ' + esc(g.n) + '</h3><div class="mn-list">' + g.items.map(row).join('') + '</div>').join('');
-      if ($('mnBack')) $('mnBack').onclick = () => T.go('home');
-      el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => open(findItem(b.dataset.mk))));
-    },
-  };
-  T.menuOpenItem = (k) => { const it = findItem(k); if (it) open(it); };
+  T.menuOpenItem = (k) => open(findItem(k));
 })();

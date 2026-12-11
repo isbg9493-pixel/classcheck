@@ -1162,35 +1162,34 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
   // ㉕ 🏠 오늘 한눈에 (교사 첫 화면)
   {
-    ok(tw.document.querySelector('#nav button[data-p="home"]') != null && tw.T.pages.home, '오늘 한눈에 메뉴·화면이 있음');
-    tw.T.go('home'); await tick(80);
-    const H = tw.document.getElementById('p-home');
-    ok(H.querySelectorAll('.h-tile').length === 4 && /확인 기다림/.test(H.querySelector('.h-tiles').textContent), '계기판 4칸 (출석·체크·확인 기다림·목표)');
-    ok(H.querySelectorAll('.h-go').length === 3 && H.querySelector('#hFold') && !H.querySelector('#hFold').open && H.querySelectorAll('.h-menu').length === 5, '바로 가기 3개 · 오늘 체크는 접혀 있음 · 메뉴 5묶음');
-    ok(H.querySelectorAll('.h-board').length >= 1, '보드 카드가 보임');
-    const hb = H.querySelector('.h-board'); const bid0 = hb.dataset.b;
-    hb.click(); await tick(80);
-    ok(tw.T.page === 'boards' && tw.document.querySelector('#p-boards .tab.on[data-b="' + bid0 + '"], #p-boards .tabs.sub .tab.on[data-b="' + bid0 + '"]') != null, '보드 카드를 누르면 그 보드가 열림');
-    tw.T.go('home'); await tick(60);
-    tw.document.querySelector('#p-home .h-tile[data-go="att"]').click(); await tick(60);
+    ok(tw.T.pages.home, '홈 화면이 있음');
+    await tw.T.FB.update('', { ['portal/tt/base/' + (new Date().getDay() || 1)]: '국어,수학,,체육', ['portal/meal/' + tw.todayStr()]: '현미밥\n미역국', 'portal/events/hE1': { date: tw.PORTAL.addDays(tw.todayStr(), 2), title: '현장체험학습', icon: '🚌' } });
+    tw.T.go('home'); await tick(120);
+    const H = tw.document.getElementById('p-home'), D2 = tw.document;
+    // 🏠 홈(2026-12-12): 처리할 일(있을 때만) + 오늘 네 가지 — 출석 · 시간표 · 급식 · 학사일정
+    ok(H.querySelectorAll('.h-four .h-card').length === 4 && /출석/.test(H.querySelector('.h-att').textContent) && /현장체험학습/.test(H.querySelector('.h-evs').textContent) && /D-2/.test(H.querySelector('.h-evs').textContent), '홈: 출석·시간표·급식·학사일정 네 칸 (일정은 D-day 와 함께)');
+    const offNow = tw.offDay(tw.todayStr(), db.data.meta || {});
+    ok(offNow || (H.querySelectorAll('.h-tt li').length === 4 && H.querySelector('.h-tt li.none') && /미역국/.test(H.querySelector('.h-meal').textContent)), '오늘 시간표(빈 교시 표시)·급식이 보임');
+    ok(!H.querySelector('.h-tile') && !H.querySelector('.h-board') && !H.querySelector('.h-menu'), '체크 %·보드 카드·메뉴 타일은 홈에 없음(메뉴로 들어감)');
+    H.querySelector('.h-att').click(); await tick(60);
     ok(tw.T.page === 'att', '출석 칸 → 출석부');
-    // 🧭 메뉴 개편(2026-12-12): 위 메뉴 = 홈 + 묶음 5개, 묶음을 누르면 그 안의 메뉴가 한 줄씩, 안쪽 화면에는 둘째 줄 메뉴
-    const D2 = tw.document;
-    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 3, '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일] 묶음에 불 + 둘째 줄(체크보드·모둠 점수·출석부)');
+    // 🧭 메뉴(2026-12-12): 위 = 홈 + 묶음 5개. 묶음을 누르면 둘째 줄에 하위 메뉴가 뜨고 첫 메뉴가 바로 열린다
+    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 3, '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일]에 불 + 하위 메뉴(체크보드·모둠 점수·출석부)');
     D2.querySelector('#subnav [data-sk="score"]').click(); await tick(60);
-    ok(tw.T.page === 'score' && D2.querySelector('#subnav [data-sk="score"].on'), '둘째 줄에서 옆 메뉴로');
+    ok(tw.T.page === 'score' && D2.querySelector('#subnav [data-sk="score"].on'), '하위 메뉴에서 옆 메뉴로');
     tw.T.go('home'); await tick(60);
-    ok(D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#gnav [data-g="home"].on'), '홈에서는 둘째 줄이 안 보임');
-    D2.querySelector('#p-home .h-menu[data-g="admin"]').click(); await tick(60);
-    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-row').length === 3 && /명단·모둠/.test(D2.getElementById('p-menu').textContent) && D2.querySelector('#gnav [data-g="admin"].on'), '홈의 묶음 → 그 묶음 메뉴 3개(명단·MKL·설정)');
-    D2.querySelector('#p-menu [data-mk="bank"]').click(); await tick(60);
-    ok(tw.T.page === 'bank' && D2.querySelector('#subnav [data-sk="bank"].on'), '메뉴 줄 → MKL');
-    D2.querySelector('#bnav [data-bn="menu"]').click(); await tick(60);
-    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-g').length === 5 && D2.querySelectorAll('#p-menu .mn-row').length >= 17 && D2.querySelectorAll('#bnav [data-bn]').length === 4, '폰 아래 [메뉴] → 전체 메뉴(5묶음)');
-    D2.querySelector('#p-menu [data-mk="chat"]').click(); await tick(80);
-    ok(tw.T.page === 'portal' && tw.T.portalSec() === 'chat' && D2.querySelector('#gnav [data-g="talk"].on') && D2.querySelector('#subnav [data-sk="chat"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 5 && !D2.querySelector('#pvSeg'), '학급 칸(채팅방)도 메뉴에서 바로 · 둘째 줄은 같은 묶음 5개');
-    D2.querySelector('#subnav [data-sg]').click(); await tick(60);
-    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-row').length === 5, '둘째 줄 [‹ 묶음] → 그 묶음 메뉴');
+    ok(D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#gnav [data-g="home"].on'), '홈에서는 하위 메뉴가 안 보임');
+    D2.querySelector('#gnav [data-g="daily"]').click(); await tick(80);
+    ok(tw.T.page === 'boards' && D2.querySelector('#subnav [data-sk="boards"].on'), '[매일]을 누르면 첫 하위 메뉴(체크보드)가 바로 열림');
+    D2.querySelector('#gnav [data-g="talk"]').click(); await tick(80);
+    ok(tw.T.page === 'portal' && tw.T.portalSec() === 'notice' && D2.querySelector('#gnav [data-g="talk"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 5 && !D2.querySelector('#pvSeg'), '[알림·소통] → 게시판이 바로 + 하위 메뉴 5개');
+    D2.querySelector('#subnav [data-sk="chat"]').click(); await tick(80);
+    ok(tw.T.portalSec() === 'chat' && D2.querySelector('#subnav [data-sk="chat"].on'), '학급 칸(채팅방)도 하위 메뉴로');
+    D2.querySelector('#bnav [data-g="admin"]').click(); await tick(80);
+    ok(tw.T.page === 'roster' && D2.querySelectorAll('#bnav [data-g]').length === 6 && D2.querySelector('#bnav [data-g="admin"].on'), '폰 아래 메뉴도 같은 6칸 · [관리] → 명단·모둠');
+    D2.querySelector('#gnav [data-g="tools"]').click(); await tick(80);
+    ok(tw.T.portalSec() === 'pick' && D2.querySelector('#subnav [data-sk="kiosk"]') && D2.querySelectorAll('#subnav a.sn-x').length >= 1, '[수업 도구] → 뽑기 + 칠판 모드·다른 앱 단추');
+    await tw.T.FB.update('', { 'portal/events/hE1': null, 'portal/tt': null, 'portal/meal': null }); await tick(40);   // 뒤 시험(학급 포털)이 빈 상태에서 시작하게
     tw.T.go('home'); await tick(40);
   }
 
@@ -1836,7 +1835,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
     ok(!tw.T.kioskOn && !d.getElementById('kiosk') && !tw.store.get('kiosk', 0) && !d.body.classList.contains('kiosk-on'), '맞는 비밀번호 → 선생님 화면으로');
     tw.T.go('home'); await tick(80);
-    tw.T.openGroup('tools'); await tick(60); d.querySelector('#p-menu [data-mk="kiosk"]').click(); await tick(80);
+    tw.T.openGroup('tools'); await tick(80); d.querySelector('#subnav [data-sk="kiosk"]').click(); await tick(80);
     ok(tw.T.kioskOn && d.getElementById('kiosk'), '🏠 오늘의 [칠판 모드] 단추');
     d.getElementById('kOut').click(); await tick(40); d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
     await tw.T.FB.update('', { 'boards/kHw': null, 'boards/kMilk': null, 'boards/kDual': null, 'boards/kNote': null, 'boards/kMemo': null, 'boards/kClosed': null, 'checks/kHw': null, 'checks/kNote': null, 'days/kMilk': null, 'days/kDual': null, 'skip/kHw': null, ['att/' + day + '/' + B.sid]: null }); await tick(80);
