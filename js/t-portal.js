@@ -244,11 +244,16 @@
    *   예전 방식으로 기다리던 편지(st 'wait')는 위에 따로 보여 주고 [전달]할 수 있다 */
   const praiseLog = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).filter((p) => p.st === 'sent').sort((a, b) => b.at - a.at);
   function praiseSec(el) {
-    const wait = praiseWait(), log = praiseLog(), inbox = D().inbox || {};
+    const wait = praiseWait(), inbox = D().inbox || {}, pr = D().praise || {};
+    // 예전 방식(선생님이 전달하던 때)으로 이미 전해진 편지: 기록(praise)은 지워졌고 받은 학생 편지함에만 남아 있다 → 함께 보여 준다.
+    // 그때 '비밀 친구'로 보낸 편지는 보낸 사람이 어디에도 안 남아 있어서 알 수 없다.
+    const old = [];
+    Object.entries(inbox).forEach(([to, o]) => Object.entries(o || {}).forEach(([pid, v]) => { if (v && !pr[pid]) old.push({ pid: pid, to: to, text: v.text, at: v.at || 0, old: true, fromName: v.from || '' }); }));
+    const log = praiseLog().concat(old).sort((a, b) => b.at - a.at);
     store.set('pr_seen', Date.now());   // 이 기기에서 여기까지 봤음 (🏠 오늘 알림의 '새 칭찬' 세기)
     const got = {}, gave = {};
     Object.entries(inbox).forEach(([sid, o]) => { got[sid] = Object.keys(o || {}).length; });
-    log.forEach((p) => { gave[p.from] = (gave[p.from] || 0) + 1; });
+    log.forEach((p) => { if (p.from) gave[p.from] = (gave[p.from] || 0) + 1; });
     const st = T.students(), none = st.filter((s) => !got[s.sid]);
     const when = (t) => { const d = new Date(t); return PORTAL.shortDay(PORTAL.ymd(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     el.innerHTML =
@@ -257,6 +262,9 @@
       '<h3>오고 간 칭찬 ' + log.length + '통 <small class="muted">학생이 보내면 바로 전해져요 · 이 목록은 선생님만 봐요</small></h3>' +
       (log.length ? '<ul class="pv-list">' + log.slice(0, 80).map((p) => {
         const ib = (inbox[p.to] || {})[p.pid];
+        if (p.old) return '<li><div><b>' + esc(p.fromName === '비밀 친구' ? '비밀 친구(보낸 사람 기록 없음)' : p.fromName || '?') + '</b> → <b>' + esc(T.name(p.to)) + '</b> <span class="chip">예전에 전달한 편지</span>' +
+          ' <small class="muted">' + esc(when(p.at)) + (ib.seen ? ' · 읽음' : ' · 아직 안 읽음') + '</small><p>' + esc(p.text) + '</p></div>' +
+          '<div class="row"><button class="btn sm ghost" data-px="' + p.pid + '" data-to="' + p.to + '" title="받은 학생 편지함에서 지우기">🗑</button></div></li>';
         return '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip warn">🤫 비밀 친구로 보냄</span>' : '') +
           ' <small class="muted">' + esc(when(p.at)) + (ib ? (ib.seen ? ' · 읽음' : ' · 아직 안 읽음') : ' · 편지함에서 지워짐') + '</small><p>' + esc(p.text) + '</p></div>' +
           '<div class="row">' + (p.mkl ? '<span class="chip ok">💰 +1 줌</span>' : '<button class="btn sm" data-mk="' + p.pid + '" title="받은 학생에게 MKL +1">💰 +1</button>') + '<button class="btn sm ghost" data-px="' + p.pid + '" title="기록과 받은 학생 편지함에서 지우기">🗑</button></div></li>';
@@ -277,6 +285,10 @@
       up({ ['portal/praise/' + b.dataset.mk + '/mkl']: true, ['bank/ledger/' + p.to + '/' + BANK.newId()]: { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.mk } }, T.name(p.to) + ' 💰 +1');
     }));
     el.querySelectorAll('[data-px]').forEach((b) => (b.onclick = async () => {
+      if (b.dataset.to) {   // 예전에 전달한 편지: 편지함에만 있다
+        if (await ask(T.name(b.dataset.to) + ' 학생이 받은 편지를 지울까요?\n받은 학생의 편지함에서 사라져요.', '지우기', true)) up({ ['portal/inbox/' + b.dataset.to + '/' + b.dataset.px]: null }, '지웠어요.');
+        return;
+      }
       const p = (D().praise || {})[b.dataset.px]; if (!p) return;
       if (await ask(T.name(p.from) + ' → ' + T.name(p.to) + ' 편지를 지울까요?\n받은 학생의 편지함에서도 사라져요. (보낸 학생과는 따로 이야기해 주세요)', '지우기', true)) up({ ['portal/praise/' + b.dataset.px]: null, ['portal/inbox/' + p.to + '/' + b.dataset.px]: null }, '지웠어요.');
     }));

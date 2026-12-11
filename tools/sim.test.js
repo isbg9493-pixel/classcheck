@@ -1672,6 +1672,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     cell(A.sid).querySelector('[data-ok]').click(); await tick(150);
     ok(db.data.checks.pA[A.sid].t === true && !db.data.proofs.pA[A.sid].back, '돌려보낸 학생을 다시 [승인] → 통과, 까닭 지움');
     d.querySelector('.modal-bg [data-close]').click(); await tick(40);
+    // 💌 예전에(선생님이 전달하던 때) 이미 전해진 편지도 기록에 보임
+    await tw.T.FB.update('', { ['portal/inbox/' + B.sid + '/oldP1']: { text: '예전에 받은 칭찬', from: A.name, at: 1000, seen: true }, ['portal/inbox/' + B.sid + '/oldP2']: { text: '예전 비밀 칭찬', from: '비밀 친구', at: 2000 } }); await tick(60);
+    tw.T.portalOpen('praise'); await tick(80);
+    { const tx = d.querySelector('#p-portal').textContent;
+      ok(/예전에 받은 칭찬/.test(tx) && /예전에 전달한 편지/.test(tx) && tx.indexOf(A.name) >= 0 && /보낸 사람 기록 없음/.test(tx) && !d.querySelector('[data-px="oldP1"]').parentNode.querySelector('[data-mk]'), '예전에 전달한 편지도 기록에 보임(이름 보낸 것은 보낸 사람, 비밀 친구는 기록 없음 표시)');
+      d.querySelector('[data-px="oldP2"]').click(); await confirmAsk(tw); await tick(100);
+      ok(!db.data.portal.inbox[B.sid].oldP2 && db.data.portal.inbox[B.sid].oldP1, '예전 편지 🗑 → 그 편지만 편지함에서 지움');
+      await tw.T.FB.update('', { ['portal/inbox/' + B.sid + '/oldP1']: null }); await tick(40); }
     // 🔀 메뉴 순서
     tw.T.go('settings'); await tick(80);
     const ordOf = (p0) => Number(d.querySelector('#nav button[data-p="' + p0 + '"]').style.order);
