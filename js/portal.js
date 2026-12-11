@@ -214,6 +214,15 @@
   /** 주소 다듬기: http(s) 만. 앞에 아무것도 없으면 https:// 를 붙인다 */
   function cleanUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(u) ? u.slice(0, 500) : ''; }
 
+  /** 글 속 주소(http·https·www.)를 새 탭으로 열리는 링크로 — 채팅·게시판 댓글·공지 글. 나머지 글자는 모두 안전하게 바꾼다(태그가 못 들어옴) */
+  function linkify(text) {
+    const e = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    return String(text == null ? '' : text).split(/((?:https?:\/\/|www\.)[^\s<>"']+)/gi).map((part, i) => {
+      if (i % 2 === 0) return e(part);
+      const tail = (part.match(/[.,!?)\]]+$/) || [''])[0], raw = tail ? part.slice(0, -tail.length) : part, u = cleanUrl(raw);   // 문장 끝 마침표·괄호는 주소에서 뺀다
+      return (u ? '<a href="' + e(u) + '" target="_blank" rel="noopener noreferrer">' + e(raw) + '</a>' : e(raw)) + e(tail);
+    }).join('');
+  }
   /** data: 주소(파일 내용)를 파일로 내려받기 — 브라우저에서만. 아이패드 사파리는 '다운로드' 물음이 뜬다 */
   function saveData(dataUrl, name) {
     const a = document.createElement('a');
@@ -225,7 +234,7 @@
     a.download = name || '파일'; document.body.appendChild(a); a.click(); a.remove();
   }
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData };
+  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

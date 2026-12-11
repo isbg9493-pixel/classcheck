@@ -18,7 +18,7 @@
   const SIDE = ['chatmsg', 'pfile'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal'].indexOf(k) < 0);
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
-  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice'];
+  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];
@@ -40,13 +40,21 @@
       const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
-      el.innerHTML = '<div class="two-col">' +
+      el.innerHTML = '<div class="set-cols">' +
+        // 2026-12-12: 긴 카드 하나 + 옆에 따로 떨어진 알림장 퀴즈 칸이던 것을 주제별 카드로 나눠 단(columns)에 차례로 채운다 — 화면 너비만큼 2~3단
         '<div class="card"><h2>🏫 우리 반</h2>' +
         '<label class="field"><span>반 이름 (학생 화면 위쪽에 보여요)</span><div class="row"><input id="nm" class="grow" maxlength="20" value="' + esc(T.d.meta.name || '') + '" placeholder="예) 5학년 1반"><button class="btn primary" id="nmOk">저장</button></div></label>' +
         '<label class="field"><span>우리 반 학년 (MKL WORLD에서 이보다 낮은 학년 문제는 연습만 — 별사탕·MKL 없음)</span><div class="row"><select id="gr">' +
         ['<option value="">정하지 않음</option>'].concat([1, 2, 3, 4, 5, 6].map((g) => '<option value="' + g + '"' + (+T.d.meta.grade === g ? ' selected' : '') + '>' + g + '학년</option>')).join('') +
         '</select></div></label>' +
-        '<div class="field"><span>🌙 쉬는 날 — 주말·공휴일에는 학생이 체크할 수 없어요 (2026~2027년 설·추석·대체공휴일 포함)</span>' +
+        '</div>' +
+        '<div class="card"><h2>📱 학생 접속</h2>' +
+        '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
+        '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
+        '<div id="qr" class="qr"></div>' +
+        '<p class="small muted">학생은 주소(QR) → 자기 이름 → PIN 4자리로 들어와요. 한 번 들어오면 그 기기는 계속 로그인돼 있어요.</p></div>' +
+        '<div class="card"><h2>🌙 쉬는 날 · ⏰ 체크 시간</h2>' +
+        '<div class="field"><span>주말·공휴일에는 학생이 체크할 수 없어요 (2026~2027년 설·추석·대체공휴일 포함)</span>' +
         '<label class="row"><input type="checkbox" id="alw"' + (T.d.meta.allowOff === true ? ' checked' : '') + '> 주말·공휴일에도 학생 체크 받기</label>' +
         '<textarea id="offTx" rows="3" placeholder="재량휴업일·방학 (한 줄에 하나)&#10;2027-03-02 재량휴업일&#10;2027-01-05~2027-02-28 겨울방학">' + esc(T.d.meta.off || '') + '</textarea>' +
         '<div class="row"><button class="btn sm primary" id="offOk">쉬는 날 저장</button><span class="small muted" id="offNow"></span></div>' +
@@ -58,27 +66,29 @@
             '<label class="row"><input type="checkbox" id="dhOn"' + (dh.on === true ? ' checked' : '') + '> 정해진 시간에만 체크 받기</label>' +
             '<div class="row">' + sel('dhOpen', op) + '<span>부터</span>' + sel('dhClose', cl) + '<span>전까지</span><button class="btn sm primary" id="dhOk">저장</button></div></div>';
         })() +
+        '</div>' +
+        '<div class="card"><h2>🚀 다른 앱 바로가기</h2>' +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
         '<span>🧑‍🏫 선생님 바로가기 (🎲 수업 도구 메뉴에 보이는 다른 앱 — 진행·관리 화면을 새 탭으로)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-thub="' + a[0] + '"' + (((T.d.meta.thub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[2] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
+        '</div>' +
+        '<div class="card"><h2>🔀 학생 탭 순서</h2>' +
         (() => {   // 🔀 메뉴 순서: 선생님 위 메뉴 · 학생 탭 (▲▼ 로 옮기면 바로 저장, 모든 기기에 같이 적용)
           const nv = T.d.meta.nav || {}, tn = {};
           document.querySelectorAll('#nav button[data-p]').forEach((b) => { tn[b.dataset.p] = b.textContent.trim(); });
           const list = (kind, ord, name) => '<ol class="nav-ord" data-nav="' + kind + '">' + ord.map((k, i) => '<li><span>' + esc(name(k)) + '</span><button class="btn sm ghost" data-mv="-1" data-k="' + k + '"' + (i ? '' : ' disabled') + ' aria-label="위로">▲</button><button class="btn sm ghost" data-mv="1" data-k="' + k + '"' + (i < ord.length - 1 ? '' : ' disabled') + ' aria-label="아래로">▼</button></li>').join('') + '</ol>';
-          return '<div class="field"><span>🔀 학생 화면 탭 순서 — ▲▼ 로 옮겨요 (맨 앞 탭이 들어오면 처음 보이는 화면)</span>' +
+          return '<div class="field"><span>▲▼ 로 옮겨요 (맨 앞 탭이 들어오면 처음 보이는 화면)</span>' +
             list('s', navOrder(nv.s, NAV_S), (k) => NAV_S_NAME[k]) +
             '<div class="row"><button class="btn sm ghost" id="navReset">기본 순서로</button></div></div>';
         })() +
-        '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
-        '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
-        '<div id="qr" class="qr"></div>' +
-        '<p class="small muted">학생은 주소(QR) → 자기 이름 → PIN 4자리로 들어와요. 한 번 들어오면 그 기기는 계속 로그인돼 있어요.</p></div>' +
-
-        '<div class="field"><span>📢 알림장 퀴즈 자동 만들기 — Gemini API 키 (선생님 기기에만 쓰여요, 학생은 못 읽어요)</span>' +
+        '</div>' +
+        '<div class="card"><h2>📢 알림장 퀴즈 자동 만들기</h2>' +
+        '<div class="field"><span>Gemini API 키 (선생님 기기에만 쓰여요, 학생은 못 읽어요)</span>' +
         '<div class="row"><input id="gk" type="password" class="grow" autocomplete="off" placeholder="' + (T.hasGemini ? '저장돼 있어요 · 바꾸려면 새 키를 넣어요' : 'Google AI Studio에서 받은 키 (마음 쑥쑥 키 그대로)') + '"><button class="btn sm primary" id="gkOk">저장</button>' + (T.hasGemini ? '<button class="btn sm ghost" id="gkDel">지우기</button>' : '') + '</div>' +
         '<p class="small muted">키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (마음 쑥쑥에 쓰는 키를 같이 써도 돼요). 알림장 글만 보내요 — 학생 이름은 넣지 마세요.</p></div>' +
+        '</div>' +
         '<div class="card"><h2>🔐 관리</h2>' +
         '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
         '<h3 class="sub">💾 데이터</h3><div class="row"><button class="btn" id="bk">⬇️ 백업 내려받기</button><label class="btn">⬆️ 백업 불러오기<input type="file" id="rs" accept=".json" hidden></label>' +

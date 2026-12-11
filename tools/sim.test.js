@@ -132,6 +132,8 @@ function makeDB() {
         return !!old && old.by === my && old.st === 'wait' && v == null;
       }
       if (k[1] === 'chat' && k.length === 4 && k[3] === 'lastAt') { const r = getAt('portal/chat/' + k[2]); return !!okMe && !!r && r.st === 'open' && (r.m || {})[my] === true && typeof v === 'number' && v <= db.now + 120000; }
+      // 💬 게시판 댓글: 있는 글(댓글 받는 글)에 내 이름으로 새 댓글만 — 고치기·지우기·가림 표시 못 함
+      if (k[1] === 'ncmt' && k.length === 4) { const n0 = getAt('portal/notice/' + k[2]); return !!okMe && getAt(p) == null && !!v && !!n0 && !!n0.title && n0.cmt !== false && v.s === my && Object.keys(v).every((x) => ['s', 't', 'at'].indexOf(x) >= 0) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 300 && typeof v.at === 'number' && v.at > db.now - 120000 && v.at < db.now + 120000; }
       if (k[1] === 'chatIdx' && k.length === 4) return !!act(k[2]) && ((v === true && (after('portal/chat/' + k[3]) || {}).by === k[2]) || (v == null && after('portal/chat/' + k[3]) == null));
       return false;
     }
@@ -180,7 +182,7 @@ function makeDB() {
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
-    if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match', 'ncmt'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'pfile' && k.length >= 2) return true;
     if (k[0] === 'portal' && ['matchw', 'chatIdx'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if ((k[0] === 'portal' && k[1] === 'chat' && k[2]) || (k[0] === 'chatmsg' && k[1])) { const b = getAt('bind/' + uid) || {}, rid = k[0] === 'chatmsg' ? k[1] : k[2]; if (b.s && b.p === getAt('pins/' + b.s) && (getAt('portal/chat/' + rid + '/m') || {})[b.s] === true) return true; }
@@ -1528,13 +1530,15 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const b0 = balB(), a0p = balA();
     ok(!Object.values((db.data.bank.ledger || {})[A.sid] || {}).some((l) => /칭찬/.test(l.why || '')), '칭찬을 보냈다고 MKL 이 저절로 생기지 않음');
     tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]').click(); await tick(100);
-    ok(balA() === a0p + 1 && balB() === b0 && db.data.portal.praise[pid0].mkl === true && !tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]'), '선생님이 [💰 보낸 학생 +1] → 칭찬을 보낸 학생에게만(편지마다 한 번)');
+    ok(balA() === a0p + 1 && balB() === b0 + 1 && db.data.portal.praise[pid0].mkl === true && !tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]') && /MKL 줌/.test(tw.document.querySelector('#p-portal').textContent), '선생님이 [💰 두 사람 +1씩] → 보낸 학생·받은 학생 모두 +1(편지마다 한 번)');
+    ok(Object.values(db.data.bank.ledger[B.sid]).some((l) => /칭찬을 받았어요/.test(l.why || '') && l.ref === 'praise:' + pid0 && l.app === 'teacher') && Object.values(db.data.bank.ledger[A.sid]).some((l) => /칭찬을 보냈어요/.test(l.why || '') && l.ref === 'praise:' + pid0), '장부에 보낸 쪽·받은 쪽 까닭이 따로 남음');
     tw.document.querySelector('#p-portal [data-px="pk2"]').click(); await confirmAsk(tw); await tick(80);
     ok(!db.data.portal.praise.pk2 && !(db.data.portal.inbox[A.sid] || {}).pk2, '🗑 지우기 → 기록과 받은 학생 편지함에서 함께');
     // 예전 방식으로 기다리던 편지(st wait)도 전달할 수 있다
     await tw.T.FB.update('', { 'portal/praise/old1': { from: A.sid, to: B.sid, text: '예전 편지', at: 5, st: 'wait' } }); await tick(80);
-    tw.document.querySelector('#p-portal [data-ok="old1"]:not([data-m])').click(); await tick(100);
-    ok(db.data.portal.praise.old1.st === 'sent' && db.data.portal.inbox[B.sid].old1.text === '예전 편지', '예전 방식으로 기다리던 편지 전달');
+    { const a1 = balA(), b1 = balB();
+      tw.document.querySelector('#p-portal [data-ok="old1"][data-m]').click(); await tick(100);
+      ok(db.data.portal.praise.old1.st === 'sent' && db.data.portal.inbox[B.sid].old1.text === '예전 편지' && balA() === a1 + 1 && balB() === b1 + 1, '예전 방식으로 기다리던 편지 전달 + 두 사람 💰1'); }
     await tw.T.FB.update('', { 'portal/praise/old1': null, ['portal/inbox/' + B.sid + '/old1']: null }); await tick(60);
     inb = Object.values(db.data.portal.inbox[B.sid]);
     ok(/칭찬 편지가 1통/.test(txt(pb)), '받은 학생 🏠 오늘에 새 편지 알림');
@@ -1543,9 +1547,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tick(1700);
     ok(!Object.values(db.data.portal.inbox[B.sid])[0].seen, '우체통을 열기 전에는 읽음 처리 안 됨');
     pb.document.getElementById('myBox').click(); await tick(60);
-    ok(/줄넘기/.test(txt(pb)) && pb.document.querySelector('.letter-list li.new') && pb.document.querySelector('#myBox.open'), '우체통을 누르면 받은 칭찬이 열림');
+    ok(!/줄넘기/.test(txt(pb)) && pb.document.querySelector('.letter-list li.new.sealed [data-let]') && pb.document.querySelector('#myBox.open') && pb.document.querySelectorAll('#myBox .env.new').length === 1 && /안 읽은 편지 1 \/ 모두 1통/.test(txt(pb)), '우체통을 누르면 봉인된 봉투가 보임(아직 내용·읽음 아님)');
     await tick(1700);
-    ok(inb.length && Object.values(db.data.portal.inbox[B.sid])[0].seen === true, '읽은 표시');
+    ok(!Object.values(db.data.portal.inbox[B.sid])[0].seen, '우체통만 열어서는 읽음 처리 안 됨');
+    { // 선생님 화면: 안 읽음 1 / 1통
+      tw.document.querySelector('#prSeg [data-v="box"]').click(); await tick(60);
+      const f = tw.document.querySelector('.mbx[data-mbx="' + B.sid + '"]');
+      ok(/안 읽음 1\s*\/ 1통/.test(f.textContent) && f.querySelectorAll('.env.new').length === 1 && /아직 안 읽은 편지 \d+ \/ \d+통/.test(tw.document.querySelector('.mb-bar').textContent), '선생님 우편함: 안 읽음 1 / 1통 + 봉인된 봉투');
+      pb.document.querySelector('[data-let]').click(); await tick(100);
+      ok(/줄넘기/.test(txt(pb)) && !pb.document.querySelector('.letter-list .sealed') && pb.document.querySelector('.letter-list li.just') && Object.values(db.data.portal.inbox[B.sid])[0].seen === true && /모두 읽었어요/.test(txt(pb)) && !pb.document.querySelector('#myBox .env.new'), '봉투를 눌러 열면 내용이 보이고 그 편지만 읽음');
+      const f2 = tw.document.querySelector('.mbx[data-mbx="' + B.sid + '"]');
+      ok(/1통 · 다 읽음/.test(f2.textContent) && !f2.querySelector('.env.new') && !f2.classList.contains('fresh'), '선생님 우편함: 다 읽음으로 바뀜');
+      tw.document.querySelector('#prSeg [data-v="log"]').click(); await tick(60); }
 
     // 🗓️ 학생 달력
     pb.document.querySelector('.p-nav [data-s="cal"]').click(); await tick(40);
@@ -1743,8 +1756,38 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       await putFiles([new tw.File(['새 파일'], '준비물.txt', { type: 'text/plain' })]);
       td.querySelector('.modal-bg #nS').click(); await tick(200);
       ok(NT()[nid].title === '현장체험학습 안내(수정)' && NT()[nid].at === N0.at && NT()[nid].files.f1.n === '준비물.txt' && Object.keys(db.data.pfile[nid]).length === 1 && /새 파일|data:text/.test(db.data.pfile[nid].f1) && NT()[nid].links.l1.u === 'https://forms.gle/abc', '고치기: 파일 바꾸기·링크와 올린 날짜 유지');
+      // --- 🔗 글 속 주소 → 새 탭 링크 (채팅·댓글·공지 글 공용 PORTAL.linkify) ---
+      { const L = tw.PORTAL.linkify('자료 https://naver.com/a?b=1&c=2. 또 www.youtube.com/x) <img src=x onerror=1> javascript:alert(1)');
+        ok(/<a href="https:\/\/naver\.com\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">/.test(L) && /<a href="https:\/\/www\.youtube\.com\/x"/.test(L) && L.indexOf('<img') < 0 && L.indexOf('&lt;img') >= 0 && !/href="javascript/.test(L) && /<\/a>\. 또/.test(L), '주소는 새 탭 링크로(끝 마침표·괄호 빼고), 태그는 글자로, javascript: 는 링크 안 됨'); }
+      // --- 💬 게시판 댓글 ---
+      const CM = () => ((db.data.portal.ncmt || {})[nid]) || {};
+      await sSec(pb, 'notice');
+      pb.document.querySelector('[data-cw="' + nid + '"]').click(); await tick(40);
+      pb.document.querySelector('.modal-bg #cmT').value = '여기 참고하세요 https://example.com/map 감사합니다'; pb.document.querySelector('.modal-bg #cmS').click(); await tick(150);
+      const c1 = Object.keys(CM())[0];
+      ok(c1 && CM()[c1].s === B.sid && !pb.document.querySelector('.modal-bg') && pb.document.querySelector('.cmt.me a[href="https://example.com/map"][target="_blank"]') && pb.document.querySelector('.cmt.me b').textContent === B.name, '학생 댓글: 내 이름으로 올라가고 주소는 새 탭 링크');
+      await sSec(pa, 'notice');
+      ok(pa.document.querySelector('.cmt a[href="https://example.com/map"]') && !pa.document.querySelector('.cmt.me'), '다른 학생에게도 댓글이 보임');
+      ok(await den(fb2.set('portal/ncmt/' + nid + '/' + c1 + '/t', '고침')) && await den(fb2.remove('portal/ncmt/' + nid + '/' + c1)) && await den(fb2.set('portal/ncmt/' + nid + '/zz1', { s: A.sid, t: '남인 척', at: db.now })) && await den(fb2.set('portal/ncmt/' + nid + '/zz2', { s: B.sid, t: '가림 표시', at: db.now, hid: true })) && await den(fb2.set('portal/ncmt/nopost/zz3', { s: B.sid, t: '없는 글', at: db.now })) && await den(fb2.set('portal/ncmt/' + nid + '/zz4', { s: B.sid, t: 'x'.repeat(301), at: db.now })), '규칙: 댓글 고치기·지우기·남인 척·가림 표시·없는 글·너무 긴 글 거절');
+      tw.T.portalOpen('notice'); await tick(100);
+      ok(q('#p-portal .cmt a[href="https://example.com/map"]') && q('[data-ch="' + nid + '/' + c1 + '"]'), '선생님 게시판에 댓글·가리기 단추');
+      q('[data-ch="' + nid + '/' + c1 + '"]').click(); await tick(100);
+      ok(CM()[c1].hid === true && /선생님이 가린 댓글/.test(pb.document.querySelector('.cmt').textContent) && !pb.document.querySelector('.cmt a'), '가리기 → 학생에게는 가린 댓글로(원문은 남음)');
+      q('[data-ch="' + nid + '/' + c1 + '"]').click(); await tick(100);
+      q('[data-cw="' + nid + '"]').click(); await tick(40); td.querySelector('.modal-bg #tcT').value = '좋은 자료 고마워요'; td.querySelector('.modal-bg #tcS').click(); await tick(120);
+      ok(Object.values(CM()).some((c) => c.s === 't') && /선생님/.test(pb.document.querySelector('.cmt.tch b').textContent), '선생님 댓글');
+      for (let i = 0; i < 3; i++) await fa.set('portal/ncmt/' + nid + '/more' + i, { s: A.sid, t: '댓글 ' + i, at: db.now + i });
+      await tick(100);
+      ok(pb.document.querySelectorAll('.post-list .cmt').length === 3 && /이전 댓글 2개/.test(pb.document.querySelector('[data-cmore]').textContent), '댓글이 많으면 최근 3개 + [이전 댓글 보기]');
+      pb.document.querySelector('[data-cmore]').click(); await tick(60);
+      ok(pb.document.querySelectorAll('.post-list .cmt').length === 5, '[이전 댓글 보기] → 모두');
+      // 댓글 받지 않는 글
+      q('#p-portal [data-ne="' + nid + '"]').click(); await tick(40); td.querySelector('.modal-bg #nCmt').checked = false; td.querySelector('.modal-bg #nS').click(); await tick(200);
+      ok(NT()[nid].cmt === false && !pb.document.querySelector('[data-cw]') && pb.document.querySelectorAll('.post-list .cmt').length === 5 && await den(fb2.set('portal/ncmt/' + nid + '/zz5', { s: B.sid, t: '막힌 글', at: db.now })), '학생 댓글 끄기 → 쓰기 단추 없음·규칙도 거절(있던 댓글은 남음)');
+      q('[data-cx2="' + nid + '/' + c1 + '"]').click(); await confirmAsk(tw); await tick(100);
+      ok(!CM()[c1] && Object.keys(CM()).length === 4, '선생님이 댓글 하나 지우기');
       q('#p-portal [data-nx="' + nid + '"]').click(); await confirmAsk(tw); await tick(120);
-      ok(!NT()[nid] && !(db.data.pfile || {})[nid], '글 지우기 → 파일도 함께');
+      ok(!NT()[nid] && !(db.data.pfile || {})[nid] && !(db.data.portal.ncmt || {})[nid], '글 지우기 → 파일·댓글도 함께');
     }
     if (process.env.DUMP) {
       const dir = process.env.DUMP, save = (w, name) => fs.writeFileSync(path.join(dir, name + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));
@@ -1916,7 +1959,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(!d.querySelector('.mb-list'), '[모두 닫기]');
       d.querySelector('#prSeg [data-v="tbl"]').click(); await tick(60);
       const row = (sid) => d.querySelector('.pr-tbl tr[data-prow="' + sid + '"]');
-      ok(d.querySelectorAll('.pr-tbl tbody tr').length === st.length && /발표를 잘/.test(row(C3.sid).textContent) && row(C3.sid).textContent.indexOf(A.name) >= 0 && row(C3.sid).cells[2].textContent === '1' && Number(row(A.sid).cells[3].textContent) >= 1 && /아직 없음/.test(row(st[5].sid).textContent), '명렬표: 번호순 한 줄씩 — 받은 칭찬(보낸 사람·내용)·받은 수·보낸 수');
+      ok(d.querySelectorAll('.pr-tbl tbody tr').length === st.length && /발표를 잘/.test(row(C3.sid).textContent) && row(C3.sid).textContent.indexOf(A.name) >= 0 && /^1\s*안 읽음 1$/.test(row(C3.sid).cells[2].textContent) && Number(row(A.sid).cells[3].textContent) >= 1 && /아직 없음/.test(row(st[5].sid).textContent), '명렬표: 번호순 한 줄씩 — 받은 칭찬(보낸 사람·내용)·받은 수·보낸 수');
       d.querySelector('#prSeg [data-v="box"]').click(); await tick(40); d.getElementById('mbAll').click(); await tick(60);
       if (process.env.DUMP) { const sv = (name) => fs.writeFileSync(path.join(process.env.DUMP, name + '.html'), '<!doctype html>' + tw.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));
         sv('m-box'); d.querySelector('#prSeg [data-v="tbl"]').click(); await tick(40); sv('m-tbl'); d.querySelector('#prSeg [data-v="box"]').click(); await tick(40); }

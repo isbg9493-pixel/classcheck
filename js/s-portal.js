@@ -26,7 +26,7 @@
     on('tt', 'portal/tt'); on('meal', 'portal/meal'); on('events', 'portal/events'); on('jobs', 'portal/jobs'); on('votes', 'portal/votes');
     // 📌 게시판 · 🤝 짝 매칭(내 낱말만) · 💬 채팅(내 방 목록) — 규칙이 옛것이어도 다른 화면은 그대로(mine=1: 오류 안내 안 띄움)
     P.rooms = {}; P.roomOff = {};
-    on('notice', 'portal/notice', 1); on('match', 'portal/match', 1); on('matchw', 'portal/matchw/' + S.sid, 1);
+    on('notice', 'portal/notice', 1); on('ncmt', 'portal/ncmt', 1); on('match', 'portal/match', 1); on('matchw', 'portal/matchw/' + S.sid, 1);
     S.offs.push(C.FB.on('portal/chatIdx/' + S.sid, (v) => { P.chatIdx = v || {}; syncRooms(); if (TABS[S.tab]) C.render(); }, () => {}));
     on('jobdone', 'portal/jobdone/' + S.sid, 1); on('inbox', 'portal/inbox/' + S.sid, 1); on('suggest', 'portal/suggest/' + S.sid, 1); on('cast', 'portal/cast/' + S.sid, 1);
   }
@@ -139,27 +139,39 @@
   }
 
   // 💌 내 우체통: 우체통 하나만 보이고, 누르면 열려서 받은 칭찬이 나온다. 새 편지가 있으면 깃발이 서 있다(열어야 읽음 처리)
+  /* 💌 내 우체통 (2026-12-12 다시 만듦): 칸 안의 봉투 = 받은 편지. 안 읽은 편지는 봉인된 봉투로 보이고 **하나씩 눌러 열 때** 읽음 처리
+   *   (예전에는 우체통을 열기만 하면 모두 읽음 → 선생님 화면의 '안 읽음 n / 모두 m통'이 실제와 달랐다) */
   function praiseSec() {
     const list = Object.keys(P.inbox).map((k) => Object.assign({ pid: k }, P.inbox[k])).sort((a, b) => b.at - a.at);
-    const nw = newPraise().length, op = !!P.boxOpen && list.length > 0;
+    const nw = newPraise().length, op = !!P.boxOpen && list.length > 0, lo = P.letOpen || {};
+    const envs = list.slice(0, 8).map((l) => '<i class="env' + (l.seen ? '' : ' new') + '"></i>').join('') + (list.length > 8 ? '<i class="env-more">+' + (list.length - 8) + '</i>' : '');
+    const day = (l) => esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at))));
+    const one = (l, i) => (!l.seen && !lo[l.pid])
+      ? '<li class="new sealed" style="--i:' + i + '"><button data-let="' + l.pid + '"><i class="env new big" aria-hidden="true"></i><span><em><b>' + esc(l.from || '비밀 친구') + '</b>의 편지가 왔어요</em><small>눌러서 열어 봐요 · ' + day(l) + '</small></span></button></li>'
+      : '<li class="' + (lo[l.pid] ? 'new just' : '') + '" style="--i:' + i + '"><p>' + esc(l.text) + '</p><small>' + esc(l.from || '비밀 친구') + ' · ' + day(l) + '</small></li>';
     return '<div class="row between"><h3 class="sec">내 우체통</h3><button class="btn primary sm" id="prNew">💌 칭찬 보내기</button></div>' +
       '<button class="mybox' + (list.length ? ' has' : '') + (nw ? ' fresh' : '') + (op ? ' open' : '') + '" id="myBox"' + (list.length ? ' aria-expanded="' + op + '"' : '') + '>' +
-      '<span class="mybox-body"><i class="mybox-flag" aria-hidden="true"></i><span class="mybox-slot" aria-hidden="true"></span><b>' + esc((C.S.roster[C.S.sid] || {}).name || '') + '</b></span>' +
+      '<span class="mybox-body"><span class="mbx-hole" aria-hidden="true">' + envs + '</span><b>' + esc((C.S.roster[C.S.sid] || {}).name || '') + '</b></span>' +
       '<span class="mybox-tx">' + (!list.length ? '<b>아직 받은 칭찬이 없어요</b><small>먼저 친구의 좋은 점을 찾아 칭찬을 보내 볼까요?</small>'
-        : nw ? '<b>새 칭찬 ' + nw + '통이 왔어요!</b><small>우체통을 눌러 열어 봐요 · 모두 ' + list.length + '통</small>'
-          : '<b>받은 칭찬 ' + list.length + '통</b><small>' + (op ? '눌러서 닫기' : '우체통을 눌러 열어 봐요') + '</small>') + '</span></button>' +
-      (op ? '<ul class="letter-list">' + list.map((l, i) => '<li class="' + (l.seen ? '' : 'new') + '" style="--i:' + i + '"><p>' + esc(l.text) + '</p><small>' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + '</small></li>').join('') + '</ul>' : '') +
+        : nw ? '<b>새 칭찬 ' + nw + '통이 왔어요!</b><small>안 읽은 편지 ' + nw + ' / 모두 ' + list.length + '통 · ' + (op ? '봉투를 눌러 열어 봐요' : '우체통을 눌러 열어 봐요') + '</small>'
+          : '<b>받은 칭찬 ' + list.length + '통</b><small>모두 읽었어요 · ' + (op ? '눌러서 닫기' : '우체통을 눌러 다시 읽어 봐요') + '</small>') + '</span></button>' +
+      (op ? '<ul class="letter-list">' + list.map(one).join('') + '</ul>' : '') +
       '<p class="small muted">칭찬·고마움 편지는 친구에게 바로 전해져요. 선생님은 모든 편지를 볼 수 있어요(비밀 친구로 보낸 것도).</p>';
   }
   bind.praise = () => {
     $('prNew').onclick = praiseForm;
     $('myBox').onclick = () => {
       if (!Object.keys(P.inbox).length) { praiseForm(); return; }   // 빈 우체통을 누르면 보내기부터
-      P.boxOpen = !P.boxOpen; C.render();
+      P.boxOpen = !P.boxOpen; if (!P.boxOpen) P.letOpen = {}; C.render();
     };
-    // 읽은 표시: 우체통을 열어 본 뒤에 (새 편지 표시는 한 번 보여 주고)
-    if (P.boxOpen) { const up = {}; newPraise().forEach((k) => (up['portal/inbox/' + C.S.sid + '/' + k + '/seen'] = true));
-      if (Object.keys(up).length) setTimeout(() => C.FB.update('', up).catch(() => {}), 1500); }
+    // 봉투를 눌러 연 편지만 읽음 처리 (선생님 화면의 '안 읽음 n / m통'과 맞는다)
+    view().querySelectorAll('[data-let]').forEach((b) => (b.onclick = () => {
+      const pid = b.dataset.let; (P.letOpen = P.letOpen || {})[pid] = true;
+      if (P.inbox[pid]) P.inbox[pid].seen = true;
+      C.FB.update('', { ['portal/inbox/' + C.S.sid + '/' + pid + '/seen']: true }).catch(() => {});
+      if (window.SFX && SFX.play) { try { SFX.play('ding'); } catch (e) {} }
+      C.render();
+    }));
   };
   function praiseForm() {
     const S = C.S, day = today(), sent = store.get('pr_sent', {});
@@ -282,11 +294,30 @@
     const all = posts(), seen = store.get('nt_seen_' + C.S.sid, 0);
     if (!all.length) return '<div class="secret"><b>📌</b><p>선생님이 올린 공지가 여기에 보여요.</p></div>';
     return '<h3 class="sec">게시판</h3><ul class="post-list">' + all.map((p) => '<li class="' + (p.pin ? 'pin' : '') + (p.at > seen ? ' new' : '') + '"><div class="post-h"><b>' + (p.pin ? '📌 ' : '') + esc(p.title) + '</b><small>' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at)))) + (p.at > seen ? ' <span class="cnt">새 글</span>' : '') + '</small></div>' +
-      (p.text ? '<p>' + esc(p.text) + '</p>' : '') + '<div class="att-row">' +
+      (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') + '<div class="att-row">' +
       Object.keys(p.links || {}).sort().map((k) => p.links[k]).filter((l) => l && PORTAL.cleanUrl(l.u)).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(PORTAL.cleanUrl(l.u)) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
-      Object.keys(p.files || {}).sort().map((k) => '<button class="btn sm" data-nf="' + p.id + '/' + k + '">' + (p.files[k].img ? '🖼️ ' : '📎 ') + esc(p.files[k].n) + ' <small>' + PORTAL.fileSize(p.files[k].size || 0) + '</small></button>').join('') + '</div></li>').join('') + '</ul>';
+      Object.keys(p.files || {}).sort().map((k) => '<button class="btn sm" data-nf="' + p.id + '/' + k + '">' + (p.files[k].img ? '🖼️ ' : '📎 ') + esc(p.files[k].n) + ' <small>' + PORTAL.fileSize(p.files[k].size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p) + '</li>').join('') + '</ul>';
+  }
+  /** 글 아래 댓글: 우리 반 모두가 본다(실명). 3개가 넘으면 최근 3개만 보이고 [이전 댓글 보기] */
+  function cmtHtml(p) {
+    const all = (P.ncmt || {})[p.id] || {}, cs = Object.keys(all).map((k) => Object.assign({ cid: k }, all[k])).sort((a, b) => a.at - b.at);
+    const show = (P.cmtAll && P.cmtAll[p.id]) ? cs : cs.slice(-3);
+    const who = (s) => s === 't' ? '선생님' : ((C.S.roster[s] || {}).name || '친구');
+    const one = (c) => '<div class="cmt' + (c.s === C.S.sid ? ' me' : c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '"><b>' + esc(who(c.s)) + '</b><span>' + (c.hid ? '선생님이 가린 댓글이에요.' : PORTAL.linkify(c.t)) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) + '</small></div>';
+    return '<div class="cmts">' + (cs.length > show.length ? '<button class="cmt-more" data-cmore="' + p.id + '">이전 댓글 ' + (cs.length - show.length) + '개 보기</button>' : '') + show.map(one).join('') +
+      (p.cmt === false ? '' : '<button class="btn sm ghost" data-cw="' + p.id + '">💬 댓글 쓰기</button>') + '</div>';
   }
   bind.notice = () => {
+    view().querySelectorAll('[data-cmore]').forEach((b) => (b.onclick = () => { (P.cmtAll = P.cmtAll || {})[b.dataset.cmore] = true; C.render(); }));
+    view().querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.cw;
+      const m = modal('<h3>💬 댓글 쓰기</h3><p class="small muted">' + esc((P.notice[id] || {}).title || '') + '</p><textarea id="cmT" rows="3" maxlength="300" placeholder="하고 싶은 말 (주소를 쓰면 누를 수 있는 링크가 돼요)"></textarea>' +
+        '<p class="small muted">댓글은 내 이름으로 우리 반 모두에게 보여요. 올린 뒤에는 고치거나 지울 수 없어요.</p><div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="cmS">올리기</button></div>');
+      m.querySelector('#cmS').onclick = () => {
+        const t = m.querySelector('#cmT').value.trim().slice(0, 300); if (!t) { toast('댓글을 써 주세요.'); return; }
+        C.FB.set('portal/ncmt/' + id + '/' + PORTAL.newId(), { s: C.S.sid, t, at: C.FB.now() }).then(() => m.close(), () => toast('올리지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
+      };
+    }));
     view().querySelectorAll('[data-nf]').forEach((b) => (b.onclick = () => {
       const [id, k] = b.dataset.nf.split('/'), meta = ((P.notice[id] || {}).files || {})[k] || {};
       b.disabled = true;
@@ -364,7 +395,7 @@
       const list = Object.keys(msgs).map((k) => Object.assign({ mid: k }, msgs[k])).sort((a, b) => a.at - b.at);
       store.set('ch_' + C.S.sid + rid, C.FB.now());
       log.innerHTML = list.length ? list.map((x) => '<div class="msg' + (x.s === S.sid ? ' me' : x.s === 't' ? ' tch' : '') + (x.hid ? ' hid' : '') + '">' + (x.s === S.sid ? '' : '<b>' + esc(rname(x.s)) + '</b>') +
-        '<p>' + (x.hid ? '선생님이 가린 글이에요.' : esc(x.t)) + '</p><small>' + esc(PORTAL.chatTime(x.at, today())) + '</small></div>').join('') : '<p class="muted small">첫 글을 써 봐요!</p>';
+        '<p>' + (x.hid ? '선생님이 가린 글이에요.' : PORTAL.linkify(x.t)) + '</p><small>' + esc(PORTAL.chatTime(x.at, today())) + '</small></div>').join('') : '<p class="muted small">첫 글을 써 봐요!</p>';
       log.scrollTop = log.scrollHeight;
     };
     off = C.FB.on('chatmsg/' + rid, (v) => { msgs = v || {}; draw(); }, () => { log.innerHTML = '<p class="b-foot">대화를 읽지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>'; });

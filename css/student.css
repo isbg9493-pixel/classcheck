@@ -316,24 +316,17 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 
 /* ===== 💌 내 우체통 (2026-12-11) — 우체통 하나, 누르면 열려서 받은 칭찬이 나옴 ===== */
 .mybox{display:flex;align-items:center;gap:16px;width:100%;margin:6px 0 12px;padding:14px;background:var(--paper);border:0;border-radius:18px;text-align:left;color:var(--ink);cursor:pointer}
-.mybox-body{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:center;width:104px;height:96px;padding-bottom:12px;background:#e9eef7;border:2.5px solid #c9d3e6;border-radius:52px 52px 12px 12px;transition:transform .15s}
-.mybox.has .mybox-body{background:#dfe9ff;border-color:#9db6ee}
-.mybox.open .mybox-body{background:#fff7e0;border-color:#e6c66a}
+.mybox-body{flex:none;display:flex;flex-direction:column;gap:6px;width:132px;padding:7px 7px 8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;transition:transform .15s}
+.mybox.fresh .mybox-body{border-color:#f3a3ad;animation:myboxNudge 1.6s ease-in-out 2}
+.mybox.open .mybox-body{border-color:#e6c66a;background:#fffdf5}
+.mybox:not(.has) .mbx-hole{background:var(--paper2);box-shadow:inset 0 2px 5px rgba(0,0,0,.08)}
 .mybox:active .mybox-body{transform:scale(.97)}
-.mybox-body b{font-size:14px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mybox-slot{position:absolute;top:22px;left:50%;width:52px;height:7px;margin-left:-26px;border-radius:4px;background:#1b1f3b;opacity:.3}
-.mybox.has .mybox-slot{opacity:.6}
-.mybox-flag{position:absolute;right:-4px;top:16px;width:5px;height:34px;border-radius:3px;background:#9aa6bd;transform-origin:50% 100%;transform:rotate(90deg);transition:transform .3s}
-.mybox-flag::after{content:'';position:absolute;left:5px;top:0;width:18px;height:13px;border-radius:0 4px 4px 0;background:#9aa6bd}
-.mybox.has .mybox-flag{transform:rotate(0)}
-.mybox.has .mybox-flag,.mybox.has .mybox-flag::after{background:#5b7fd6}
-.mybox.fresh .mybox-flag,.mybox.fresh .mybox-flag::after{background:#e5484d}
-.mybox.fresh .mybox-body{animation:myboxNudge 1.6s ease-in-out 2}
+.mybox-body b{padding:0 3px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mybox-tx{display:flex;flex-direction:column;gap:3px;min-width:0}.mybox-tx b{font-size:17px}.mybox-tx small{color:var(--sub)}
 .mybox.open + .letter-list li{animation:letIn .3s both;animation-delay:calc(var(--i) * 50ms)}
 @keyframes myboxNudge{0%,100%{transform:none}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:none}}
 @keyframes letIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.mybox.fresh .mybox-body,.mybox.open + .letter-list li{animation:none}.mybox-flag{transition:none}}
+@media (prefers-reduced-motion:reduce){.mybox.fresh .mybox-body,.mybox.open + .letter-list li,.letter-list li.just{animation:none}}
 
 /* ===== 📱 폰 아래 메뉴 (2026-12-11) — 탭 줄이 옆으로 길어 체크보드 탭이 화면 밖에 있었음 =====
    폰(560px 이하)에서만: 화면 아래에 큰 메뉴, 위 탭 줄에는 보드만(체크보드를 골랐을 때만 보임). 아이패드·PC 는 예전 그대로 */
@@ -381,3 +374,11 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   .chat-log{height:46dvh}
   .mem-pick{grid-template-columns:repeat(3,1fr)}
 }
+
+/* 💌 봉인된 편지(아직 안 읽음): 봉투째 단추 — 누르면 열리고 그때 읽음 */
+.letter-list li.sealed{padding:0;background:#fff}
+.letter-list li.sealed button{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 14px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.letter-list li.sealed span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.letter-list li.just{animation:letOpen .35s both}
+@keyframes letOpen{from{opacity:.3;transform:scale(.96) translateY(-4px)}to{opacity:1;transform:none}}
+.letter-list li.sealed em{font-style:normal}

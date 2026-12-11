@@ -176,7 +176,7 @@
     const draw = () => {
       const list = Object.keys(msgs).map((k) => Object.assign({ mid: k }, msgs[k])).sort((a, b) => a.at - b.at);
       store.set('tch_' + rid, T.FB.now());
-      log.innerHTML = list.length ? list.map((x) => '<div class="msg' + (x.s === 't' ? ' tch' : '') + (x.hid ? ' hid' : '') + '"><b>' + esc(nm(x.s)) + '</b><p>' + esc(x.t) + '</p><small>' + esc(PORTAL.chatTime(x.at, today())) + (x.hid ? ' · 가림' : '') +
+      log.innerHTML = list.length ? list.map((x) => '<div class="msg' + (x.s === 't' ? ' tch' : '') + (x.hid ? ' hid' : '') + '"><b>' + esc(nm(x.s)) + '</b><p>' + PORTAL.linkify(x.t) + '</p><small>' + esc(PORTAL.chatTime(x.at, today())) + (x.hid ? ' · 가림' : '') +
         ' <button class="x" data-hid="' + x.mid + '">' + (x.hid ? '다시 보이기' : '가리기') + '</button></small></div>').join('') : '<p class="muted small">아직 글이 없어요.</p>';
       log.scrollTop = log.scrollHeight;
       log.querySelectorAll('[data-hid]').forEach((b) => (b.onclick = () => T.FB.update('chatmsg/' + rid + '/' + b.dataset.hid, { hid: msgs[b.dataset.hid].hid ? null : true }).catch(() => toast('바꾸지 못했어요. 보안 규칙을 새로 게시해 주세요.'))));
@@ -199,16 +199,30 @@
   function noticeSec(el) {
     const all = posts();
     el.innerHTML = '<div class="row between"><h3>📌 게시판</h3><button class="btn sm primary" id="nAdd">＋ 글쓰기</button></div>' +
-      '<p class="small muted">선생님만 쓰는 공지 게시판이에요. 학생은 🏫 우리 반 → 📌 게시판에서 읽어요. 링크 3개·파일 3개(한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지, 사진은 저절로 줄여요)를 붙일 수 있어요.</p>' +
-      (all.length ? '<ul class="pv-list">' + all.map((p) => '<li><div><b>' + (p.pin ? '📌 ' : '') + esc(p.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at)))) + '</small>' + (p.text ? '<p>' + esc(p.text) + '</p>' : '') +
+      '<p class="small muted">선생님이 글을 올리는 게시판이에요. 학생은 🏫 우리 반 → 📌 게시판에서 읽고 댓글을 달아요(실명, 주소는 링크로). 링크 3개·파일 3개(한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지, 사진은 저절로 줄여요)를 붙일 수 있어요.</p>' +
+      (all.length ? '<ul class="pv-list">' + all.map((p) => '<li><div><b>' + (p.pin ? '📌 ' : '') + esc(p.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at)))) + '</small>' + (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') +
         '<div class="att-row">' + linksOf(p).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(l.u) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
-        filesOf(p).map((f) => '<button class="btn sm" data-nf="' + p.id + '/' + f.k + '">' + (f.img ? '🖼️ ' : '📎 ') + esc(f.n) + ' <small>' + PORTAL.fileSize(f.size || 0) + '</small></button>').join('') + '</div></div>' +
+        filesOf(p).map((f) => '<button class="btn sm" data-nf="' + p.id + '/' + f.k + '">' + (f.img ? '🖼️ ' : '📎 ') + esc(f.n) + ' <small>' + PORTAL.fileSize(f.size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p) + '</div>' +
         '<div class="row"><button class="btn sm" data-ne="' + p.id + '">고치기</button><button class="btn sm ghost" data-nx="' + p.id + '">🗑</button></div></li>').join('') + '</ul>'
         : '<p class="muted small">아직 글이 없어요.</p>');
     $('nAdd').onclick = () => noticeEdit();
     el.querySelectorAll('[data-ne]').forEach((b) => (b.onclick = () => noticeEdit(Object.assign({ id: b.dataset.ne }, D().notice[b.dataset.ne]))));
-    el.querySelectorAll('[data-nx]').forEach((b) => (b.onclick = async () => { if (await ask('이 글을 지울까요? 붙인 파일도 함께 지워져요.', '지우기', true)) up({ ['portal/notice/' + b.dataset.nx]: null, ['pfile/' + b.dataset.nx]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-nx]').forEach((b) => (b.onclick = async () => { if (await ask('이 글을 지울까요? 붙인 파일과 댓글도 함께 지워져요.', '지우기', true)) up({ ['portal/notice/' + b.dataset.nx]: null, ['pfile/' + b.dataset.nx]: null, ['portal/ncmt/' + b.dataset.nx]: null }, '지웠어요.'); }));
     el.querySelectorAll('[data-nf]').forEach((b) => (b.onclick = () => { const [id, k] = b.dataset.nf.split('/'); T.fileOpen(id, k, ((D().notice[id] || {}).files || {})[k] || {}); }));
+    // 💬 댓글: 가리기(학생에게는 '선생님이 가린 댓글' — 원문은 남음)·지우기·선생님 댓글
+    el.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = () => { const [id, cid] = b.dataset.ch.split('/'), c = ((D().ncmt || {})[id] || {})[cid]; if (c) up({ ['portal/ncmt/' + id + '/' + cid + '/hid']: c.hid ? null : true }); }));
+    el.querySelectorAll('[data-cx2]').forEach((b) => (b.onclick = async () => { if (await ask('이 댓글을 지울까요?', '지우기', true)) up({ ['portal/ncmt/' + b.dataset.cx2]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.cw, m = T.modal('<h3>💬 선생님 댓글</h3><textarea id="tcT" rows="3" maxlength="300" style="width:100%" placeholder="주소를 쓰면 누를 수 있는 링크가 돼요"></textarea><div class="row end" style="margin-top:10px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="tcS">올리기</button></div>');
+      m.querySelector('#tcS').onclick = () => { const t = m.querySelector('#tcT').value.trim().slice(0, 300); if (!t) return; up({ ['portal/ncmt/' + id + '/' + PORTAL.newId()]: { s: 't', t, at: T.FB.now() } }); m.close(); };
+    }));
+  }
+  /** 글 아래 댓글 줄 (교사용: 가리기·지우기 단추) */
+  function cmtHtml(p) {
+    const all = (D().ncmt || {})[p.id] || {}, cs = Object.keys(all).map((k) => Object.assign({ cid: k }, all[k])).sort((a, b) => a.at - b.at);
+    return '<div class="cmts">' + (p.cmt === false ? '<span class="chip">댓글 받지 않음</span>' : '') + cs.map((c) => '<div class="cmt' + (c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '"><b>' + esc(nm(c.s)) + '</b><span>' + PORTAL.linkify(c.t) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) + (c.hid ? ' · 가림' : '') +
+      ' <button class="x" data-ch="' + p.id + '/' + c.cid + '">' + (c.hid ? '다시 보이기' : '가리기') + '</button><button class="x" data-cx2="' + p.id + '/' + c.cid + '">지우기</button></small></div>').join('') +
+      '<button class="btn sm ghost" data-cw="' + p.id + '">💬 선생님 댓글</button></div>';
   }
   /** 붙인 파일 열기: 사진은 창으로, 그 밖은 내려받기 (학생 화면도 같은 방식 — s-portal.js) */
   T.fileOpen = (id, k, meta) => T.FB.get('pfile/' + id + '/' + k).then((d) => {
@@ -227,6 +241,7 @@
       '<div class="field"><span>📎 파일 (최대 ' + PORTAL.FILE_N + '개 · 한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지 · 사진은 저절로 줄여요)</span><div id="nFiles" class="att-row"></div><input type="file" id="nF" multiple></div>' +
       '<p class="small muted">큰 파일(영상·긴 PDF)은 구글 드라이브 등에 올리고 링크로 붙여 주세요.</p>' +
       '<label class="chk"><input type="checkbox" id="nPin"' + (p && p.pin ? ' checked' : '') + '> 📌 맨 위에 고정</label>' +
+      '<label class="chk"><input type="checkbox" id="nCmt"' + (p && p.cmt === false ? '' : ' checked') + '> 💬 학생 댓글 받기 (실명 · 학생은 자기 댓글을 고치거나 지울 수 없어요)</label>' +
       '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="nS">' + (p ? '저장' : '올리기') + '</button></div>', 'wide');
     const drawF = () => {
       m.querySelector('#nFiles').innerHTML = keep.map((f, i) => '<span class="chip">' + (f.img ? '🖼️ ' : '📎 ') + esc(f.n) + ' <button class="x" data-fk="' + i + '">✕</button></span>').join('') +
@@ -261,7 +276,7 @@
       try {
         for (const f of add) { const k = free.shift(); await T.FB.set('pfile/' + id + '/' + k, f.data); files[k] = { n: f.n, size: f.size }; if (f.img) files[k].img = true; }   // 큰 글자라 하나씩 따로 올린다
         (p ? filesOf(p) : []).filter((f) => !files[f.k]).forEach((f) => (o['pfile/' + id + '/' + f.k] = null));
-        const v = { title, at: p ? p.at : T.FB.now() }; if (text) v.text = text; if (Object.keys(links).length) v.links = links; if (Object.keys(files).length) v.files = files; if (m.querySelector('#nPin').checked) v.pin = true;
+        const v = { title, at: p ? p.at : T.FB.now() }; if (text) v.text = text; if (Object.keys(links).length) v.links = links; if (Object.keys(files).length) v.files = files; if (m.querySelector('#nPin').checked) v.pin = true; if (!m.querySelector('#nCmt').checked) v.cmt = false;
         if (p) v.edAt = T.FB.now();
         o['portal/notice/' + id] = v;
         await T.upd('', o, p ? '저장했어요.' : '📌 글을 올렸어요.'); m.close();

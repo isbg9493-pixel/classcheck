@@ -545,23 +545,18 @@ body.kiosk-on{overflow:hidden}
 .mbx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px;align-items:start;margin-bottom:14px}
 .mbx{position:relative;min-width:0}
 .mbx.open{grid-column:span 2}
-.mbx-face{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:104px;padding:30px 10px 12px;
-  background:#e9eef7;border:2px solid #c9d3e6;border-radius:52px 52px 14px 14px;color:var(--ink);text-align:center;cursor:pointer;transition:transform .15s,background .15s}
-.mbx-face:disabled{cursor:default;opacity:.55;background:var(--paper)}
-.mbx.has .mbx-face{background:#dfe9ff;border-color:#9db6ee}
-.mbx.has .mbx-face:hover{transform:translateY(-2px)}
-.mbx.open .mbx-face{background:#fff7e0;border-color:#e6c66a;border-radius:52px 52px 0 0;border-bottom-style:dashed}
-.mbx-slot{position:absolute;top:14px;left:50%;width:44px;height:6px;margin-left:-22px;border-radius:3px;background:#1b1f3b;opacity:.28}
-.mbx.has .mbx-slot{opacity:.6}
-.mbx-face b{font-size:15px;line-height:1.25;word-break:keep-all}.mbx-face b small{color:var(--sub);font-weight:500}
-.mbx-face em{font-style:normal;font-size:13px;color:var(--sub)}
-.mbx.has .mbx-face em{color:#1f4fbf;font-weight:700}
-/* 깃발: 편지가 있으면 서고, 아직 안 읽은 편지가 있으면 빨강 */
-.mbx-flag{position:absolute;right:12px;top:8px;width:4px;height:26px;border-radius:2px;background:#9aa6bd;transform-origin:50% 100%;transform:rotate(90deg);transition:transform .25s}
-.mbx-flag::after{content:'';position:absolute;left:4px;top:0;width:14px;height:10px;border-radius:0 3px 3px 0;background:#9aa6bd}
-.mbx.has .mbx-flag{transform:rotate(0)}
-.mbx.has .mbx-flag,.mbx.has .mbx-flag::after{background:#5b7fd6}
-.mbx.fresh .mbx-flag,.mbx.fresh .mbx-flag::after{background:#e5484d}
+/* 2026-12-12 다시 그림: 아치 우체통 + 깃발 → 교실 뒤 '편지 칸'(어두운 칸 안에 봉투가 꽂혀 있고 아래 이름표). 안 읽은 편지가 한눈에 */
+.mbx-face{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;padding:8px 8px 10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;color:var(--ink);text-align:left;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.mbx-face:disabled{cursor:default}
+.mbx.none .mbx-hole{background:var(--paper2);box-shadow:inset 0 2px 5px rgba(0,0,0,.08)}
+.mbx.none .mbx-face b,.mbx.none .mbx-face em{opacity:.6}
+.mbx.has .mbx-face:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(36,38,46,.1)}
+.mbx.fresh .mbx-face{border-color:#f3a3ad}
+.mbx.open .mbx-face{border-color:#e6c66a;background:#fffdf5;border-radius:14px 14px 0 0;border-bottom-style:dashed}
+.mbx-face b{padding:0 3px;font-size:15px;line-height:1.25;word-break:keep-all}.mbx-face b small{color:var(--sub);font-weight:500}
+.mbx-face em{padding:0 3px;font-style:normal;font-size:13px;color:var(--sub)}
+.mbx-face em strong{color:#c22f3d}
+.mb-let.unread{border-color:#f3a3ad}
 .mb-list{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px;background:#fffdf5;border:2px solid #e6c66a;border-top:0;border-radius:0 0 14px 14px}
 .mb-let{background:#fff;border:1.5px solid #f0e2c0;border-radius:4px 14px 14px 14px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
 .mb-let p{margin-top:3px;white-space:pre-wrap;word-break:break-word}
@@ -570,14 +565,14 @@ body.kiosk-on{overflow:hidden}
 .mbx-grid.burst .mb-let{animation:mbLet .3s both;animation-delay:calc(var(--n) * 45ms + 120ms + var(--i) * 40ms)}
 @keyframes mbPop{from{opacity:.2;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes mbLet{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.mbx-grid.burst .mbx.open,.mbx-grid.burst .mb-let{animation:none}.mbx-face,.mbx-flag{transition:none}}
+@media (prefers-reduced-motion:reduce){.mbx-grid.burst .mbx.open,.mbx-grid.burst .mb-let{animation:none}.mbx-face{transition:none}}
 .pr-tbl td{vertical-align:top}.pr-tbl td:nth-child(-n+4){white-space:nowrap;text-align:center}
 .pr-cell{text-align:left;min-width:260px}
 .pr-line{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}
 .pr-line:last-child{border-bottom:0}.pr-line>span{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}
 @media (max-width:560px){
   .mbx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
-  .mbx-face{min-height:92px;padding:26px 6px 10px}
+  .mbx-hole{min-height:46px;padding:7px}
 }
 
 /* ---------- 🎲 뽑기 · 🤝 짝 매칭 · 💬 채팅방 · 📌 게시판 (t-tools.js, 2026-12-11) ---------- */
@@ -680,3 +675,11 @@ body.kiosk-on{overflow:hidden}
 }
 @media print{ .sub-nav,.b-nav{display:none!important} }
 .h-cap{font-size:13px;color:var(--sub);font-weight:700;margin:22px 4px 8px}
+
+/* ===== ⚙️ 설정 (2026-12-12): 주제별 카드를 단으로 채움 — 넓으면 3단, 아이패드 2단, 폰 1단. 카드는 단 사이에서 쪼개지지 않는다 ===== */
+.set-cols{columns:360px 3;column-gap:16px}
+.set-cols>.card{break-inside:avoid;margin:0 0 16px;display:block;width:100%}
+.set-cols .qr{margin:10px 0}
+.set-cols .field label.row{margin:0;min-height:30px;gap:8px}
+.set-cols .field input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;padding:0}
+.set-cols .card h2{margin-bottom:10px}
