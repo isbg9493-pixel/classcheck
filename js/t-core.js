@@ -238,6 +238,12 @@
           if (T.d.bank.apps && !T._appsTopped) { T._appsTopped = true; const up = {}; Object.keys(BANK.APPS).forEach((k) => { if (!T.d.bank.apps[k]) up['bank/apps/' + k] = BANK.APPS[k]; }); if (Object.keys(up).length) T.FB.update('', up).catch(() => {}); }
           if (!T.d.bank.shop && !T._shopSeeded) { T._shopSeeded = true; T.FB.set('bank/shop', BANK.SHOP).catch(() => {}); }
         }
+        // 🎵🎲 나중에 더한 기본 품목(DJ권·보드게임 대여권): 쓰던 반 상점에 한 번만(없을 때만) 더한다 — bank 와 meta 가 둘 다 온 뒤에. 선생님이 지우면 다시 안 넣는다(meta/seed/shop2)
+        if ((k === 'bank' || k === 'meta') && T._bankLoaded && T.d.bank && T.d.bank.shop && T.d.meta && !(T.d.meta.seed || {}).shop2 && !T._shop2) {
+          T._shop2 = true; const up2 = { 'meta/seed/shop2': true }, n0 = Object.keys(T.d.bank.shop).length;
+          BANK.SHOP_ADD.forEach((id, i) => { if (!T.d.bank.shop[id]) up2['bank/shop/' + id] = Object.assign({}, BANK.SHOP[id], { order: n0 + i + 1 }); });
+          T.FB.update('', up2).catch(() => { T._shop2 = false; });
+        }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();

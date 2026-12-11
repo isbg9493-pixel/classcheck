@@ -34,8 +34,12 @@
     group_point: { icon: '👥', name: '모둠점수 1점', price: 25, stock: 5, period: 'week', effect: 'groupPoint', order: 2, on: true },
     game_choice: { icon: '🎮', name: '교실놀이 선정권', price: 120, stock: 1, period: 'week', effect: '', order: 3, on: true },
     seat_choice: { icon: '🪑', name: '자리선택 우선권', price: 150, stock: 4, period: 'month', effect: 'seatPick', order: 4, on: true },
-    pe_time: { icon: '⚽', name: '선생님과 체육시간(목 4교시)', price: 300, stock: 1, period: 'month', effect: '', order: 5, on: true }
+    pe_time: { icon: '⚽', name: '선생님과 체육시간(목 4교시)', price: 300, stock: 1, period: 'month', effect: '', order: 5, on: true },
+    dj: { icon: '🎵', name: 'DJ권 (신청곡 1곡)', price: 20, stock: 5, period: 'week', effect: '', order: 6, on: true },
+    boardgame: { icon: '🎲', name: '보드게임 대여권 (점심시간)', price: 50, stock: 3, period: 'week', effect: '', order: 7, on: true }
   };
+  /** 나중에 더한 기본 품목(2026-12-12): 이미 쓰던 반에도 교사 화면이 열릴 때 **한 번만** 넣어 준다(meta/seed/shop2 — 선생님이 지우면 다시 안 넣음) */
+  const SHOP_ADD = ['dj', 'boardgame'];
   const EFFECTS = { '': '없음 (선생님이 직접 줘요)', groupPoint: '👥 승인하면 모둠 보너스 +1 자동', seatPick: '🪑 승인하면 다음 달 자리 우선권 표시' };
   const PERIODS = { none: '제한 없음', week: '매주(월요일에 다시)', month: '매달(1일에 다시)' };
 
@@ -120,5 +124,5 @@
 
   /** 오늘 앱별로 받은 합 */
   const todayByApp = (daily, ms) => (daily || {})[dayNo(ms || Date.now())] || {};
-  root.BANK = { APPS, SPECIAL, SHOP, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
+  root.BANK = { APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
 })(typeof window !== 'undefined' ? window : globalThis);

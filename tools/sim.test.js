@@ -505,7 +505,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   console.log('⑨ MKL 학급 은행');
   tw.T.go('bank'); await tick(120);
   ok(db.data.bank && db.data.bank.apps && db.data.bank.apps.check.cap === 3, '처음 열면 앱 상한 기본값 (체크 3/원정 10/글쓰기 5/골든벨 5)');
-  ok(Object.keys(db.data.bank.shop || {}).length === 5 && db.data.bank.shop.snack.price === 30, '상점 기본 품목 5개 (간식 30 MKL)');
+  ok(Object.keys(db.data.bank.shop || {}).length === 7 && db.data.bank.shop.snack.price === 30 && db.data.bank.shop.dj.price === 20 && db.data.bank.shop.boardgame.price === 50, '상점 기본 품목 7개 (간식 30 · 🎵 DJ권 20 · 🎲 보드게임 대여권 50)');
   // 학생: 보드를 다 채우면 +1 MKL — ④에서 채운 우유·과제 (통신문은 3개 중 1개만 남아 덜 채움)
   await tick(900);
   const L1 = () => Object.values((db.data.bank.ledger || {}).s01 || {});
@@ -589,7 +589,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   // 학생: 상점에서 간식 사기
   click(sw, '#tabs .tab[data-t="mkl"]'); await tick(80);
   ok(/38/.test(sw.document.querySelector('.mkl-bal').textContent), '학생 MKL 탭에 잔액 38');
-  ok(sw.document.querySelectorAll('.shop-card').length === 5, '상점 5개 보임');
+  ok(sw.document.querySelectorAll('.shop-card').length === 7, '상점 7개 보임');
   click(sw, '[data-buy="snack"]'); await confirmAsk(sw); await tick(120);
   const ords = () => Object.values((db.data.bank.orders || {}).s01 || {});
   ok(ords().length === 1 && ords()[0].state === 'wait' && ords()[0].price === 30, '간식 구매 신청 (대기)');
@@ -651,6 +651,15 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   { const mm = tw.document.querySelector('.modal-bg'); if (mm) mm.remove(); }
   click(tw, '#bbody [data-d="game_choice"]'); await confirmAsk(tw); await tick(80);
   ok(!db.data.bank.shop.game_choice, '상점 품목 삭제');
+  // 🎵🎲 쓰던 반(나중에 더한 기본 품목이 없는 상점)에는 한 번만 넣어 주고, 선생님이 지우면 다시 안 넣는다
+  ok(db.data.meta.seed && db.data.meta.seed.shop2 === true, '새 반: 품목 더하기 표시(seed/shop2)만 남김');
+  await tw.T.FB.update('', { 'bank/shop/dj': null, 'bank/shop/boardgame': null, 'meta/seed/shop2': null }); tw.T._shop2 = false;
+  await tw.T.FB.update('', { 'meta/name': db.data.meta.name || '5학년 1반' }); await tick(120);
+  ok(db.data.bank.shop.dj && db.data.bank.shop.dj.price === 20 && db.data.bank.shop.boardgame && db.data.bank.shop.boardgame.stock === 3 && db.data.meta.seed.shop2 === true && Object.values(db.data.bank.shop).some((x) => x.name === '칭찬 스티커'), '쓰던 반 상점에 🎵 DJ권·🎲 보드게임 대여권을 한 번 더함(있던 품목은 그대로)');
+  await tw.T.FB.update('', { 'bank/shop/dj': null }); tw.T._shop2 = false;
+  await tw.T.FB.update('', { 'meta/name': db.data.meta.name }); await tick(120);
+  ok(!db.data.bank.shop.dj, '선생님이 지운 품목은 다시 넣지 않음');
+  await tw.T.FB.update('', { 'bank/shop/dj': Object.assign({}, tw.BANK.SHOP.dj) });
   // 앱 상한 바꾸기
   click(tw, '#bseg [data-v="apps"]'); await tick(60);
   tw.document.querySelector('#bbody [data-c="wonri"]').value = '12'; click(tw, '#sv'); await tick(80);
