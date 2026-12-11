@@ -349,4 +349,8 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   body:has(.s-bnav) .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
   body:has(.s-bnav) #tabs .tab:not(.bt){display:none}
   body:has(.s-bnav):not(.on-board) .tabs-wrap.stu,body:has(.s-bnav):not(.on-board) #subtabs{display:none}
+  /* 보드 탭은 옆으로 밀지 않고 여러 줄로 — 폰에서는 첫 탭(알림장)만 보이고 나머지는 화면 밖이었다 */
+  body:has(.s-bnav) #tabs,body:has(.s-bnav) #subtabs{flex-wrap:wrap;overflow:visible;gap:6px;padding-bottom:8px}
+  body:has(.s-bnav) #tabs .tab,body:has(.s-bnav) #subtabs .tab{flex:0 1 auto;max-width:100%;min-height:40px;padding:6px 12px;font-size:14.5px}
+  body:has(.s-bnav) #tabs .tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
