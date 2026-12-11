@@ -259,7 +259,7 @@
     const when = (t) => { const d = new Date(t); return PORTAL.shortDay(PORTAL.ymd(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     const ibOf = (p) => (inbox[p.to] || {})[p.pid];
     const who = (p) => p.old ? (p.fromName === '비밀 친구' ? '비밀 친구(보낸 사람 기록 없음)' : p.fromName || '?') : T.name(p.from);
-    const acts = (p) => '<div class="row">' + (p.old ? '' : (p.mkl ? '<span class="chip ok">💰 +1 줌</span>' : '<button class="btn sm" data-mk="' + p.pid + '" title="받은 학생에게 MKL +1">💰 +1</button>')) +
+    const acts = (p) => '<div class="row">' + (p.old ? '' : (p.mkl ? '<span class="chip ok">💰 보낸 학생 +1 줌</span>' : '<button class="btn sm" data-mk="' + p.pid + '" title="내용을 보고 줄 만하면 — 칭찬을 보낸 학생에게 MKL +1">💰 보낸 학생 +1</button>')) +
       '<button class="btn sm ghost" data-px="' + p.pid + '"' + (p.old ? ' data-to="' + p.to + '"' : '') + ' title="' + (p.old ? '받은 학생 편지함에서 지우기' : '기록과 받은 학생 편지함에서 지우기') + '">🗑</button></div>';
     const tags = (p) => (p.old ? ' <span class="chip">예전에 전달한 편지</span>' : '') + (p.anon ? ' <span class="chip warn">🤫 비밀 친구로 보냄</span>' : '');
     const seenTx = (p) => { const ib = ibOf(p); return ib ? (ib.seen ? '읽음' : '아직 안 읽음') : '편지함에서 지워짐'; };
@@ -291,7 +291,7 @@
     } else body = '<ul class="pv-list">' + log.slice(0, 80).map(logLi).join('') + '</ul>' + (log.length > 80 ? '<p class="small muted">최근 80통만 보여요.</p>' : '');
     el.innerHTML =
       (wait.length ? '<h3>전달을 기다리는 칭찬 ' + wait.length + '통 <small class="muted">예전 방식으로 보낸 편지</small></h3><ul class="pv-list">' + wait.map((p) => '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip">비밀 친구로</span>' : '') + '<p>' + esc(p.text) + '</p></div>' +
-        '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1">전달 + 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">지우기</button></div></li>').join('') + '</ul>' : '') +
+        '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1" title="칭찬을 보낸 학생에게 MKL +1">전달 + 보낸 학생 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">지우기</button></div></li>').join('') + '</ul>' : '') +
       '<div class="row between pr-head"><h3>오고 간 칭찬 ' + log.length + '통 <small class="muted">학생이 보내면 바로 전해져요 · 선생님만 봐요</small></h3>' + (log.length ? seg : '') + '</div>' + body +
       (st.length && log.length ? '<p class="small"><b>아직 칭찬을 못 받은 학생</b> ' + (none.length ? none.map((s) => esc(s.name)).join(', ') : '없음 🎉') + '</p>' +
         '<p class="small muted">보낸 수: ' + st.filter((s) => gave[s.sid]).sort((a, b) => gave[b.sid] - gave[a.sid]).map((s) => esc(s.name) + ' ' + gave[s.sid]).join(' · ') + '</p>' : '');
@@ -307,13 +307,13 @@
     el.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => {
       const p = (D().praise || {})[b.dataset.ok]; if (!p) return;
       const now = T.FB.now(), o = { ['portal/praise/' + b.dataset.ok + '/st']: 'sent', ['portal/inbox/' + p.to + '/' + b.dataset.ok]: { text: p.text, from: p.anon ? '비밀 친구' : T.name(p.from), at: now } };
-      if (b.dataset.m) { o['portal/praise/' + b.dataset.ok + '/mkl'] = true; o['bank/ledger/' + p.to + '/' + BANK.newId()] = { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.ok }; }
+      if (b.dataset.m) { o['portal/praise/' + b.dataset.ok + '/mkl'] = true; o['bank/ledger/' + p.from + '/' + BANK.newId()] = { app: 'teacher', amt: 1, why: '💌 마음을 담은 칭찬을 보냈어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.ok }; }
       up(o, '💌 ' + T.name(p.to) + '에게 전했어요.');
     }));
     el.querySelectorAll('[data-no]').forEach((b) => (b.onclick = async () => { if (await ask('이 편지를 전하지 않고 지울까요?', '지우기', true)) up({ ['portal/praise/' + b.dataset.no]: null }, '지웠어요.'); }));
     el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => {
       const p = (D().praise || {})[b.dataset.mk]; if (!p || p.mkl) return; const now = T.FB.now();
-      up({ ['portal/praise/' + b.dataset.mk + '/mkl']: true, ['bank/ledger/' + p.to + '/' + BANK.newId()]: { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.mk } }, T.name(p.to) + ' 💰 +1');
+      up({ ['portal/praise/' + b.dataset.mk + '/mkl']: true, ['bank/ledger/' + p.from + '/' + BANK.newId()]: { app: 'teacher', amt: 1, why: '💌 마음을 담은 칭찬을 보냈어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.mk } }, T.name(p.from) + ' 💰 +1 (칭찬을 보낸 학생)');
     }));
     el.querySelectorAll('[data-px]').forEach((b) => (b.onclick = async () => {
       if (b.dataset.to) {   // 예전에 전달한 편지: 편지함에만 있다

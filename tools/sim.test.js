@@ -1475,10 +1475,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.go('home'); await tick(80);
     ok(!tw.document.querySelector('#p-home .h-alert[data-pv="praise"]'), '본 뒤에는 새 칭찬 알림이 사라짐');
     tw.T.portalOpen('praise'); await tick(80);
-    const balB = () => tw.BANK.balance((db.data.bank.ledger || {})[B.sid]);
-    const b0 = balB();
+    const balB = () => tw.BANK.balance((db.data.bank.ledger || {})[B.sid]), balA = () => tw.BANK.balance((db.data.bank.ledger || {})[A.sid]);
+    const b0 = balB(), a0p = balA();
+    ok(!Object.values((db.data.bank.ledger || {})[A.sid] || {}).some((l) => /칭찬/.test(l.why || '')), '칭찬을 보냈다고 MKL 이 저절로 생기지 않음');
     tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]').click(); await tick(100);
-    ok(balB() === b0 + 1 && db.data.portal.praise[pid0].mkl === true && !tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]'), '💰 +1 → 받은 학생 MKL (편지마다 한 번)');
+    ok(balA() === a0p + 1 && balB() === b0 && db.data.portal.praise[pid0].mkl === true && !tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]'), '선생님이 [💰 보낸 학생 +1] → 칭찬을 보낸 학생에게만(편지마다 한 번)');
     tw.document.querySelector('#p-portal [data-px="pk2"]').click(); await confirmAsk(tw); await tick(80);
     ok(!db.data.portal.praise.pk2 && !(db.data.portal.inbox[A.sid] || {}).pk2, '🗑 지우기 → 기록과 받은 학생 편지함에서 함께');
     // 예전 방식으로 기다리던 편지(st wait)도 전달할 수 있다
