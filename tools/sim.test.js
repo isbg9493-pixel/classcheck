@@ -16,6 +16,17 @@ const dOf = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d;
 const MD = (n) => { const d = dOf(n); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
 const YMD = (n) => { const d = dOf(n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const { JSDOM } = require('jsdom');
+
+/* 🗓️ 주말에 돌려도 같은 결과가 나오게: 토·일이면 시계를 다음 월요일로 민다(node 와 jsdom 창 모두).
+ *  출석부·점수 시험은 '오늘이 학교 가는 날'이라고 보고 쓰여 있어, 토요일에 돌리면 6개가 틀렸다(2026-12-12 새벽에 발견). */
+const CLOCK_SHIFT = (() => { const wd = new Date().getDay(); return (wd === 6 ? 2 : wd === 0 ? 1 : 0) * 86400000; })();
+function shiftClock(g) {
+  if (!CLOCK_SHIFT || g.Date.__shifted) return;
+  const D0 = g.Date;
+  class D extends D0 { constructor(...a) { if (a.length) super(...a); else super(D0.now() + CLOCK_SHIFT); } static now() { return D0.now() + CLOCK_SHIFT; } }
+  D.__shifted = true; g.Date = D;
+}
+shiftClock(globalThis);
 const ROOT = path.join(__dirname, '..');
 
 /* ---------- 가짜 Firebase ---------- */
@@ -220,6 +231,7 @@ function page(html, scripts, fb) {
     runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://example.github.io/classcheck/' + html
   });
   const w = dom.window;
+  shiftClock(w);
   w.fbReady = Promise.resolve(fb);
   w.navigator.clipboard = { writeText: () => Promise.resolve() };
   w.print = () => {}; w.open = () => ({ document: { write() {}, close() {} } });
@@ -1168,6 +1180,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const H = tw.document.getElementById('p-home'), D2 = tw.document;
     // 🏠 홈(2026-12-12): 처리할 일(있을 때만) + 오늘 네 가지 — 출석 · 시간표 · 급식 · 학사일정
     ok(H.querySelectorAll('.h-four .h-card').length === 4 && /출석/.test(H.querySelector('.h-att').textContent) && /현장체험학습/.test(H.querySelector('.h-evs').textContent) && /D-2/.test(H.querySelector('.h-evs').textContent), '홈: 출석·시간표·급식·학사일정 네 칸 (일정은 D-day 와 함께)');
+    ok(/이번 주 특이사항/.test(H.querySelector('.h-att').textContent) && (H.querySelector('#hWeekNone') || H.querySelectorAll('.h-week .h-wd').length === 5), '출석 칸: 이번 주 특이사항(없으면 "없음", 있으면 월~금)');
     const offNow = tw.offDay(tw.todayStr(), db.data.meta || {});
     ok(offNow || (H.querySelectorAll('.h-tt li').length === 4 && H.querySelector('.h-tt li.none') && /미역국/.test(H.querySelector('.h-meal').textContent)), '오늘 시간표(빈 교시 표시)·급식이 보임');
     ok(!H.querySelector('.h-tile') && !H.querySelector('.h-board') && !H.querySelector('.h-menu'), '체크 %·보드 카드·메뉴 타일은 홈에 없음(메뉴로 들어감)');

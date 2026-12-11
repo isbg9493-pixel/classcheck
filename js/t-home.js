@@ -1,7 +1,8 @@
 /**
  * 우리반 체크보드 — 🏠 홈 (교사 첫 화면. 2026-12-12: 꼭 볼 것만)
  *
- *   ① 오늘 네 가지: 📋 출석 · 🗓️ 오늘 시간표 · 🍚 급식 · 📅 학사일정 (누르면 그 화면으로)
+ *   ① 오늘 네 가지: 📋 출석(가로로 길게: 오늘 + 이번 주 특이사항만, 없으면 '없음') → 📅 학사일정(가로로 길게) → 🍚 급식 | 🗓️ 오늘 시간표 반반
+ *      넓은 화면에서는 아래 줄(급식·시간표)이 남는 높이를 채운다(아이패드에서 아래가 비어 보였음). 누르면 그 화면으로
  *   ② 지금 처리할 일: 규칙 게시·확인 기다리는 체크·구매 신청·채팅방 신청·건의함·새 칭찬·점수 발표 안 함·비밀번호 — **있을 때만** 보인다
  *  나머지(체크보드·점수·MKL …)는 위 메뉴로 들어간다. 읽기만 한다(새 Firebase 경로 없음).
  */
@@ -74,9 +75,21 @@
       const P = T.d.portal || {};
       let sd = day; for (let i = 0; i < 14 && offDay(sd, meta); i++) sd = PORTAL.addDays(sd, 1);
       const when = sd === day ? '오늘' : PORTAL.shortDay(sd);
-      const attRows = attList.map((x) => '<li><b>' + esc(x.s.name) + '</b><span class="chip' + (x.a.t === 'abs' ? ' warn' : '') + '">' + esc(attLabel(x.a)) + '</span></li>').join('');
-      const cAtt = '<button class="h-card h-att" data-go="att"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +
-        (attList.length ? '<ul class="h-attlist">' + attRows + '</ul>' : '<p class="h-ok">모두 출석했어요</p>') + '<span class="h-more">출결 넣기 ›</span></button>';
+      // 📋 출석: 가로로 긴 칸 — 왼쪽 오늘, 오른쪽 이번 주(월~금) 특이사항만. 없으면 '없음'
+      const attRows = attList.map((x) => '<span class="h-who' + (x.a.t === 'abs' ? ' abs' : '') + '"><b>' + esc(x.s.name) + '</b> ' + esc(attLabel(x.a)) + '</span>').join('');
+      const mon = PORTAL.mondayOf(day), WK = ['월', '화', '수', '목', '금'], cntW = { abs: 0, late: 0, early: 0, out: 0 };
+      let anyW = false;
+      const weekCols = WK.map((w, i) => {
+        const d = PORTAL.addDays(mon, i), offD = offDay(d, { off: meta.off });
+        const list = st.map((x) => ({ s: x, a: attOf(T.d.att, x.sid, d) })).filter((x) => x.a);
+        list.forEach((x) => { cntW[x.a.t] = (cntW[x.a.t] || 0) + 1; anyW = true; });
+        return '<div class="h-wd' + (d === day ? ' today' : '') + (d > day ? ' later' : '') + '"><b>' + w + ' <small>' + Number(d.slice(8)) + '</small></b>' +
+          (list.length ? list.map((x) => '<span class="h-who' + (x.a.t === 'abs' ? ' abs' : '') + '">' + esc(x.s.name) + ' <em>' + esc(attShort(x.a)) + '</em></span>').join('') : '<span class="h-none">' + (offD ? '쉬는 날' : d > day ? '' : '–') + '</span>') + '</div>';
+      }).join('');
+      const sumW = [['abs', '결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']].filter((x) => cntW[x[0]]).map((x) => x[1] + ' ' + cntW[x[0]]).join(' · ');
+      const cAtt = '<button class="h-card h-att" data-go="att"><div class="h-att-l"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +
+        (attList.length ? '<div class="h-whos">' + attRows + '</div>' : '<p class="h-ok">오늘 모두 출석했어요</p>') + '</div>' +
+        '<div class="h-att-r"><h3>이번 주 특이사항 <small>' + (anyW ? esc(sumW) : '') + '</small></h3>' + (anyW ? '<div class="h-week">' + weekCols + '</div>' : '<p class="h-ok" id="hWeekNone">이번 주 특이사항 없음</p>') + '</div></button>';
       const tt = PORTAL.ttOf(P.tt, sd);
       const cTt = '<button class="h-card" data-pv="tt"><h3>🗓️ ' + when + ' 시간표</h3>' + (tt.length ? '<ol class="h-tt">' + tt.map((x) => {
         const si = x ? PORTAL.subOf(P.tt, x) : null;
@@ -84,13 +97,13 @@
       }).join('') + '</ol>' : '<p class="muted small">아직 시간표가 없어요. 눌러서 넣어 주세요.</p>') + '</button>';
       const meal = String((P.meal || {})[sd] || '').split('\n').map((x) => x.trim()).filter(Boolean);
       const cMeal = '<button class="h-card" data-pv="tt"><h3>🍚 ' + when + ' 급식</h3>' + (meal.length ? '<ul class="h-meal">' + meal.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="muted small">급식 정보가 아직 없어요.</p>') + '</button>';
-      const evs = PORTAL.eventList(P.events, day).slice(0, 6);
-      const cCal = '<button class="h-card" data-pv="cal"><h3>📅 학사일정</h3>' + (evs.length ? '<ul class="h-evs">' + evs.map((e) => '<li><b class="dd">' + esc(PORTAL.dday(e.date, day) || '') + '</b><span>' + esc((e.icon || '📌') + ' ' + e.title) + '</span><em>' + esc(PORTAL.shortDay(e.date)) + '</em></li>').join('') + '</ul>' : '<p class="muted small">다가오는 일정이 없어요. 눌러서 넣어 주세요.</p>') + '</button>';
+      const evs = PORTAL.eventList(P.events, day).slice(0, 8);
+      const cCal = '<button class="h-card h-cal" data-pv="cal"><h3>📅 학사일정</h3>' + (evs.length ? '<div class="h-evs">' + evs.map((e) => '<div class="h-ev"><b class="dd">' + esc(PORTAL.dday(e.date, day) || '') + '</b><span>' + esc((e.icon || '📌') + ' ' + e.title) + '</span><em>' + esc(PORTAL.shortDay(e.date)) + '</em></div>').join('') + '</div>' : '<p class="muted small">다가오는 일정이 없어요. 눌러서 넣어 주세요.</p>') + '</button>';
 
       el.innerHTML =
         '<div class="h-hello"><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
-        '<div class="h-four">' + cAtt + cTt + cMeal + cCal + '</div>' +
+        '<div class="h-four">' + cAtt + cCal + cMeal + cTt + '</div>' +   // 출석(가로로 길게) → 학사일정(가로로 길게) → 급식 | 시간표 반반
         (alerts.length ? '<h3 class="h-cap">지금 처리할 일</h3><div class="h-alerts">' + alerts.join('') + '</div>' : '');   // 네 가지가 늘 맨 위(처리할 일이 많아도 안 밀리게)
 
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
