@@ -60,16 +60,15 @@
         })() +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
-        '<span>🧑‍🏫 선생님 메뉴 바로가기 (이 화면 위쪽 메뉴 — 진행·관리 화면을 새 탭으로)</span>' +
+        '<span>🧑‍🏫 선생님 바로가기 (🎲 수업 도구 메뉴에 보이는 다른 앱 — 진행·관리 화면을 새 탭으로)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-thub="' + a[0] + '"' + (((T.d.meta.thub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[2] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
         (() => {   // 🔀 메뉴 순서: 선생님 위 메뉴 · 학생 탭 (▲▼ 로 옮기면 바로 저장, 모든 기기에 같이 적용)
           const nv = T.d.meta.nav || {}, tn = {};
           document.querySelectorAll('#nav button[data-p]').forEach((b) => { tn[b.dataset.p] = b.textContent.trim(); });
           const list = (kind, ord, name) => '<ol class="nav-ord" data-nav="' + kind + '">' + ord.map((k, i) => '<li><span>' + esc(name(k)) + '</span><button class="btn sm ghost" data-mv="-1" data-k="' + k + '"' + (i ? '' : ' disabled') + ' aria-label="위로">▲</button><button class="btn sm ghost" data-mv="1" data-k="' + k + '"' + (i < ord.length - 1 ? '' : ' disabled') + ' aria-label="아래로">▼</button></li>').join('') + '</ol>';
-          return '<div class="field"><span>🔀 메뉴 순서 — ▲▼ 로 옮겨요 (위에 있을수록 앞에 나와요)</span><div class="nav-two">' +
-            '<div><b class="small">🧑‍🏫 선생님 위 메뉴</b>' + list('t', navOrder(nv.t, NAV_T), (k) => tn[k] || k) + '</div>' +
-            '<div><b class="small">🧒 학생 화면 탭 <span class="muted">(맨 앞 탭이 들어오면 처음 보이는 화면)</span></b>' + list('s', navOrder(nv.s, NAV_S), (k) => NAV_S_NAME[k]) + '</div></div>' +
+          return '<div class="field"><span>🔀 학생 화면 탭 순서 — ▲▼ 로 옮겨요 (맨 앞 탭이 들어오면 처음 보이는 화면)</span>' +
+            list('s', navOrder(nv.s, NAV_S), (k) => NAV_S_NAME[k]) +
             '<div class="row"><button class="btn sm ghost" id="navReset">기본 순서로</button></div></div>';
         })() +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +

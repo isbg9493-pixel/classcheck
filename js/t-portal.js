@@ -27,17 +27,15 @@
   const suggAll = () => { const out = []; Object.entries(D().suggest || {}).forEach(([sid, o]) => Object.entries(o || {}).forEach(([id, s]) => out.push(Object.assign({ sid, id }, s)))); return out.sort((a, b) => b.at - a.at); };
   /** praise = 아직 안 본 칭찬(이 기기에서 💌 칭찬을 마지막으로 연 뒤에 온 것 + 예전 방식으로 기다리는 것) */
   T.portalCount = () => { const seen = store.get('pr_seen', 0); return { praise: Object.values(D().praise || {}).filter((p) => p && (p.st !== 'sent' || p.at > seen)).length, box: suggAll().filter((s) => !s.re).length, chat: T.chatWait ? T.chatWait() : 0 }; };
-  T.portalOpen = (s) => { sec = s; T.go('portal'); };
+  T.portalOpen = (s) => { sec = s; T._changedAt = Date.now(); T.go('portal'); };
+  T.portalSec = () => sec;   // 지금 보는 칸 (t-menu.js 가 메뉴에 불을 켤 때)
 
   T.pages.portal = {
     render(el) {
-      const c = T.portalCount(), nb = { praise: c.praise, box: c.box, chat: c.chat };
-      const SECS = SEC.concat(X().secs);
-      el.innerHTML = '<div class="page-head"><h2>🏫 학급</h2><p class="muted small">학생 화면의 🏠 오늘 · 🏫 우리 반에 보이는 것들이에요.</p></div>' +
-        (T.portalDenied ? '<p class="warn-text">⚠️ 학급 포털을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (설정 → 규칙 복사)</p>' : '') +
-        '<div class="seg" id="pvSeg">' + SECS.map((s) => '<button data-v="' + s[0] + '" class="' + (sec === s[0] ? 'on' : '') + '">' + s[1] + (nb[s[0]] ? ' <span class="chip warn">' + nb[s[0]] + '</span>' : '') + '</button>').join('') + '</div>' +
+      // 칸 사이 이동은 위 둘째 줄 메뉴(t-menu.js #subnav)가 한다 — 예전의 9칸 줄(pvSeg)은 없앴다
+      el.innerHTML =
+        (T.portalDenied ? '<p class="warn-text">⚠️ 이 기능을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (관리 → 설정 → 규칙 복사)</p>' : '') +
         '<div class="card pv" id="pv"></div>';
-      el.querySelectorAll('#pvSeg [data-v]').forEach((b) => (b.onclick = () => { sec = b.dataset.v; T._changedAt = Date.now(); T.render(); }));
       (Object.assign({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec }, X().render)[sec] || ttSec)($('pv'));
     }
   };

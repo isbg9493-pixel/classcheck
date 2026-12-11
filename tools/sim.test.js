@@ -253,7 +253,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-menu.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1165,7 +1165,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(tw.document.querySelector('#nav button[data-p="home"]') != null && tw.T.pages.home, '오늘 한눈에 메뉴·화면이 있음');
     tw.T.go('home'); await tick(80);
     const H = tw.document.getElementById('p-home');
-    ok(H.querySelectorAll('.h-tile').length === 4, '숫자 4칸 (출석·체크·1등·목표)');
+    ok(H.querySelectorAll('.h-tile').length === 4 && /확인 기다림/.test(H.querySelector('.h-tiles').textContent), '계기판 4칸 (출석·체크·확인 기다림·목표)');
+    ok(H.querySelectorAll('.h-go').length === 3 && H.querySelector('#hFold') && !H.querySelector('#hFold').open && H.querySelectorAll('.h-menu').length === 5, '바로 가기 3개 · 오늘 체크는 접혀 있음 · 메뉴 5묶음');
     ok(H.querySelectorAll('.h-board').length >= 1, '보드 카드가 보임');
     const hb = H.querySelector('.h-board'); const bid0 = hb.dataset.b;
     hb.click(); await tick(80);
@@ -1173,10 +1174,23 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.go('home'); await tick(60);
     tw.document.querySelector('#p-home .h-tile[data-go="att"]').click(); await tick(60);
     ok(tw.T.page === 'att', '출석 칸 → 출석부');
-    tw.document.getElementById('navMore').click(); await tick(40);
-    ok(tw.document.querySelectorAll('.modal.more-menu [data-mp]').length === 5, '더보기: 학급·명단·자리·MKL·설정');
-    tw.document.querySelector('.modal.more-menu [data-mp="bank"]').click(); await tick(60);
-    ok(tw.T.page === 'bank' && !tw.document.querySelector('.modal.more-menu'), '더보기 → MKL');
+    // 🧭 메뉴 개편(2026-12-12): 위 메뉴 = 홈 + 묶음 5개, 묶음을 누르면 그 안의 메뉴가 한 줄씩, 안쪽 화면에는 둘째 줄 메뉴
+    const D2 = tw.document;
+    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 3, '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일] 묶음에 불 + 둘째 줄(체크보드·모둠 점수·출석부)');
+    D2.querySelector('#subnav [data-sk="score"]').click(); await tick(60);
+    ok(tw.T.page === 'score' && D2.querySelector('#subnav [data-sk="score"].on'), '둘째 줄에서 옆 메뉴로');
+    tw.T.go('home'); await tick(60);
+    ok(D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#gnav [data-g="home"].on'), '홈에서는 둘째 줄이 안 보임');
+    D2.querySelector('#p-home .h-menu[data-g="admin"]').click(); await tick(60);
+    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-row').length === 3 && /명단·모둠/.test(D2.getElementById('p-menu').textContent) && D2.querySelector('#gnav [data-g="admin"].on'), '홈의 묶음 → 그 묶음 메뉴 3개(명단·MKL·설정)');
+    D2.querySelector('#p-menu [data-mk="bank"]').click(); await tick(60);
+    ok(tw.T.page === 'bank' && D2.querySelector('#subnav [data-sk="bank"].on'), '메뉴 줄 → MKL');
+    D2.querySelector('#bnav [data-bn="menu"]').click(); await tick(60);
+    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-g').length === 5 && D2.querySelectorAll('#p-menu .mn-row').length >= 17 && D2.querySelectorAll('#bnav [data-bn]').length === 4, '폰 아래 [메뉴] → 전체 메뉴(5묶음)');
+    D2.querySelector('#p-menu [data-mk="chat"]').click(); await tick(80);
+    ok(tw.T.page === 'portal' && tw.T.portalSec() === 'chat' && D2.querySelector('#gnav [data-g="talk"].on') && D2.querySelector('#subnav [data-sk="chat"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 5 && !D2.querySelector('#pvSeg'), '학급 칸(채팅방)도 메뉴에서 바로 · 둘째 줄은 같은 묶음 5개');
+    D2.querySelector('#subnav [data-sg]').click(); await tick(60);
+    ok(tw.T.page === 'menu' && D2.querySelectorAll('#p-menu .mn-row').length === 5, '둘째 줄 [‹ 묶음] → 그 묶음 메뉴');
     tw.T.go('home'); await tick(40);
   }
 
@@ -1367,8 +1381,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(PT.ttOf({ base: { 1: '국어,수학' }, day: { '2026-12-14': '체육' } }, '2026-12-14').join() === '체육' && PT.ttOf({ base: { 1: '국어,,수학' } }, '2026-12-07').join('|') === '국어||수학' && PT.ttOf({ base: { 1: '국어' } }, '2026-12-12').length === 0, '시간표: 하루만 바꾼 날 우선·빈 교시 유지·주말 없음');
 
     // 선생님: 시간표 고치기 창
-    tw.T.go('portal'); await tick(80);
-    ok(tw.document.querySelector('#p-portal #pvSeg') && !tw.T.portalDenied, '🏫 학급 메뉴가 열림');
+    tw.T.portalOpen('tt'); await tick(80);
+    ok(tw.document.querySelector('#p-portal #pv') && !tw.T.portalDenied, '🏫 학급 화면이 열림');
     tw.document.getElementById('ttEdit').click(); await tick(30);
     const wdN = new Date().getDay(), wcol = wdN >= 1 && wdN <= 5 ? wdN : 1;
     [1, 2, 3, 4, 5].forEach((w) => { tw.document.querySelector('.modal input[data-w="' + w + '"][data-r="0"]').value = '국어'; tw.document.querySelector('.modal input[data-w="' + w + '"][data-r="2"]').value = '체육'; });
@@ -1393,11 +1407,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.update('', { ['portal/meal/' + PT.addDays(mon, 4)]: '직접 쓴 급식' });
     ok((await tw.T._neis('mealServiceDietInfo', { MLSV_FROM_YMD: '20200101' })).length === 0, '나이스에 자료가 없으면 빈 목록');
     // 1인 1역: 기본 역할 넣기
-    tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+    tw.T.portalOpen('jobs'); await tick(80);
     tw.document.getElementById('jPre').click(); await tick(100);
     ok(Object.keys(db.data.portal.jobs.list).length === 12 && db.data.portal.jobs.cfg.mode === 'rot' && tw.document.querySelectorAll('#p-portal .tbl.jobs tr').length === 13, '기본 역할 12개 + 이번 주 표');
     // 달력 창
-    tw.document.querySelector('#pvSeg [data-v="cal"]').click(); await tick(80);
+    tw.T.portalOpen('cal'); await tick(80);
     tw.document.getElementById('evAdd').click(); await tick(30);
     tw.document.getElementById('eT').value = '수행평가'; tw.document.getElementById('eD').value = PT.addDays(day, 1); tw.document.getElementById('eS').click(); await tick(80);
     ok(Object.values(db.data.portal.events).some((e) => e.title === '수행평가') && tw.document.querySelectorAll('#p-portal .pv-list li').length === 2, '일정 더하기');
@@ -1462,7 +1476,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(!((db.data.portal.jobdone || {})[A.sid] || {})[day] && led().filter((e) => e.app === 'class' && e.amt === -1).length === 1, '[취소] → 기록 지움 + MKL 되돌림');
       pa.document.getElementById('jobDone').click(); await tick(120);
       ok(led().filter((e) => e.app === 'class').reduce((a, e) => a + e.amt, 0) === 1, '다시 [했어요] → 다시 받음(합계 1)');
-      tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+      tw.T.portalOpen('jobs'); await tick(80);
       ok(/✓/.test(tw.document.querySelector('#p-portal .tbl.jobs').textContent), '선생님 역할표에 오늘 한 학생 ✓');
     } else ok(true, '(이 학생은 이번 주 쉬는 차례)');
     const goTodo = pa.document.querySelector('.todo[data-go]');
@@ -1537,7 +1551,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const sg = Object.entries((db.data.portal.suggest || {})[B.sid] || {});
     ok(sg.length === 1 && sg[0][1].kind === 'agenda', '건의함: 회의 안건 쓰기');
     ok(await den(fb2.set('portal/suggest/' + B.sid + '/fake', { text: '내가 답장까지', at: 1, re: '좋아요' })) && await den(fb2.set('portal/suggest/' + B.sid + '/' + sg[0][0] + '/seen', true)), '규칙: 답장 지어내기·답장 전 읽음 표시 거절');
-    tw.document.querySelector('#pvSeg [data-v="box"]').click(); await tick(80);
+    tw.T.portalOpen('box'); await tick(80);
     tw.document.querySelector('#p-portal [data-re]').click(); await tick(30);
     tw.document.getElementById('reT').value = '좋은 생각이에요. 투표로 정해 봐요!'; tw.document.getElementById('reS').click(); await tick(100);
     ok(db.data.portal.suggest[B.sid][sg[0][0]].re && /좋은 생각/.test(txt(pb)) && pb.document.querySelector('.box-list .re.new'), '선생님 답장 → 학생 화면');
@@ -1556,7 +1570,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     pb.document.querySelector('.vopt[data-o="o1"]').click(); await tick(60);
     ok(db.data.portal.cast[A.sid][vid] === 'o1' && db.data.portal.cast[B.sid][vid] === 'o1' && pb.document.querySelector('.vopt.on[data-o="o1"]'), '투표하기·마감 전 바꾸기');
     ok(await den(fa.set('portal/cast/' + B.sid + '/' + vid, 'o2')) && await den(fa.set('portal/cast/' + A.sid + '/' + vid, 'o9')) && await den(fa.get('portal/cast/' + B.sid)) && !/\d명|[12]표/.test(pa.document.querySelector('.vote').textContent), '규칙: 남의 표·없는 보기 거절, 남의 표 못 읽음, 진행 중 결과 안 보임');
-    tw.T.go('portal'); await tick(80);
+    tw.T.portalOpen('vote'); await tick(80);
     ok(/2\/\d+명 투표/.test(tw.document.querySelector('#p-portal .vote-card').textContent), '선생님: 실시간 투표 수');
     tw.document.querySelector('#p-portal [data-vc]').click(); await tick(100);
     ok(V().open === false && V().res.o1 === 2 && V().res.o2 === 0 && await den(fa.set('portal/cast/' + A.sid + '/' + vid, 'o2')), '마감 → 결과 발표, 마감 뒤 투표 거절');
@@ -1570,7 +1584,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     // 고치는 길: 역할을 지우면 고정 배정도 풀림 / 포털을 못 읽는 옛 규칙이면 안내만
     const j1 = Object.keys(db.data.portal.jobs.list)[0];
     await tw.T.FB.update('', { 'portal/jobs/cfg/mode': 'fix', ['portal/jobs/fix/' + A.sid]: j1 }); await tick(60);
-    tw.document.querySelector('#pvSeg [data-v="jobs"]').click(); await tick(80);
+    tw.T.portalOpen('jobs'); await tick(80);
     tw.document.querySelector('#p-portal [data-je="' + j1 + '"]').click(); await tick(30);
     tw.document.getElementById('jDel').click(); await confirmAsk(tw); await tick(80);
     ok(!db.data.portal.jobs.list[j1] && !(db.data.portal.jobs.fix || {})[A.sid], '역할을 지우면 그 역할의 고정 배정도 풀림');
@@ -1737,14 +1751,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
         if (rid) { pb.document.querySelector('[data-room="' + rid + '"]').click(); await tick(80); save(pb, 'sp-chatroom'); pb.document.querySelector('.modal-bg [data-close]').click(); await tick(40); }
         click(pb, '.tab[data-t="home"]'); await tick(60); pb.document.querySelector('#mtOpen').click(); await tick(40); save(pb, 'sp-match'); pb.document.querySelector('.modal-bg [data-close]').click(); await tick(40);
         tw.document.querySelector('#mtShow').click(); await tick(80);
-        for (const sct of ['pick', 'chat', 'notice']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
+        for (const sct of ['pick', 'chat', 'notice']) { tw.T.portalOpen(sct); await tick(80); save(tw, 'tp-' + sct); }
         if (rid) { tw.T.portalOpen('chat'); await tick(80); tw.document.querySelector('#p-portal [data-cv="' + rid + '"]').click(); await tick(80); save(tw, 'tp-chatroom'); tw.document.querySelector('.modal-bg [data-close]').click(); await tick(40); }
         tw.T.portalOpen('notice'); await tick(60); tw.document.querySelector('#nAdd').click(); await tick(40); save(tw, 'tp-noticeedit'); tw.document.querySelector('.modal-bg [data-close]').click(); await tick(40);
         await tw.T.FB.update('', { 'portal/match': null, 'portal/matchw': null }); await tick(60);
       }
       for (const sct of ['jobs', 'praise', 'cal', 'box', 'vote']) { click(pb, '.tab[data-t="cls"]'); await tick(40); pb.document.querySelector('.p-nav [data-s="' + sct + '"]').click(); await tick(40); save(pb, 'sp-' + sct); }
       click(pb, '.tab[data-t="me"]'); await tick(60); save(pb, 'sp-me');
-      for (const sct of ['tt', 'jobs', 'praise', 'cal', 'box', 'vote']) { tw.T.go('portal'); await tick(60); tw.document.querySelector('#pvSeg [data-v="' + sct + '"]').click(); await tick(80); save(tw, 'tp-' + sct); }
+      for (const sct of ['tt', 'jobs', 'praise', 'cal', 'box', 'vote']) { tw.T.portalOpen(sct); await tick(80); save(tw, 'tp-' + sct); }
     }
   }
 
@@ -1822,7 +1836,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
     ok(!tw.T.kioskOn && !d.getElementById('kiosk') && !tw.store.get('kiosk', 0) && !d.body.classList.contains('kiosk-on'), '맞는 비밀번호 → 선생님 화면으로');
     tw.T.go('home'); await tick(80);
-    d.getElementById('hKiosk').click(); await tick(80);
+    tw.T.openGroup('tools'); await tick(60); d.querySelector('#p-menu [data-mk="kiosk"]').click(); await tick(80);
     ok(tw.T.kioskOn && d.getElementById('kiosk'), '🏠 오늘의 [칠판 모드] 단추');
     d.getElementById('kOut').click(); await tick(40); d.getElementById('kPw').value = pw; d.getElementById('kPwOk').click(); await tick(120);
     await tw.T.FB.update('', { 'boards/kHw': null, 'boards/kMilk': null, 'boards/kDual': null, 'boards/kNote': null, 'boards/kMemo': null, 'boards/kClosed': null, 'checks/kHw': null, 'checks/kNote': null, 'days/kMilk': null, 'days/kDual': null, 'skip/kHw': null, ['att/' + day + '/' + B.sid]: null }); await tick(80);
@@ -1897,10 +1911,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       await tw.T.FB.update('', { ['portal/inbox/' + B.sid + '/oldP1']: null, 'portal/praise/mbP': null, ['portal/inbox/' + C3.sid + '/mbP']: null }); await tick(40); }
     // 🔀 메뉴 순서
     tw.T.go('settings'); await tick(80);
-    const ordOf = (p0) => Number(d.querySelector('#nav button[data-p="' + p0 + '"]').style.order);
-    d.querySelector('.nav-ord[data-nav="t"] [data-k="portal"][data-mv="-1"]').click(); await tick(100);
-    ok(/^home,boards,score,portal,att/.test(db.data.meta.nav.t) && ordOf('portal') < ordOf('att') && ordOf('home') < ordOf('boards'), '선생님 메뉴 순서 바꾸기 → 저장 + 위 메뉴에 바로 반영');
-    ok(Number(d.querySelector('#nav a.ext').style.order) === ordOf('settings') - 1, '다른 앱 바로가기는 늘 설정 바로 앞');
+    ok(!d.querySelector('.nav-ord[data-nav="t"]'), '선생님 메뉴 순서 칸은 없앰(묶음 메뉴로 바뀜)');
     d.querySelector('.nav-ord[data-nav="s"] [data-k="boards"][data-mv="-1"]').click(); await tick(100);
     d.querySelector('.nav-ord[data-nav="s"] [data-k="boards"][data-mv="-1"]').click(); await tick(100);
     ok(/^boards,home,cls/.test(db.data.meta.nav.s), '학생 탭 순서 저장');
@@ -1918,7 +1929,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(ps.document.body.classList.contains('on-board') && ps.document.querySelector('#subtabs .tab.on[data-t], #tabs .tab.on[data-t]') && /\d/.test(ps.document.querySelector('#bnav [data-n="boards"]').textContent), '아래 메뉴 ✅ 체크보드 → 보던 보드로 돌아옴 · 아직 할 보드 수 표시'); }
     d.getElementById('navReset').click(); await tick(120);
     const tabs2 = Array.from(ps.document.querySelectorAll('#tabs > .tab')).map((x) => x.dataset.t || x.dataset.c);
-    ok(!db.data.meta.nav && tabs2[0] === 'home' && tabs2[1] === 'cls' && tabs2.indexOf('me') > tabs2.indexOf('mkl') && tabs2.indexOf('mkl') > tabs2.indexOf('team') && ordOf('att') < ordOf('portal'), '[기본 순서로] → 선생님·학생 모두 처음 순서');
+    ok(!db.data.meta.nav && tabs2[0] === 'home' && tabs2[1] === 'cls' && tabs2.indexOf('me') > tabs2.indexOf('mkl') && tabs2.indexOf('mkl') > tabs2.indexOf('team'), '[기본 순서로] → 학생 탭이 처음 순서');
     // 🚶 전담·강사 수업
     tw.T.portalOpen('tt'); await tick(80);
     d.getElementById('ttSub').click(); await tick(40);

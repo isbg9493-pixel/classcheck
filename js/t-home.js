@@ -1,11 +1,12 @@
 /**
- * 우리반 체크보드 — 🏠 오늘 한눈에 (교사 첫 화면, 2026-12-10)
+ * 우리반 체크보드 — 🏠 홈 (교사 첫 화면. 2026-12-10 '오늘 한눈에' → 2026-12-12 '계기판'으로 줄임)
  *
- *  메뉴를 돌아다니지 않고 '지금 손봐야 할 것'을 한 장에:
- *   ① 알림 줄: 👀 확인 기다리는 체크 · 🛒 구매 신청 · 📣 점수 발표 안 함 · 🔑 비밀번호 안 정한 학생 · ⚠️ 규칙 새로 게시
- *   ② 숫자 4칸: 출석 · 오늘 체크 달성률 · 오늘 1등 모둠 · 반 목표
- *   ③ 보드마다: 한 학생/해야 하는 학생 막대 + 아직 안 한 학생 이름 (누르면 그 보드로)
- *   ④ 빠른 단추(알림장 올리기·새 보드·출결·보너스) · 다른 앱 바로가기
+ *  자동차 계기판처럼 꼭 볼 것만:
+ *   ① 계기판 4칸: 출석 · 오늘 체크 % · 👀 확인 기다림(있으면 노랗게) · 반 목표
+ *   ② 바로 가기: 체크보드 · 출결 · 알림장 올리기 (늘 같은 자리)
+ *   ③ 지금 처리할 일: 구매 신청·채팅방 신청·건의함·규칙 게시… 있을 때만 보인다
+ *   ④ 오늘 체크: 한 줄(접힘) → 누르면 보드별 카드(아직 안 한 학생 이름)
+ *   ⑤ 메뉴 5묶음(t-menu.js) — 나머지는 모두 여기로 들어간다
  *  읽기만 한다(새 Firebase 경로 없음). 계산은 common.js 의 cellScore·dayScores·absentOn·isSkip 그대로.
  */
 (function () {
@@ -61,27 +62,36 @@
       const noPin = T.d.pinset ? st.filter((s) => !(T.d.pinset || {})[s.sid]) : [];
       const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
 
-      // ----- ① 알림 줄 -----
-      const alerts = [];
-      if (denied.length) alerts.push('<button class="h-alert bad" data-go="settings"><i>⚠️</i><span><b>Firebase 보안 규칙을 새로 게시해 주세요</b><small>' + denied.join(' · ') + ' 기능이 막혀 있어요 → 설정에서 규칙 복사</small></span><em>›</em></button>');
-      if (askAll) { const r0 = rows.find((r) => r.ask.length); alerts.push('<button class="h-alert pri" data-b="' + r0.b.bid + '"><i>👀</i><span><b>확인을 기다리는 체크 ' + askAll + '개</b><small>' + rows.filter((r) => r.ask.length).map((r) => esc(r.b.title) + ' ' + r.ask.length + '명').join(' · ') + '</small></span><em>›</em></button>'); }
-      if (waits.length) alerts.push('<button class="h-alert warn" data-go="bank"><i>🛒</i><span><b>구매 신청 ' + waits.length + '건</b><small>' + [...new Set(waits)].map((s) => esc(T.name(s))).slice(0, 6).join(', ') + '</small></span><em>›</em></button>');
-      const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0 };   // 🏫 학급 포털: 전달을 기다리는 칭찬·답장을 기다리는 건의
-      if (pc.praise) alerts.push('<button class="h-alert pri" data-pv="praise"><i>💌</i><span><b>새 칭찬 ' + pc.praise + '통</b><small>누가 누구에게 보냈는지 볼 수 있어요</small></span><em>›</em></button>');
-      if (pc.chat) alerts.push('<button class="h-alert pri" data-pv="chat"><i>💬</i><span><b>채팅방 신청 ' + pc.chat + '개</b><small>학생이 방을 열어 달라고 했어요 → 승인·거절</small></span><em>›</em></button>');
-      if (pc.box) alerts.push('<button class="h-alert warn" data-pv="box"><i>📮</i><span><b>건의함 새 글 ' + pc.box + '개</b><small>답장을 기다리고 있어요</small></span><em>›</em></button>');
-      if (scored && !pubToday && !off) alerts.push('<button class="h-alert" data-go="score"><i>📣</i><span><b>오늘 모둠 점수를 아직 발표하지 않았어요</b><small>발표해야 학생 화면 🏆 우리 모둠에 보여요</small></span><em>›</em></button>');
-      if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
-
-      // ----- ② 숫자 4칸 -----
-      const attTxt = attList.length ? attList.slice(0, 5).map((x) => esc(x.s.name) + ' ' + attShort(x.a)).join(' · ') + (attList.length > 5 ? ' …' : '') : '모두 출석';
+      // ----- ① 계기판 4칸: 출석 · 오늘 체크 · 확인 기다림 · 반 목표 (누르면 그 화면으로) -----
+      const attTxt = attList.length ? attList.slice(0, 4).map((x) => esc(x.s.name) + ' ' + attShort(x.a)).join(' · ') + (attList.length > 4 ? ' …' : '') : '모두 출석';
+      const gp = goal ? Math.min(100, Math.round(((goal.now || 0) / (goal.target || 1)) * 100)) : 0;
+      const askRow = rows.find((r) => r.ask.length);
       const tiles =
         '<button class="h-tile" data-go="att"><small>📋 출석</small><b>' + (st.length - absent.length) + '<em>/' + st.length + '</em></b><span>' + attTxt + '</span></button>' +
         '<button class="h-tile" data-go="boards"><small>✅ 오늘 체크</small><b>' + rate + '<em>%</em></b><div class="bar"><i style="width:' + rate + '%"></i></div><span>' + gotAll + ' / ' + needAll + '칸</span></button>' +
-        '<button class="h-tile" data-go="score"><small>🏆 오늘 1등</small><b class="txt">' + (top ? esc(top.name) : '–') + '</b><span>' + (top ? top.total + '점 · ' + (pubToday ? '발표함 ✓' : '아직 발표 전') : Object.keys(groups).length ? '아직 점수가 없어요' : '이 달 모둠을 먼저 정해 주세요') + '</span></button>' +
-        '<button class="h-tile" data-go="bank"><small>🎯 반 목표</small>' + (goal ? '<b>' + Math.min(100, Math.round(((goal.now || 0) / (goal.target || 1)) * 100)) + '<em>%</em></b><div class="bar"><i style="width:' + Math.min(100, Math.round(((goal.now || 0) / (goal.target || 1)) * 100)) + '%"></i></div><span>' + esc(goal.title) + ' · ' + (goal.now || 0) + '/' + goal.target + ' MKL</span>' : '<b class="txt">–</b><span>💰 MKL › 목표·시즌에서 반 목표를 정해 보세요</span>') + '</button>';
+        '<button class="h-tile' + (askAll ? ' hot' : '') + '" ' + (askRow ? 'data-b="' + askRow.b.bid + '"' : 'data-go="boards"') + '><small>👀 확인 기다림</small><b>' + askAll + '<em>명</em></b><span>' + (askAll ? rows.filter((r) => r.ask.length).map((r) => esc(r.b.title) + ' ' + r.ask.length).join(' · ') : '기다리는 학생이 없어요') + '</span></button>' +
+        '<button class="h-tile" data-go="bank"><small>🎯 반 목표</small>' + (goal ? '<b>' + (goal.now || 0) + '<em>/' + goal.target + '</em></b><div class="bar"><i style="width:' + gp + '%"></i></div><span>' + esc(goal.title) + '</span>' : '<b class="txt">–</b><span>MKL › 목표·시즌에서 정해요</span>') + '</button>';
 
-      // ----- ③ 보드 -----
+      // ----- ② 지금 처리할 일: 선생님이 눌러 줘야 하는 것만. 없으면 이 줄이 통째로 안 보인다 -----
+      const alerts = [];
+      if (denied.length) alerts.push('<button class="h-alert bad" data-go="settings"><i>⚠️</i><span><b>Firebase 보안 규칙을 새로 게시해 주세요</b><small>' + denied.join(' · ') + ' 기능이 막혀 있어요 → 설정에서 규칙 복사</small></span><em>›</em></button>');
+      if (waits.length) alerts.push('<button class="h-alert warn" data-go="bank"><i>🛒</i><span><b>구매 신청 ' + waits.length + '건</b><small>' + [...new Set(waits)].map((s) => esc(T.name(s))).slice(0, 6).join(', ') + '</small></span><em>›</em></button>');
+      const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0 };
+      if (pc.chat) alerts.push('<button class="h-alert warn" data-pv="chat"><i>💬</i><span><b>채팅방 신청 ' + pc.chat + '개</b><small>학생이 방을 열어 달라고 했어요 → 승인·거절</small></span><em>›</em></button>');
+      if (pc.box) alerts.push('<button class="h-alert warn" data-pv="box"><i>📮</i><span><b>건의함 새 글 ' + pc.box + '개</b><small>답장을 기다리고 있어요</small></span><em>›</em></button>');
+      if (pc.praise) alerts.push('<button class="h-alert" data-pv="praise"><i>💌</i><span><b>새 칭찬 ' + pc.praise + '통</b><small>누가 누구에게 보냈는지 볼 수 있어요</small></span><em>›</em></button>');
+      if (scored && !pubToday && !off) alerts.push('<button class="h-alert" data-go="score"><i>📣</i><span><b>오늘 모둠 점수를 아직 발표하지 않았어요</b><small>발표해야 학생 화면 🏆 우리 모둠에 보여요</small></span><em>›</em></button>');
+      if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
+
+      // ----- ③ 바로 가기: 매일 여는 것 세 개 -----
+      const late = attList.length - absent.length;
+      const memoToday = boards.some((b) => b.kind === 'memo' && memoDay(b) >= day);
+      const quick =
+        '<button class="h-go" data-go="boards"><i>✅</i><span>체크보드<small>오늘 보드 ' + rows.length + '개</small></span></button>' +
+        '<button class="h-go" data-go="att"><i>📋</i><span>출결<small>결석 ' + absent.length + ' · 그 밖 ' + late + '</small></span></button>' +
+        '<button class="h-go light" id="hMemo"><i>📢</i><span>알림장 올리기<small>' + (memoToday ? '오늘 알림장 올림 ✓' : '오늘 것 아직 안 올림') + '</small></span></button>';
+
+      // ----- ④ 오늘 체크: 한 줄로 접어 두고, 누르면 보드별로 펼친다 -----
       const bcards = rows.map((r) => {
         const p = r.need.length ? Math.round((r.done.length / r.need.length) * 100) : 100, all = r.need.length && !r.todo.length;
         const names = r.todo.length ? r.todo.slice(0, 14).map((s) => '<span class="' + (r.ask.includes(s) ? 'ask' : '') + '">' + (r.ask.includes(s) ? '🙋 ' : '') + esc(s.name) + '</span>').join('') + (r.todo.length > 14 ? '<span class="more">+' + (r.todo.length - 14) + '</span>' : '') : '';
@@ -90,39 +100,31 @@
           '<div class="bar"><i style="width:' + p + '%"></i></div>' +
           '<div class="hb-names">' + (all ? '<span class="okk">모두 했어요 🎉</span>' : r.need.length ? '<small>아직:</small>' + names : '<small>해당 학생이 없어요</small>') + '</div></button>';
       }).join('');
+      const allDone = rows.filter((r) => r.need.length && !r.todo.length).length;
+      const fold = rows.length
+        ? '<details class="h-fold" id="hFold"><summary><b>오늘 보드 ' + rows.length + '개</b><div class="bar"><i style="width:' + rate + '%"></i></div><span>다 한 보드 ' + allDone + '개</span></summary>' +
+          '<p class="muted small h-foldnote">누르면 그 보드가 열려요' + (absent.length ? ' · 결석 ' + absent.length + '명은 빼고 셌어요' : '') + '</p><div class="h-boards">' + bcards + '</div></details>'
+        : '<div class="card empty"><b>📭</b>지금 열려 있는 보드가 없어요.<br><button class="btn primary" id="hNew2" style="margin-top:10px">＋ 새 보드 만들기</button></div>';
 
-      // ----- ④ 다른 앱 -----
-      const th = meta.thub || {}, hc = (meta.hub || {}).code;
-      const apps = [['writing', '✍️', '글쓰기', '../mindwriting/?teacher=1'], ['bell', '🔔', '골든벨', '../goldenbell/host.html'], ['island', '🏝️', '몽몽섬', '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '')], ['team', '🎉', '팀게임', '../teamgamewagle/host.html']]
-        .filter((a) => th[a[0]] !== false).map((a) => '<a class="h-app" href="' + a[3] + '" target="_blank" rel="noopener"><i>' + a[1] + '</i>' + a[2] + '</a>').join('');
+      // ----- ⑤ 메뉴 5묶음 (t-menu.js) — 처리할 것이 있는 묶음에는 빨간 숫자 -----
+      const gs = T.menuGroups ? T.menuGroups() : [];
+      const menu = gs.map((g) => '<button class="h-menu" data-g="' + g.g + '">' + (g.nb ? '<em class="nb">' + g.nb + '</em>' : '') + '<i>' + g.i + '</i><b>' + esc(g.n) + '</b><small>' + g.items.map((x) => esc(x.n)).slice(0, 5).join(' · ') + '</small></button>').join('');
 
       el.innerHTML =
-        '<div class="h-hello"><div><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
+        '<div class="h-hello"><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
-        '<div class="h-quick"><button class="btn primary" id="hMemo">📢 알림장 올리기</button><button class="btn" id="hNew">＋ 새 보드</button><button class="btn" id="hKiosk" title="전자칠판에 체크보드만 띄워 학생이 직접 눌러요">🖥️ 칠판 모드</button><button class="btn" data-go="att">📋 출결 넣기</button><button class="btn" data-go="score">🎁 보너스·점수</button></div></div>' +
-        (alerts.length ? '<div class="h-alerts">' + alerts.join('') + '</div>' : '') +
         '<div class="h-tiles">' + tiles + '</div>' +
-        '<h3 class="sub h-sub">오늘 할 체크 <span class="muted small">— 누르면 그 보드가 열려요' + (absent.length ? ' · 결석 ' + absent.length + '명은 빼고 셌어요' : '') + '</span></h3>' +
-        (rows.length ? '<div class="h-boards">' + bcards + '</div>' : '<div class="card empty"><b>📭</b>지금 열려 있는 보드가 없어요.<br><button class="btn primary" id="hNew2" style="margin-top:10px">＋ 새 보드 만들기</button></div>') +
-        (apps ? '<h3 class="sub h-sub">다른 앱 열기 <span class="muted small">— 새 탭</span></h3><div class="h-apps">' + apps + '</div>' : '');
+        '<h3 class="h-cap">바로 가기</h3><div class="h-gos">' + quick + '</div>' +   // 늘 같은 자리에(처리할 일이 많아도 아래로 밀리지 않게)
+        (alerts.length ? '<h3 class="h-cap">지금 처리할 일</h3><div class="h-alerts">' + alerts.join('') + '</div>' : '') +
+        '<h3 class="h-cap">오늘 체크</h3>' + fold +
+        (menu ? '<h3 class="h-cap">메뉴</h3><div class="h-menus">' + menu + '</div>' : '');
 
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
       el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));
-      const nb = () => { T.go('boards'); T.boardEditor(); };
+      el.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => T.openGroup(x.dataset.g)));
       if ($('hMemo')) $('hMemo').onclick = () => { T.go('boards'); T.memoPost(); };
-      if ($('hKiosk')) $('hKiosk').onclick = () => T.kioskEnter();
-      if ($('hNew')) $('hNew').onclick = nb; if ($('hNew2')) $('hNew2').onclick = nb;
+      if ($('hNew2')) $('hNew2').onclick = () => { T.go('boards'); T.boardEditor(); };
     },
-  };
-
-  /** 📱 휴대폰 아래 메뉴의 [더보기]: 명단·자리·MKL·설정 + 다른 앱 */
-  T.moreMenu = () => {
-    const ord = navOrder(((T.d.meta || {}).nav || {}).t, NAV_T);   // 🔀 설정에서 정한 메뉴 순서대로
-    const items = [['portal', '🏫', '학급'], ['roster', '👥', '명단·모둠'], ['seats', '🪑', '자리 배치'], ['bank', '💰', 'MKL'], ['settings', '⚙️', '설정']].sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
-    const ext = Array.from(document.querySelectorAll('#nav a.ext')).filter((a) => !a.hidden).map((a) => '<a class="m-item" href="' + a.getAttribute('href') + '" target="_blank" rel="noopener"><i>' + a.querySelector('i').textContent + '</i>' + esc(a.querySelector('span').textContent) + ' ↗</a>').join('');
-    const m = T.modal('<h2>더보기</h2><div class="m-grid">' + items.map((x) => '<button class="m-item' + (T.page === x[0] ? ' on' : '') + '" data-mp="' + x[0] + '"><i>' + x[1] + '</i>' + x[2] + '</button>').join('') + '</div>' +
-      (ext ? '<h3 class="sub">다른 앱 (새 탭)</h3><div class="m-grid">' + ext + '</div>' : '') + '<div class="row end" style="margin-top:12px"><button class="btn" data-close>닫기</button></div>', 'more-menu');
-    m.querySelectorAll('[data-mp]').forEach((b) => (b.onclick = () => { m.close(); T.go(b.dataset.mp); }));
   };
 })();
