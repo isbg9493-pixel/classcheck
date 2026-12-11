@@ -231,8 +231,14 @@
     const oldMemos = !bs.some((b) => b.kind === 'memo') && memoList().length > 0;   // 오늘 알림장 탭이 없으면 지난 알림장 보기 탭
     if (S.tab === 'memos' && !oldMemos) S.tab = null;
     const sp = window.SP ? SP : null;   // 🏫 학급 포털 탭(오늘·우리 반·내 기록)
-    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !(sp && sp.isTab(S.tab)) && !bs.some((b) => b.bid === S.tab))) S.tab = sp ? 'home' : bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : 'team';
-    const spT = sp ? sp.tabsHtml(S.tab) : { head: '', tail: '' };
+    // 🔀 탭 순서는 선생님이 설정에서 정한다(meta/nav/s). 맨 앞 탭이 들어왔을 때 처음 보이는 화면 (체크보드가 맨 앞이면 아직 안 한 첫 보드)
+    const navS = navOrder(((S.meta || {}).nav || {}).s, NAV_S).filter((k) => sp || (k !== 'home' && k !== 'cls' && k !== 'me'));
+    const firstBoard = () => (bs.length ? (bs.find((b) => !isDone(b) && !b.closed) || bs[0]).bid : null);
+    if (!S.tab || (S.tab !== 'team' && S.tab !== 'mkl' && S.tab !== 'memos' && !(sp && sp.isTab(S.tab)) && !bs.some((b) => b.bid === S.tab))) {
+      const k0 = navS.find((k) => k !== 'boards' || bs.length) || 'team';
+      S.tab = k0 === 'boards' ? firstBoard() : k0;
+    }
+    const spT = sp ? sp.tabsHtml(S.tab) : {};
     const left = bs.filter((b) => !isDone(b) && !b.closed).length;
     // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 같은 종류 보드가 여럿이면 아랫줄에 그 보드들
     const boardTab = (b, cls) => '<button class="tab' + (cls || '') + (S.tab === b.bid ? ' on' : '') + (isDone(b) ? ' done' : '') + '" data-t="' + b.bid + '">' + esc(iconOf(b, isDone(b))) + ' ' + esc(b.title) + '</button>';
@@ -240,14 +246,16 @@
     const curG = groups.find((g) => g.boards.some((b) => b.bid === S.tab));
     S.catSel = S.catSel || {};
     if (curG) S.catSel[curG.key] = S.tab;
-    $('tabs').innerHTML = spT.head + groups.map((g) => {
+    const boardsHtml = groups.map((g) => {
       if (g.boards.length === 1) return boardTab(g.boards[0]);
       const n = g.boards.filter((b) => !isDone(b) && !b.closed).length;   // 아직 할 보드 수
       return '<button class="tab cat' + (g === curG ? ' on' : '') + (n ? '' : ' done') + '" data-c="' + esc(g.key) + '">' + esc(g.icon) + ' ' + esc(g.name) +
         (n ? '<span class="cnt left">' + n + '</span>' : '') + '<span class="caret">▾</span></button>';
-    }).join('') +
-      '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>' +
-      '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' + spT.tail +
+    }).join('');
+    const part = { boards: boardsHtml, home: spT.home || '', cls: spT.cls || '', me: spT.me || '',
+      team: '<button class="tab' + (S.tab === 'team' ? ' on' : '') + '" data-t="team">🏆 우리 모둠</button>',
+      mkl: '<button class="tab' + (S.tab === 'mkl' ? ' on' : '') + '" data-t="mkl">💰 MKL ' + BANK.balance(S.bank.ledger) + '</button>' };
+    $('tabs').innerHTML = navS.map((k) => part[k]).join('') +
       (oldMemos ? '<button class="tab old' + (S.tab === 'memos' ? ' on' : '') + '" data-t="memos">📅 지난 알림장</button>' : '');
     const sub = $('subtabs');
     if (sub) {
@@ -384,7 +392,9 @@
       proofHtml = '<div class="proof-box"><div class="row"><b class="grow">📎 내 증빙</b>' + (lock ? '' : '<button class="btn sm" id="pfBtn">' + (pf ? '고치기' : '올리기') + '</button>') + '</div>' +
         (pf ? '<div class="proof-view">' + (pf.img ? '<div class="pf-img" id="pfImg">사진 불러오는 중…</div>' : '') +
           (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 ' + esc(normUrl(pf.url)) + '</a>' : '') +
-          (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') + '</div>';
+          (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') +
+        // ↩️ 선생님이 돌려보낸 증빙: 까닭을 보여 주고 다시 내게 한다 (다시 내면 지워짐)
+        (pf && pf.back && !done ? '<p class="b-foot pf-back">↩️ 선생님이 돌려보냈어요: <b>' + esc(pf.back) + '</b><br>[고치기]로 다시 내 주세요.</p>' : '') + '</div>';
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'

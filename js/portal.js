@@ -3,7 +3,7 @@
  *
  * 포털 = 체크보드를 '학교생활 첫 화면'으로: 시간표·급식·1인 1역·칭찬 우체통·학급 달력(D-day)·건의함·학급 투표·내 기록
  * 데이터는 모두 portal/ 아래 (CLAUDE.md §3-1). 여기에는 계산만 둔다:
- *   - 시간표: ttOf(tt, 날짜) → ['국어','수학', …]
+ *   - 시간표: ttOf(tt, 날짜) → ['국어','수학', …] · 전담/강사·가는 곳: subOf(tt, 과목)
  *   - 1인 1역: jobOf(sid, 명단, jobs, 날짜) → {jid, name, icon} | null   (돌아가기: 주마다 한 칸씩 / 고정: 선생님이 정한 대로)
  *   - 달력 보기: calHtml(달, 일정, {today, sel, off}) — 학생·교사가 같은 그림을 쓴다
  *   - 일정 한꺼번에 올리기: parseEvents(표 글) — 날짜 글 읽기 parseDate, 아이콘 짐작
@@ -31,6 +31,25 @@
     if ((tt.day || {})[date] != null) return splitTT(tt.day[date]);
     const w = toDate(date).getDay();
     return w >= 1 && w <= 5 ? splitTT((tt.base || {})[w]) : [];
+  }
+
+  /* ---------- 🚶 전담·강사 수업 (2026-12-11) ----------
+   * portal/tt/sub/{id} = {n: 과목 이름, k: 'sp'(전담) | 'in'(강사) | ''(담임), room: 가는 곳}
+   * 과목 이름으로 찾는다(시간표 칸의 글과 같아야 함). 같은 과목인데 어떤 날만 전담이면 '체육(전담)'처럼 이름을 나눠 쓴다. */
+  const SUB_KIND = { sp: '전담', in: '강사' };
+  const subList = (tt) => Object.keys((tt || {}).sub || {}).map((k) => Object.assign({ id: k }, tt.sub[k])).filter((x) => x && x.n);
+  /** 이 과목의 전담·강사·장소 정보 → {k, kind:'전담', room} | null(담임 수업·장소 없음) */
+  function subOf(tt, name) {
+    const nm = String(name || '').trim(); if (!nm) return null;
+    const s = subList(tt).find((x) => String(x.n).trim() === nm);
+    return s && (s.k || s.room) ? { k: s.k || '', kind: SUB_KIND[s.k] || '', room: s.room || '' } : null;
+  }
+  /** 시간표(요일 기본 + 하루만 바꾼 날)에 나오는 과목 이름들 (나온 순서) */
+  function subjectsOf(tt) {
+    const out = []; tt = tt || {};
+    Object.keys(tt.base || {}).sort().forEach((w) => splitTT(tt.base[w]).forEach((x) => { if (x && out.indexOf(x) < 0) out.push(x); }));
+    Object.keys(tt.day || {}).forEach((d) => splitTT(tt.day[d]).forEach((x) => { if (x && out.indexOf(x) < 0) out.push(x); }));
+    return out;
   }
 
   /** 역할 목록(순서대로) */
@@ -165,7 +184,7 @@
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
+  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

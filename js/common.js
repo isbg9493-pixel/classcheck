@@ -381,6 +381,17 @@
     if (b.type) return { key: 't:' + b.type, icon: b.emoji || '📘', name: b.title };   // 종류 이름을 못 읽으면 첫 보드 이름으로
     return b.kind === 'notice' ? { key: 'k:notice', icon: '📄', name: '통신문' } : { key: 'k:hw', icon: '📝', name: '과제' };
   }
+  /* ---------- 🔀 메뉴 순서 (2026-12-11, 설정에서 고침) ----------
+   * meta/nav = {t: 'home,boards,…'(선생님 위 메뉴), s: 'home,cls,boards,…'(학생 탭)} — 쉼표로 이은 글.
+   * navOrder: 저장한 순서에서 아는 것만 쓰고, 빠진 것(나중에 생긴 메뉴)은 기본 자리 순서대로 뒤에 붙인다. */
+  const NAV_T = ['home', 'boards', 'score', 'att', 'portal', 'roster', 'seats', 'bank', 'settings'];
+  const NAV_S = ['home', 'cls', 'boards', 'team', 'mkl', 'me'];
+  const NAV_S_NAME = { home: '🏠 오늘', cls: '🏫 우리 반', boards: '✅ 체크보드 (보드 탭들)', team: '🏆 우리 모둠', mkl: '💰 MKL', me: '📒 내 기록' };
+  function navOrder(saved, def) {
+    const got = String(saved || '').split(',').map((x) => x.trim()).filter((x, i, a) => def.indexOf(x) >= 0 && a.indexOf(x) === i);
+    return got.concat(def.filter((x) => got.indexOf(x) < 0));
+  }
+
   function boardGroups(bs, types) {
     const out = [], at = {};
     bs.forEach((b) => {
@@ -391,7 +402,7 @@
     return out;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

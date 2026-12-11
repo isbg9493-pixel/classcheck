@@ -31,6 +31,13 @@
     groups(m) { return (((T.d.months || {})[m || T.M] || {}).groups) || {}; },
     /** 창 띄우기. 돌려받은 요소의 close()로 닫는다.
      *  onClose: 사용자가 닫을 때(바깥 누르기·[data-close])만 불린다 — 예) 증빙 한 명 보기 → 닫으면 모아보기로 돌아가기 */
+    /** 🔀 위 메뉴 순서(meta/nav/t)를 입힌다 — 단추를 옮기지 않고 flex order 만 바꾼다. 다른 앱 바로가기는 늘 ⚙️ 설정 바로 앞 */
+    applyNav() {
+      const nav = $('nav'); if (!nav) return;
+      const ord = navOrder(((T.d.meta || {}).nav || {}).t, NAV_T), si = ord.indexOf('settings');
+      nav.querySelectorAll('button[data-p]').forEach((b) => { const i = ord.indexOf(b.dataset.p); b.style.order = String((i < 0 ? 50 : i) * 2); });
+      nav.querySelectorAll('.ext, .ext-sep, #navMore').forEach((x) => { x.style.order = x.id === 'navMore' ? '99' : String(si * 2 - 1); });
+    },
     modal(html, cls, onClose) {
       const bg = document.createElement('div'); bg.className = 'modal-bg';
       bg.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>';
@@ -246,6 +253,7 @@
         if (T.arcSync) T.arcSync();   // 📚 점수 기록 맞추기 (t-score.js, 1초 모아서)
         if (k === 'bank' && T.soldSync) T.soldSync();
         if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤
+        if (k === 'meta') T.applyNav();   // 🔀 설정에서 정한 메뉴 순서
         if (k === 'portal') { T.portalDenied = false; if (T.mealSync) T.mealSync(); }   // 🍚 급식 자동 채우기(나이스) — 어느 메뉴에 있든 (t-portal.js)
         if (k === 'boards' && T.memoCleanup) T.memoCleanup();   // 📢 지난·예약 알림장 정리 — 체크보드 메뉴를 안 열어도   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
       }, (e) => {

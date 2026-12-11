@@ -4,7 +4,7 @@
  * 학생 화면의 🏠 오늘 · 🏫 우리 반 · 📒 내 기록에 보이는 것을 여기서 넣고 살핀다.
  *   🗓️ 시간표·급식 : 요일 기본 시간표 + 하루만 바꾸기 / 급식은 나이스(NEIS)에서 주 단위로 가져오거나 직접 쓰기
  *   🧹 1인 1역     : 역할 목록(아이콘·이름·인원) · 주마다 돌아가기 또는 고정 · 오늘 '했어요' 현황
- *   💌 칭찬 우체통  : 학생이 보낸 칭찬을 읽고 전달(+1 MKL 선택)·돌려보내기 · 아직 칭찬을 못 받은 학생
+ *   💌 칭찬 우체통  : 오고 간 칭찬 전체 보기(누가 → 누구 · 비밀 친구도)·지우기·+1 MKL · 아직 칭찬을 못 받은 학생
  *   📅 달력        : 일정·D-day
  *   📮 건의함      : 학급 건의·회의 안건·선생님께만 → 답장 · 안건은 투표로 만들기
  *   🗳️ 투표        : 만들기 · 실시간 수(누가 무엇을 골랐는지는 보여 주지 않음) · 마감하면 결과 발표
@@ -22,9 +22,10 @@
   const WD5 = ['월', '화', '수', '목', '금'];
 
   /* ----- 세는 것 (🏠 오늘 화면 알림에도 씀) ----- */
-  const praiseWait = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).sort((a, b) => a.at - b.at);
+  const praiseWait = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).filter((p) => p.st !== 'sent').sort((a, b) => a.at - b.at);
   const suggAll = () => { const out = []; Object.entries(D().suggest || {}).forEach(([sid, o]) => Object.entries(o || {}).forEach(([id, s]) => out.push(Object.assign({ sid, id }, s)))); return out.sort((a, b) => b.at - a.at); };
-  T.portalCount = () => ({ praise: praiseWait().length, box: suggAll().filter((s) => !s.re).length });
+  /** praise = 아직 안 본 칭찬(이 기기에서 💌 칭찬을 마지막으로 연 뒤에 온 것 + 예전 방식으로 기다리는 것) */
+  T.portalCount = () => { const seen = store.get('pr_seen', 0); return { praise: Object.values(D().praise || {}).filter((p) => p && (p.st !== 'sent' || p.at > seen)).length, box: suggAll().filter((s) => !s.re).length }; };
   T.portalOpen = (s) => { sec = s; T.go('portal'); };
 
   T.pages.portal = {
@@ -47,9 +48,9 @@
     const days = [0, 1, 2, 3, 4].map((i) => PORTAL.addDays(mon, i));
     const ov = Object.keys(tt.day || {}).filter((d) => d >= today()).sort();
     const sch = (D().cfg || {}).school;
-    let h = '<div class="row between"><h3>요일 시간표</h3><div class="row"><button class="btn sm" id="ttDay">📅 하루만 바꾸기</button><button class="btn sm primary" id="ttEdit">✏️ 시간표 고치기</button></div></div>' +
+    let h = '<div class="row between"><h3>요일 시간표</h3><div class="row"><button class="btn sm" id="ttSub">🚶 전담·강사 수업</button><button class="btn sm" id="ttDay">📅 하루만 바꾸기</button><button class="btn sm primary" id="ttEdit">✏️ 시간표 고치기</button></div></div>' +
       '<div class="tbl-wrap"><table class="tbl tt"><tr><th></th>' + WD5.map((w) => '<th>' + w + '</th>').join('') + '</tr>';
-    for (let r = 0; r < rows; r++) h += '<tr><th>' + (r + 1) + '</th>' + [1, 2, 3, 4, 5].map((w) => '<td>' + esc(PORTAL.splitTT(base[w])[r] || '') + '</td>').join('') + '</tr>';
+    for (let r = 0; r < rows; r++) h += '<tr><th>' + (r + 1) + '</th>' + [1, 2, 3, 4, 5].map((w) => { const x = PORTAL.splitTT(base[w])[r] || '', si = PORTAL.subOf(tt, x); return '<td' + (si ? ' class="mv"' : '') + '>' + esc(x) + (si ? '<small>' + esc([si.kind, si.room].filter(Boolean).join(' · ')) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
     h += '</table></div>' + (Object.keys(base).length ? '' : '<p class="muted small">아직 시간표가 없어요. [시간표 고치기]로 넣어 주세요.</p>') +
       (ov.length ? '<p class="small"><b>하루만 바꾼 날</b> ' + ov.map((d) => '<span class="chip">' + esc(PORTAL.shortDay(d)) + ' ' + esc(PORTAL.splitTT(tt.day[d]).join('·')) + ' <button class="x" data-ttx="' + d + '" title="지우기">✕</button></span>').join(' ') + '</p>' : '');
     h += '<hr><div class="row between"><h3>🍚 급식 <small class="muted">' + esc(PORTAL.shortDay(days[0])) + ' ~ ' + esc(PORTAL.shortDay(days[4])) + '</small></h3><div class="row">' +
@@ -57,7 +58,7 @@
       '<p class="small muted">' + (sch ? '🏫 ' + esc(sch.n) + ' · 선생님 화면이 열리면 이번 주·다음 주 급식을 저절로 채워요. ' : '학교를 정하면 나이스(NEIS)에서 급식을 저절로 가져와요. ') + '<button class="btn sm ghost" id="mSchool">' + (sch ? '학교 바꾸기' : '🏫 학교 정하기') + '</button></p>' +
       '<div class="meal-week">' + days.map((d, i) => '<div class="meal-day' + (d === today() ? ' today' : '') + '"><b>' + WD5[i] + ' <small>' + Number(d.slice(8)) + '일</small></b>' + (((D().meal || {})[d]) ? '<ul>' + D().meal[d].split('\n').map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<span class="muted small">없음</span>') + '</div>').join('') + '</div>';
     el.innerHTML = h;
-    $('ttEdit').onclick = ttEdit; $('ttDay').onclick = () => ttDayEdit();
+    $('ttEdit').onclick = ttEdit; $('ttDay').onclick = () => ttDayEdit(); $('ttSub').onclick = ttSubEdit;
     el.querySelectorAll('[data-ttx]').forEach((b) => (b.onclick = () => up({ ['portal/tt/day/' + b.dataset.ttx]: null }, '지웠어요.')));
     $('mPrev').onclick = () => { week = PORTAL.addDays(mon, -7); T.render(); };
     $('mNext').onclick = () => { week = PORTAL.addDays(mon, 7); T.render(); };
@@ -75,6 +76,27 @@
       const v = {};
       [1, 2, 3, 4, 5].forEach((w) => { const a = []; m.querySelectorAll('input[data-w="' + w + '"]').forEach((i) => (a[Number(i.dataset.r)] = i.value.replace(/,/g, ' ').trim())); const s = PORTAL.splitTT(a.join(',')).join(','); if (s) v[w] = s; });
       up({ 'portal/tt/base': Object.keys(v).length ? v : null }, '시간표를 저장했어요.').then(() => m.close(), () => {});
+    };
+  }
+  /** 🚶 전담·강사 수업: 과목마다 담임/전담/강사 + 가는 곳. 학생 🏠 오늘 시간표에 '전담 · 🚶 영어실'로 보인다 */
+  function ttSubEdit() {
+    const tt = D().tt || {}, names = PORTAL.subjectsOf(tt);
+    PORTAL.subList(tt).forEach((s) => { if (names.indexOf(s.n) < 0) names.push(s.n); });
+    const row = (n) => { const s = PORTAL.subList(tt).find((x) => x.n === n) || {};
+      return '<tr><td><input class="sbN" maxlength="8" value="' + esc(n) + '" placeholder="과목"></td><td><select class="sbK"><option value="">담임</option><option value="sp"' + (s.k === 'sp' ? ' selected' : '') + '>전담</option><option value="in"' + (s.k === 'in' ? ' selected' : '') + '>강사</option></select></td>' +
+        '<td><input class="sbR" maxlength="12" value="' + esc(s.room || '') + '" placeholder="예) 영어실, 강당"></td></tr>'; };
+    const m = T.modal('<h3>🚶 전담·강사 수업</h3><p class="small muted">전담·강사 선생님 수업을 표시하고, 다른 곳으로 가야 하면 가는 곳을 써요. 학생 🏠 오늘 시간표에 보여요.<br>과목 이름은 시간표 칸의 글과 같아야 해요. 같은 과목인데 어떤 날만 전담이면 시간표에 \'체육(전담)\'처럼 이름을 나눠 써 주세요.</p>' +
+      '<div class="tbl-wrap"><table class="tbl sub-edit"><tr><th>과목</th><th>누가</th><th>가는 곳 (교실이면 비워요)</th></tr><tbody id="sbB">' + (names.length ? names.map(row).join('') : row('')) + '</tbody></table></div>' +
+      '<div class="row" style="margin-top:8px"><button class="btn sm ghost" id="sbAdd">＋ 과목 줄 더하기</button></div>' +
+      '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="sbS">저장</button></div>', 'wide');
+    m.querySelector('#sbAdd').onclick = () => m.querySelector('#sbB').insertAdjacentHTML('beforeend', row(''));
+    m.querySelector('#sbS').onclick = () => {
+      const v = {}; let i = 0;
+      m.querySelectorAll('#sbB tr').forEach((tr) => {
+        const n = tr.querySelector('.sbN').value.replace(/,/g, ' ').trim(), k = tr.querySelector('.sbK').value, room = tr.querySelector('.sbR').value.trim();
+        if (n && (k || room)) { const o = { n }; if (k) o.k = k; if (room) o.room = room; v['s' + (++i)] = o; }   // 담임 수업·장소 없음은 저장하지 않는다
+      });
+      up({ 'portal/tt/sub': i ? v : null }, '저장했어요.').then(() => m.close(), () => {});
     };
   }
   function ttDayEdit() {
@@ -216,27 +238,48 @@
     m.querySelector('#fxS').onclick = () => { const v = {}; m.querySelectorAll('select[data-s]').forEach((x) => { if (x.value) v[x.dataset.s] = x.value; }); up({ 'portal/jobs/fix': Object.keys(v).length ? v : null }, '저장했어요.').then(() => m.close(), () => {}); };
   }
 
-  /* ================= 💌 칭찬 우체통 ================= */
+  /* ================= 💌 칭찬 우체통 =================
+   * 2026-12-11: 학생이 보내면 바로 친구 편지함으로 간다(st 'sent'). 선생님은 여기서 '누가 → 누구에게 · 무슨 말'을 모두 본다(비밀 친구로 보낸 것도).
+   *   🗑 지우기 = 기록 + 받은 학생 편지함에서 함께 지움 · 💰 +1 = 받은 학생에게 MKL(편지마다 한 번)
+   *   예전 방식으로 기다리던 편지(st 'wait')는 위에 따로 보여 주고 [전달]할 수 있다 */
+  const praiseLog = () => Object.keys(D().praise || {}).map((k) => Object.assign({ pid: k }, D().praise[k])).filter((p) => p.st === 'sent').sort((a, b) => b.at - a.at);
   function praiseSec(el) {
-    const wait = praiseWait(), inbox = D().inbox || {};
-    const got = {}; const recent = [];
-    Object.entries(inbox).forEach(([sid, o]) => Object.entries(o || {}).forEach(([pid, l]) => { got[sid] = (got[sid] || 0) + 1; recent.push(Object.assign({ sid, pid }, l)); }));
-    recent.sort((a, b) => b.at - a.at);
-    const none = T.students().filter((s) => !got[s.sid]);
-    el.innerHTML = '<h3>전달을 기다리는 칭찬 ' + wait.length + '통</h3>' +
-      (wait.length ? '<ul class="pv-list">' + wait.map((p) => '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip">비밀 친구로</span>' : '') + '<p>' + esc(p.text) + '</p></div>' +
-        '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1">전달 + 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">돌려보내기</button></div></li>').join('') + '</ul>'
-        : '<p class="muted small">기다리는 편지가 없어요. 학생은 🏫 우리 반 → 💌 칭찬 우체통에서 하루 3통까지 보낼 수 있어요.</p>') +
-      (T.students().length && recent.length ? '<p class="small"><b>아직 칭찬을 못 받은 학생</b> ' + (none.length ? none.map((s) => esc(s.name)).join(', ') : '없음 🎉') + '</p>' : '') +
-      (recent.length ? '<h3>전달한 칭찬 <small class="muted">최근 20통</small></h3><ul class="pv-list done">' + recent.slice(0, 20).map((l) => '<li><div><b>' + esc(T.name(l.sid)) + '</b> <small class="muted">← ' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + (l.seen ? ' · 읽음' : '') + '</small><p>' + esc(l.text) + '</p></div><button class="btn sm ghost" data-ix="' + l.sid + '/' + l.pid + '">🗑</button></li>').join('') + '</ul>' : '');
+    const wait = praiseWait(), log = praiseLog(), inbox = D().inbox || {};
+    store.set('pr_seen', Date.now());   // 이 기기에서 여기까지 봤음 (🏠 오늘 알림의 '새 칭찬' 세기)
+    const got = {}, gave = {};
+    Object.entries(inbox).forEach(([sid, o]) => { got[sid] = Object.keys(o || {}).length; });
+    log.forEach((p) => { gave[p.from] = (gave[p.from] || 0) + 1; });
+    const st = T.students(), none = st.filter((s) => !got[s.sid]);
+    const when = (t) => { const d = new Date(t); return PORTAL.shortDay(PORTAL.ymd(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+    el.innerHTML =
+      (wait.length ? '<h3>전달을 기다리는 칭찬 ' + wait.length + '통 <small class="muted">예전 방식으로 보낸 편지</small></h3><ul class="pv-list">' + wait.map((p) => '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip">비밀 친구로</span>' : '') + '<p>' + esc(p.text) + '</p></div>' +
+        '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1">전달 + 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">지우기</button></div></li>').join('') + '</ul>' : '') +
+      '<h3>오고 간 칭찬 ' + log.length + '통 <small class="muted">학생이 보내면 바로 전해져요 · 이 목록은 선생님만 봐요</small></h3>' +
+      (log.length ? '<ul class="pv-list">' + log.slice(0, 80).map((p) => {
+        const ib = (inbox[p.to] || {})[p.pid];
+        return '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip warn">🤫 비밀 친구로 보냄</span>' : '') +
+          ' <small class="muted">' + esc(when(p.at)) + (ib ? (ib.seen ? ' · 읽음' : ' · 아직 안 읽음') : ' · 편지함에서 지워짐') + '</small><p>' + esc(p.text) + '</p></div>' +
+          '<div class="row">' + (p.mkl ? '<span class="chip ok">💰 +1 줌</span>' : '<button class="btn sm" data-mk="' + p.pid + '" title="받은 학생에게 MKL +1">💰 +1</button>') + '<button class="btn sm ghost" data-px="' + p.pid + '" title="기록과 받은 학생 편지함에서 지우기">🗑</button></div></li>';
+      }).join('') + '</ul>' + (log.length > 80 ? '<p class="small muted">최근 80통만 보여요.</p>' : '')
+        : '<p class="muted small">아직 없어요. 학생은 🏫 우리 반 → 💌 칭찬 우체통에서 하루 3통까지 보낼 수 있어요.</p>') +
+      (st.length && log.length ? '<p class="small"><b>아직 칭찬을 못 받은 학생</b> ' + (none.length ? none.map((s) => esc(s.name)).join(', ') : '없음 🎉') + '</p>' +
+        '<p class="small muted">보낸 수: ' + st.filter((s) => gave[s.sid]).sort((a, b) => gave[b.sid] - gave[a.sid]).map((s) => esc(s.name) + ' ' + gave[s.sid]).join(' · ') + '</p>' : '');
+    // 예전 방식(기다리는 편지) 전달
     el.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => {
       const p = (D().praise || {})[b.dataset.ok]; if (!p) return;
-      const now = T.FB.now(), o = { ['portal/praise/' + b.dataset.ok]: null, ['portal/inbox/' + p.to + '/' + b.dataset.ok]: { text: p.text, from: p.anon ? '비밀 친구' : T.name(p.from), at: now } };
-      if (b.dataset.m) o['bank/ledger/' + p.to + '/' + BANK.newId()] = { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.ok };
+      const now = T.FB.now(), o = { ['portal/praise/' + b.dataset.ok + '/st']: 'sent', ['portal/inbox/' + p.to + '/' + b.dataset.ok]: { text: p.text, from: p.anon ? '비밀 친구' : T.name(p.from), at: now } };
+      if (b.dataset.m) { o['portal/praise/' + b.dataset.ok + '/mkl'] = true; o['bank/ledger/' + p.to + '/' + BANK.newId()] = { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.ok }; }
       up(o, '💌 ' + T.name(p.to) + '에게 전했어요.');
     }));
-    el.querySelectorAll('[data-no]').forEach((b) => (b.onclick = async () => { if (await ask('이 편지를 전하지 않고 지울까요?\n(보낸 학생에게는 알림이 가지 않아요 — 필요하면 따로 이야기해 주세요.)', '지우기', true)) up({ ['portal/praise/' + b.dataset.no]: null }, '지웠어요.'); }));
-    el.querySelectorAll('[data-ix]').forEach((b) => (b.onclick = async () => { if (await ask('전달한 칭찬을 지울까요? 학생 화면에서도 사라져요.', '지우기', true)) up({ ['portal/inbox/' + b.dataset.ix]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-no]').forEach((b) => (b.onclick = async () => { if (await ask('이 편지를 전하지 않고 지울까요?', '지우기', true)) up({ ['portal/praise/' + b.dataset.no]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => {
+      const p = (D().praise || {})[b.dataset.mk]; if (!p || p.mkl) return; const now = T.FB.now();
+      up({ ['portal/praise/' + b.dataset.mk + '/mkl']: true, ['bank/ledger/' + p.to + '/' + BANK.newId()]: { app: 'teacher', amt: 1, why: '💌 칭찬을 받았어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'praise:' + b.dataset.mk } }, T.name(p.to) + ' 💰 +1');
+    }));
+    el.querySelectorAll('[data-px]').forEach((b) => (b.onclick = async () => {
+      const p = (D().praise || {})[b.dataset.px]; if (!p) return;
+      if (await ask(T.name(p.from) + ' → ' + T.name(p.to) + ' 편지를 지울까요?\n받은 학생의 편지함에서도 사라져요. (보낸 학생과는 따로 이야기해 주세요)', '지우기', true)) up({ ['portal/praise/' + b.dataset.px]: null, ['portal/inbox/' + p.to + '/' + b.dataset.px]: null }, '지웠어요.');
+    }));
   }
 
   /* ================= 📅 달력 ================= */

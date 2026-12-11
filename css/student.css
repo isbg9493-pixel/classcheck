@@ -305,3 +305,11 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .cal-day{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--pri-soft)}
 .cal-day p{margin-top:4px}
 .cal-day em{font-style:normal;font-weight:800;color:#7a5200;margin-left:4px}
+
+.pf-back{background:var(--bad-soft,#ffe9e6);color:#8a2a1f;margin-top:8px}
+
+/* 🚶 전담·강사 수업: 시간표 줄 오른쪽에 '전담 · 🚶 영어실' */
+.tt-list li span{flex:1;min-width:0}
+.tt-list li em{font-style:normal;font-size:13px;font-weight:700;color:var(--pri);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tt-list li em b{background:var(--pri);color:#fff;border-radius:6px;padding:1px 6px;font-size:12px}
+.tt-list li.move{background:var(--pri-soft);border-radius:8px;padding-left:6px;padding-right:6px}

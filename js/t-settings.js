@@ -62,6 +62,15 @@
         '<span>🧑‍🏫 선생님 메뉴 바로가기 (이 화면 위쪽 메뉴 — 진행·관리 화면을 새 탭으로)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-thub="' + a[0] + '"' + (((T.d.meta.thub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[2] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
+        (() => {   // 🔀 메뉴 순서: 선생님 위 메뉴 · 학생 탭 (▲▼ 로 옮기면 바로 저장, 모든 기기에 같이 적용)
+          const nv = T.d.meta.nav || {}, tn = {};
+          document.querySelectorAll('#nav button[data-p]').forEach((b) => { tn[b.dataset.p] = b.textContent.trim(); });
+          const list = (kind, ord, name) => '<ol class="nav-ord" data-nav="' + kind + '">' + ord.map((k, i) => '<li><span>' + esc(name(k)) + '</span><button class="btn sm ghost" data-mv="-1" data-k="' + k + '"' + (i ? '' : ' disabled') + ' aria-label="위로">▲</button><button class="btn sm ghost" data-mv="1" data-k="' + k + '"' + (i < ord.length - 1 ? '' : ' disabled') + ' aria-label="아래로">▼</button></li>').join('') + '</ol>';
+          return '<div class="field"><span>🔀 메뉴 순서 — ▲▼ 로 옮겨요 (위에 있을수록 앞에 나와요)</span><div class="nav-two">' +
+            '<div><b class="small">🧑‍🏫 선생님 위 메뉴</b>' + list('t', navOrder(nv.t, NAV_T), (k) => tn[k] || k) + '</div>' +
+            '<div><b class="small">🧒 학생 화면 탭 <span class="muted">(맨 앞 탭이 들어오면 처음 보이는 화면)</span></b>' + list('s', navOrder(nv.s, NAV_S), (k) => NAV_S_NAME[k]) + '</div></div>' +
+            '<div class="row"><button class="btn sm ghost" id="navReset">기본 순서로</button></div></div>';
+        })() +
         '<div class="field"><span>학생 접속 주소</span><div class="link-box">' + esc(url) + '</div>' +
         '<div class="row"><button class="btn sm" id="cp">📋 주소 복사</button><button class="btn sm" id="qrB">🔳 QR 크게</button><a class="btn sm ghost" href="' + esc(url) + '" target="_blank">학생 화면 열어 보기</a></div></div>' +
         '<div id="qr" class="qr"></div>' +
@@ -90,6 +99,13 @@
         .then((t) => navigator.clipboard.writeText(t)).then(() => toast('규칙을 복사했어요! Firebase 규칙 칸에 붙여 넣고 게시해 주세요.'), () => toast('복사하지 못했어요. 설정 안내(setup.html)에서 복사해 주세요.'));
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
       document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
+      el.querySelectorAll('.nav-ord [data-mv]').forEach((b) => { b.onclick = () => {
+        const kind = b.closest('.nav-ord').dataset.nav, ord = navOrder((T.d.meta.nav || {})[kind], kind === 't' ? NAV_T : NAV_S), i = ord.indexOf(b.dataset.k), j = i + Number(b.dataset.mv);
+        if (i < 0 || j < 0 || j >= ord.length) return;
+        ord.splice(j, 0, ord.splice(i, 1)[0]);
+        T.save('meta/nav/' + kind, ord.join(','), kind === 't' ? '선생님 메뉴 순서를 바꿨어요.' : '학생 탭 순서를 바꿨어요.');
+      }; });
+      $('navReset').onclick = () => T.save('meta/nav', null, '기본 순서로 돌렸어요.');
       document.querySelectorAll('[data-thub]').forEach((c) => { c.onchange = () => T.save('meta/thub/' + c.dataset.thub, c.checked ? null : false, c.checked ? '선생님 메뉴에 보여요.' : '선생님 메뉴에서 숨겼어요.'); });
       $('hubCodeOk').onclick = () => { const v = $('hubCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); T.save('meta/hub/code', v || null, v ? '몽몽 카드섬 반 코드를 저장했어요.' : '반 코드를 비웠어요.'); };
       $('dhOk').onclick = () => {

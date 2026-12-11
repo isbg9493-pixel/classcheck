@@ -67,7 +67,7 @@
       if (askAll) { const r0 = rows.find((r) => r.ask.length); alerts.push('<button class="h-alert pri" data-b="' + r0.b.bid + '"><i>👀</i><span><b>확인을 기다리는 체크 ' + askAll + '개</b><small>' + rows.filter((r) => r.ask.length).map((r) => esc(r.b.title) + ' ' + r.ask.length + '명').join(' · ') + '</small></span><em>›</em></button>'); }
       if (waits.length) alerts.push('<button class="h-alert warn" data-go="bank"><i>🛒</i><span><b>구매 신청 ' + waits.length + '건</b><small>' + [...new Set(waits)].map((s) => esc(T.name(s))).slice(0, 6).join(', ') + '</small></span><em>›</em></button>');
       const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0 };   // 🏫 학급 포털: 전달을 기다리는 칭찬·답장을 기다리는 건의
-      if (pc.praise) alerts.push('<button class="h-alert pri" data-pv="praise"><i>💌</i><span><b>전달을 기다리는 칭찬 ' + pc.praise + '통</b><small>읽어 보고 친구에게 전해 주세요</small></span><em>›</em></button>');
+      if (pc.praise) alerts.push('<button class="h-alert pri" data-pv="praise"><i>💌</i><span><b>새 칭찬 ' + pc.praise + '통</b><small>누가 누구에게 보냈는지 볼 수 있어요</small></span><em>›</em></button>');
       if (pc.box) alerts.push('<button class="h-alert warn" data-pv="box"><i>📮</i><span><b>건의함 새 글 ' + pc.box + '개</b><small>답장을 기다리고 있어요</small></span><em>›</em></button>');
       if (scored && !pubToday && !off) alerts.push('<button class="h-alert" data-go="score"><i>📣</i><span><b>오늘 모둠 점수를 아직 발표하지 않았어요</b><small>발표해야 학생 화면 🏆 우리 모둠에 보여요</small></span><em>›</em></button>');
       if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
@@ -117,7 +117,8 @@
 
   /** 📱 휴대폰 아래 메뉴의 [더보기]: 명단·자리·MKL·설정 + 다른 앱 */
   T.moreMenu = () => {
-    const items = [['portal', '🏫', '학급'], ['roster', '👥', '명단·모둠'], ['seats', '🪑', '자리 배치'], ['bank', '💰', 'MKL'], ['settings', '⚙️', '설정']];
+    const ord = navOrder(((T.d.meta || {}).nav || {}).t, NAV_T);   // 🔀 설정에서 정한 메뉴 순서대로
+    const items = [['portal', '🏫', '학급'], ['roster', '👥', '명단·모둠'], ['seats', '🪑', '자리 배치'], ['bank', '💰', 'MKL'], ['settings', '⚙️', '설정']].sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
     const ext = Array.from(document.querySelectorAll('#nav a.ext')).filter((a) => !a.hidden).map((a) => '<a class="m-item" href="' + a.getAttribute('href') + '" target="_blank" rel="noopener"><i>' + a.querySelector('i').textContent + '</i>' + esc(a.querySelector('span').textContent) + ' ↗</a>').join('');
     const m = T.modal('<h2>더보기</h2><div class="m-grid">' + items.map((x) => '<button class="m-item' + (T.page === x[0] ? ' on' : '') + '" data-mp="' + x[0] + '"><i>' + x[1] + '</i>' + x[2] + '</button>').join('') + '</div>' +
       (ext ? '<h3 class="sub">다른 앱 (새 탭)</h3><div class="m-grid">' + ext + '</div>' : '') + '<div class="row end" style="margin-top:12px"><button class="btn" data-close>닫기</button></div>', 'more-menu');

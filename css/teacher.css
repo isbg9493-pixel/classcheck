@@ -517,3 +517,26 @@ body.kiosk-on{overflow:hidden}
   .k-grid,.k-grid.nM,.k-grid.nL{grid-template-columns:repeat(2,1fr)}
   .k-tile b{font-size:19px}.k-tile i{font-size:28px}.k-tile{min-height:70px}
 }
+
+/* ✅ 증빙 승인 (모아보기에서 바로) */
+.pf-bar{align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.pf-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.pf-act .btn{flex:1;min-height:36px;padding:4px 8px;white-space:nowrap}
+.pf-cell.s-ok{box-shadow:inset 0 0 0 2px var(--ok)}
+.pf-cell.s-wait{box-shadow:inset 0 0 0 2px #f0b23a;background:#fff7e3}
+.pf-cell.s-back{box-shadow:inset 0 0 0 2px var(--bad)}
+.pf-st{margin:8px 0}
+
+/* 🚶 전담·강사 수업 */
+.tbl.tt td.mv{background:#eef4ff}
+.tbl.tt td small{display:block;font-size:11px;color:var(--pri);font-weight:700;line-height:1.2}
+.tbl.sub-edit input,.tbl.sub-edit select{width:100%;min-height:38px;padding:6px 8px}
+
+/* 🔀 메뉴 순서 (설정) */
+.nav-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0}
+.nav-ord{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;counter-reset:nv}
+.nav-ord li{counter-increment:nv;display:flex;align-items:center;gap:6px;background:var(--paper);border-radius:10px;padding:4px 6px 4px 10px}
+.nav-ord li::before{content:counter(nv);width:20px;color:var(--sub);font-weight:800;font-size:13px}
+.nav-ord li span{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-ord .btn{min-height:32px;padding:2px 9px}
+@media (max-width:560px){.nav-two{grid-template-columns:1fr}}

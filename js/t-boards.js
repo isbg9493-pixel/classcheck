@@ -59,6 +59,9 @@
       memoCleanup();
       const bs = list(), st = T.students();
       if (!bs.some((b) => b.bid === sel)) sel = bs.length ? bs[0].bid : null;
+      // ↔️ 탭 줄(묶음·보드)을 옆으로 밀어 둔 자리 기억: 학생이 체크할 때마다 화면을 다시 그리는데, 그때마다 탭 줄이 맨 앞으로 돌아가던 것을 막는다
+      const keepX = ['.tabs.cats', '.tabs.sub'].map((q) => { const x = el.querySelector(q); return x ? x.scrollLeft : 0; }), wasSel = el.dataset.sel;
+      el.dataset.sel = sel || '';
       // 🗂️ 2단 탭: 윗줄 = 묶음(체크 종류), 아랫줄 = 고른 묶음 안의 보드 (보드가 하나뿐인 묶음은 바로 그 보드)
       const boardTab = (b, cls) => {
         const nd = needOf(b, st), n = nd.filter((s) => doneOf(b, s.sid)).length;
@@ -173,6 +176,9 @@
         '<div class="stu-grid">' + cards + '</div></div>' +
         '<p class="small muted center"><button class="btn ghost sm" id="mgr">🧩 체크 종류 관리</button> <button class="btn ghost sm" id="sa">' + (showArch ? '보관한 보드 숨기기' : '📦 보관한 보드도 보기') + '</button></p>';
 
+      ['.tabs.cats', '.tabs.sub'].forEach((q, i) => { const x = el.querySelector(q); if (x) x.scrollLeft = keepX[i]; });
+      // 다른 보드를 골랐거나 순서를 옮겼을 때만, 고른 탭이 가려져 있으면 보이게 민다
+      if (wasSel !== sel || T._tabPeek) { T._tabPeek = 0; el.querySelectorAll('.tabs .tab.on').forEach((x) => { const p = x.parentNode, l = x.offsetLeft - p.offsetLeft; if (l < p.scrollLeft || l + x.offsetWidth > p.scrollLeft + p.clientWidth) p.scrollLeft = Math.max(0, l - 24); }); }
       el.querySelectorAll('.tab[data-b]').forEach((t) => { t.onclick = () => { sel = t.dataset.b; store.set('bsel', sel); T.render(); }; });
       // 묶음을 누르면 그 묶음에서 마지막으로 보던 보드(없으면 첫 보드)로
       el.querySelectorAll('.tab[data-c]').forEach((t) => { t.onclick = () => {
@@ -205,7 +211,7 @@
         else { const j = gi + dir; if (j < 0 || j >= gs.length) return; gs[gi] = gs[j]; gs[j] = mine; }
         const up = {};
         [].concat.apply([], gs).forEach((x, n) => { up['boards/' + x.bid + '/order'] = n; T.d.boards[x.bid].order = n; });
-        T.render(); T.upd('', up);
+        T._tabPeek = 1; T.render(); T.upd('', up);
       };
       $('mvL').onclick = () => move(-1); $('mvR').onclick = () => move(1);
       $('mvL').disabled = gk === 0 && gi === 0; $('mvR').disabled = gk === curG.boards.length - 1 && gi === groups.length - 1;
@@ -291,12 +297,18 @@
     const prev = fromGallery && at > 0 ? list[at - 1] : '', next = fromGallery && at >= 0 && at < list.length - 1 ? list[at + 1] : '';
     const back = fromGallery ? () => proofGallery(b) : null;
     const m = T.modal('<h3>📎 ' + esc(T.name(sid)) + ' · ' + esc(b.title) + (fromGallery ? ' <small class="muted">' + (at + 1) + '/' + list.length + '</small>' : '') + '</h3><div id="pv">' + proofHtml(pf) + '</div>' +
+      '<p class="pf-st">' + PF_CHIP[pfState(b, sid)] + (pf.back && pfState(b, sid) === 'back' ? ' <small class="muted">“' + esc(pf.back) + '”</small>' : '') + '</p>' +
       '<div class="row end"><button class="btn ghost sm" id="pfDel">증빙 지우기</button><span class="grow"></span>' +
+      (pfState(b, sid) !== 'ok' ? '<button class="btn ok" id="pfOk">✅ 승인</button>' : '') + (pfState(b, sid) !== 'back' ? '<button class="btn ghost" id="pfBack">↩️ 돌려보내기</button>' : '') +
       (fromGallery ? '<button class="btn" id="pfPrev"' + (prev ? '' : ' disabled') + '>◀ 이전</button><button class="btn" id="pfNext"' + (next ? '' : ' disabled') + '>다음 ▶</button>' : '') +
       '<button class="btn primary" data-close>' + (fromGallery ? '← 모아보기' : '닫기') + '</button></div>', 'wide', back);
     if (pf.img) T.FB.get('proofImg/' + b.bid + '/' + sid).then((src) => { if (m.isConnected) m.querySelector('#pv').innerHTML = proofHtml(pf, src); wireCopy(m); });
     wireCopy(m);
     const go = (s2) => { if (!s2) return; m.close(); proofView(b, s2, true); };
+    // 승인·돌려보내기 뒤: 모아보기에서 왔으면 다음 학생으로(마지막이면 모아보기로), 아니면 닫기
+    const after = () => { m.close(); if (next) proofView(b, next, true); else if (back) back(); };
+    if (m.querySelector('#pfOk')) m.querySelector('#pfOk').onclick = () => { pfApprove(b, sid); SFX.play(b.sound); after(); };
+    if (m.querySelector('#pfBack')) m.querySelector('#pfBack').onclick = async () => { if (await pfReturn(b, sid)) { SFX.undo(); after(); } };
     if (fromGallery) { m.querySelector('#pfPrev').onclick = () => go(prev); m.querySelector('#pfNext').onclick = () => go(next); }
     m.querySelector('#pfDel').onclick = async () => {
       if (!(await ask(T.name(sid) + ' 학생의 증빙을 지울까요?', '지우기', true))) return;
@@ -312,15 +324,52 @@
       catch (er) { window.prompt('주소를 길게 눌러 복사하세요', x.dataset.copy); }
     }; });
   }
+  /* ---------- ✅ 증빙 승인 (2026-12-11) ----------
+   * 모아보기·한 명 보기에서 바로 [승인]·[돌려보내기].
+   *  승인제 보드(👀 선생님 확인 = dual): 학생이 증빙을 내면 🙋 기다림 → 선생님 승인(t)이 있어야 완료(점수·MKL).
+   *  승인제가 아닌 보드: 학생이 내면 바로 완료 — [승인]은 아직 체크 안 된 학생을 대신 체크, [돌려보내기]는 체크를 푼다.
+   *  돌려보내기 = 체크·확인을 풀고 증빙에 한마디(back)를 남김 → 학생 화면에 '다시 내 주세요: …' */
+  const pfState = (b, sid) => { const c = chk(b, sid) || {}, pf = ((T.d.proofs || {})[b.bid] || {})[sid]; return doneOf(b, sid) ? 'ok' : (c.d === true && isDual(b)) ? 'wait' : pf && pf.back ? 'back' : pf ? 'new' : 'none'; };
+  function pfApprove(b, sid) {
+    if (doneOf(b, sid)) return;
+    if (isDual(b)) confirmT(b, sid, true); else setChk(b, sid, { d: true, at: Date.now(), by: 't' });
+    const pf = ((T.d.proofs || {})[b.bid] || {})[sid];
+    if (pf && pf.back) { delete pf.back; T.FB.remove('proofs/' + b.bid + '/' + sid + '/back').catch(() => {}); }
+  }
+  async function pfReturn(b, sid) {
+    const why = await T.askText(T.name(sid) + ' — 돌려보내는 까닭 (학생 화면에 보여요)', '다시 내 주세요', 60);
+    if (why == null) return false;
+    setChk(b, sid, { at: Date.now(), by: 't' });   // 체크·선생님 확인을 모두 풂 (MKL 도 되돌림)
+    const pf = ((T.d.proofs || {})[b.bid] || {})[sid]; if (pf) pf.back = why || '다시 내 주세요';
+    T.FB.set('proofs/' + b.bid + '/' + sid + '/back', why || '다시 내 주세요').catch(() => toast('한마디를 남기지 못했어요. 설정 → 규칙 복사로 보안 규칙을 새로 게시해 주세요. (체크는 풀렸어요)', 5000));
+    return true;
+  }
+  const PF_CHIP = { ok: '<span class="chip ok">✅ 승인</span>', wait: '<span class="chip warn">🙋 승인 기다림</span>', back: '<span class="chip bad">↩️ 돌려보냄</span>', new: '<span class="chip">아직 체크 안 함</span>', none: '' };
   const galleryTop = {};   // 모아보기 창 스크롤 위치 (보드마다)
   function proofGallery(b) {
-    const st = T.students(); const P = (T.d.proofs || {})[b.bid] || {};
-    const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기</h3><div class="pf-grid" id="pfGrid">' + st.map((s) => {
-      const pf = P[s.sid];
-      return '<div class="pf-cell' + (pf ? '' : ' none') + '" data-s="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
-        (pf ? (pf.img ? '<div class="pf-thumb" data-img="' + s.sid + '">📷</div>' : '') + (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 링크</a>' : '') + (pf.memo ? '<small>' + esc(pf.memo) + '</small>' : '')
-          : '<small class="muted">아직 없음</small>') + '</div>';
+    b = Object.assign({ bid: b.bid }, (T.d.boards || {})[b.bid] || b);   // 승인제를 방금 켰을 수 있으니 최신 보드로
+    const st = needOf(b, T.students()); const P = (T.d.proofs || {})[b.bid] || {}, dual = isDual(b);
+    const waitL = st.filter((s) => P[s.sid] && pfState(b, s.sid) === 'wait'), okN = st.filter((s) => doneOf(b, s.sid)).length, gotN = st.filter((s) => P[s.sid]).length;
+    const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기 <small class="muted">낸 학생 ' + gotN + ' · 완료 ' + okN + '/' + st.length + '</small></h3>' +
+      '<div class="row pf-bar">' + (dual ? '<span class="chip pri">👀 승인제 — 선생님이 승인해야 완료</span>' + (waitL.length ? '<button class="btn sm primary" id="pfOkAll">✅ 기다리는 ' + waitL.length + '명 모두 승인</button>' : '')
+        : '<span class="small muted">지금은 학생이 증빙을 내면 바로 완료돼요.</span>' + (b.kind === 'hw' ? '<button class="btn sm" id="pfDual">👀 승인제로 바꾸기</button>' : '')) + '</div>' +
+      '<div class="pf-grid" id="pfGrid">' + st.map((s) => {
+      const pf = P[s.sid], stt = pfState(b, s.sid);
+      return '<div class="pf-cell' + (pf ? '' : ' none') + ' s-' + stt + '" data-s="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
+        (pf ? (pf.img ? '<div class="pf-thumb" data-img="' + s.sid + '">📷</div>' : '') + (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 링크</a>' : '') + (pf.memo ? '<small>' + esc(pf.memo) + '</small>' : '') +
+          PF_CHIP[stt] + (stt === 'back' ? '<small class="muted">“' + esc(pf.back) + '”</small>' : '') +
+          '<div class="pf-act">' + (stt !== 'ok' ? '<button class="btn sm ok" data-ok="' + s.sid + '">✅ 승인</button>' : '') + (stt === 'ok' || stt === 'wait' || stt === 'new' ? '<button class="btn sm ghost" data-back="' + s.sid + '">↩️ 돌려보내기</button>' : '') + '</div>'
+          : (doneOf(b, s.sid) ? '<span class="chip ok">✅ 완료</span><small class="muted">증빙 없이 체크</small>' : '<small class="muted">아직 없음</small>')) + '</div>';
     }).join('') + '</div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    const again = () => { galleryTop[b.bid] = m.scrollTop; m.close(); proofGallery(b); };
+    m.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = (e) => { e.stopPropagation(); pfApprove(b, x.dataset.ok); SFX.play(b.sound); again(); }));
+    m.querySelectorAll('[data-back]').forEach((x) => (x.onclick = async (e) => { e.stopPropagation(); if (await pfReturn(b, x.dataset.back)) { SFX.undo(); again(); } }));
+    if (m.querySelector('#pfOkAll')) m.querySelector('#pfOkAll').onclick = () => { waitL.forEach((s) => pfApprove(b, s.sid)); SFX.play(b.sound); again(); };
+    if (m.querySelector('#pfDual')) m.querySelector('#pfDual').onclick = async () => {
+      if (!(await ask('이 보드를 승인제로 바꿀까요?\n지금부터 낸 증빙은 선생님이 [승인]해야 완료(모둠 점수·MKL)돼요. 이미 완료된 학생은 그대로예요.', '승인제로'))) return;
+      const o = { dual: true, dualAt: Date.now(), dualFrom: todayStr() }; Object.assign(T.d.boards[b.bid], o);
+      await T.upd('boards/' + b.bid, o, '👀 승인제로 바꿨어요.'); again();
+    };
     // 사진은 한 번에 불러온다 (교사만 읽을 수 있는 proofImg/{보드})
     if (Object.values(P).some((x) => x && x.img)) T.FB.get('proofImg/' + b.bid).then((imgs) => {
       Object.keys(imgs || {}).forEach((sid) => {
@@ -331,7 +380,7 @@
     // 한 명 보고 돌아왔을 때 보던 자리 그대로
     const grid = m.querySelector('#pfGrid'), box = m;
     requestAnimationFrame(() => { box.scrollTop = galleryTop[b.bid] || 0; });
-    m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a')) return; galleryTop[b.bid] = box.scrollTop; m.close(); proofView(b, c.dataset.s, true); }; });
+    m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a') || e.target.closest('button')) return; galleryTop[b.bid] = box.scrollTop; m.close(); proofView(b, c.dataset.s, true); }; });
     void grid;
   }
 

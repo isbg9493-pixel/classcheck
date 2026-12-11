@@ -3,7 +3,7 @@
  *
  * 탭 세 개를 더한다
  *   🏠 오늘      : 날짜·D-day → 오늘 할 일(안 한 보드·내 1인 1역·열린 투표·새 칭찬·선생님 답장) → 시간표 · 급식
- *   🏫 우리 반   : 1인 1역 표 / 💌 칭찬 우체통 / 📅 달력 / 📮 건의함 / 🗳️ 투표
+ *   🏫 우리 반   : 1인 1역 표 / 💌 칭찬 우체통(바로 전달, 선생님은 전체 열람) / 📅 달력 / 📮 건의함 / 🗳️ 투표
  *   📒 내 기록   : 이번 달 내가 한 것(체크·역할·칭찬·MKL) — 남과 견주는 숫자는 넣지 않는다
  *
  * 학생이 읽는 것: portal/tt·meal·events·jobs·votes(반 전체 공개) + 내 것(jobdone·inbox·suggest·cast)
@@ -54,8 +54,8 @@
   function tabsHtml(cur) {
     const b = badge();
     const t = (k, extra) => '<button class="tab' + (cur === k ? ' on' : '') + '" data-t="' + k + '">' + TABS[k] + (extra || '') + '</button>';
-    // 🏠 오늘·🏫 우리 반은 맨 앞(보드가 많아도 늘 보이게), 📒 내 기록은 맨 뒤
-    return { head: t('home') + t('cls', b ? '<span class="cnt left">' + b + '</span>' : ''), tail: t('me') };
+    // 탭 하나씩 돌려준다 — 놓는 순서는 student.js 가 선생님 설정(meta/nav/s)대로 정한다
+    return { home: t('home'), cls: t('cls', b ? '<span class="cnt left">' + b + '</span>' : ''), me: t('me') };
   }
 
   /* ---------- 🏠 오늘 ---------- */
@@ -78,7 +78,11 @@
     // 시간표·급식 (쉬는 날이면 다음 학교 가는 날 것)
     const tt = PORTAL.ttOf(P.tt, sd), meal = lines(P.meal[sd]);
     const when = sd === today() ? '오늘' : PORTAL.shortDay(sd);
-    const ttHtml = tt.length ? '<ol class="tt-list">' + tt.map((x) => '<li' + (x ? '' : ' class="none"') + '>' + esc(x || '–') + '</li>').join('') + '</ol>' : '<p class="muted small">선생님이 시간표를 넣으면 여기에 보여요.</p>';
+    // 🚶 전담·강사 수업은 표시하고, 가는 곳이 있으면 '→ 영어실'
+    const ttHtml = tt.length ? '<ol class="tt-list">' + tt.map((x) => {
+      const si = x ? PORTAL.subOf(P.tt, x) : null;
+      return '<li class="' + (x ? '' : 'none') + (si ? ' move' : '') + '"><span>' + esc(x || '–') + '</span>' + (si ? '<em>' + (si.kind ? '<b>' + si.kind + '</b>' : '') + (si.room ? '🚶 ' + esc(si.room) : '') + '</em>' : '') + '</li>';
+    }).join('') + '</ol>' : '<p class="muted small">선생님이 시간표를 넣으면 여기에 보여요.</p>';
     const mealHtml = meal.length ? '<ul class="meal-list">' + meal.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="muted small">급식 정보가 아직 없어요.</p>';
     card(
       (P.err ? '<p class="b-foot">🔐 학급 포털을 아직 쓸 수 없어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>' : '') +
@@ -130,7 +134,7 @@
     return '<div class="row between"><h3 class="sec">내가 받은 칭찬</h3><button class="btn primary sm" id="prNew">💌 칭찬 보내기</button></div>' +
       (list.length ? '<ul class="letter-list">' + list.map((l) => '<li class="' + (l.seen ? '' : 'new') + '"><p>' + esc(l.text) + '</p><small>' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + '</small></li>').join('') + '</ul>'
         : '<div class="secret"><b>💌</b><p>아직 받은 칭찬이 없어요.<br>먼저 친구의 좋은 점을 찾아 칭찬을 보내 볼까요?</p></div>') +
-      '<p class="small muted">칭찬·고마움 편지는 선생님이 먼저 읽고 친구에게 전해 줘요.</p>';
+      '<p class="small muted">칭찬·고마움 편지는 친구에게 바로 전해져요. 선생님은 모든 편지를 볼 수 있어요(비밀 친구로 보낸 것도).</p>';
   }
   bind.praise = () => {
     $('prNew').onclick = praiseForm;
@@ -146,17 +150,18 @@
       '<label class="field"><span>누구에게</span><select id="prTo"><option value="">친구를 골라요</option>' + friends.map((s) => '<option value="' + s + '">' + esc(S.roster[s].name) + '</option>').join('') + '</select></label>' +
       '<label class="field"><span>어떤 점이 좋았나요? 무엇이 고마웠나요?</span><textarea id="prText" rows="4" maxlength="200" placeholder="예) 체육 시간에 넘어졌을 때 같이 보건실에 가 줘서 고마웠어."></textarea></label>' +
       '<label class="chk"><input type="checkbox" id="prAnon"> 내 이름을 숨기고 \'비밀 친구\'로 보내기</label>' +
-      '<p class="small muted">선생님이 먼저 읽어요. 놀리거나 기분 나쁜 말은 전해지지 않아요.</p>' +
+      '<p class="small muted">보내면 친구에게 바로 전해져요. 친구들에게는 비밀이어도 <b>선생님은 누가 보냈는지 볼 수 있어요.</b> 고운 말만 써요.</p>' +
       '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="prSend">보내기</button></div>');
     m.querySelector('#prSend').onclick = () => {
       const to = m.querySelector('#prTo').value, text = m.querySelector('#prText').value.trim();
       if (!to) { toast('친구를 골라 주세요.'); return; }
       if (text.replace(/\s/g, '').length < 5) { toast('조금 더 자세히 써 볼까요? (5글자 이상)'); return; }
-      const v = { from: S.sid, to, text: text.slice(0, 200), at: C.FB.now(), st: 'wait' };
-      if (m.querySelector('#prAnon').checked) v.anon = true;
-      C.FB.set('portal/praise/' + PORTAL.newId(), v).then(() => {
+      // 💌 바로 전달: 기록(praise — 선생님만 읽음, 누가 보냈는지 남음)과 친구 편지함(inbox)을 한 번에 쓴다. 규칙이 둘의 짝(보낸 사람·받는 사람·글)을 확인한다
+      const pid = PORTAL.newId(), now = C.FB.now(), anon = m.querySelector('#prAnon').checked;
+      const v = { from: S.sid, to, text: text.slice(0, 200), at: now, st: 'sent' }; if (anon) v.anon = true;
+      C.FB.update('', { ['portal/praise/' + pid]: v, ['portal/inbox/' + to + '/' + pid]: { text: v.text, from: anon ? '비밀 친구' : (S.roster[S.sid] || {}).name, at: now } }).then(() => {
         sent[day] = (sent[day] || 0) + 1; store.set('pr_sent', { [day]: sent[day] });
-        m.close(); toast('💌 보냈어요! 선생님이 읽고 전해 줄 거예요.');
+        m.close(); toast('💌 ' + S.roster[to].name + '에게 보냈어요!');
       }, () => toast('보내지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
     };
   }

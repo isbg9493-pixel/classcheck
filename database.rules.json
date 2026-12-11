@@ -150,6 +150,9 @@
           "n": {
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
           },
+          "back": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
           "$other": {
             ".validate": false
           }
@@ -400,9 +403,9 @@
       "praise": {
         "$pid": {
           ".write": "auth != null && !data.exists() && newData.exists() && root.child('bind/' + auth.uid + '/s').val() === newData.child('from').val() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + newData.child('from').val()).val() && root.child('roster/' + newData.child('from').val() + '/active').val() !== false",
-          ".validate": "newData.hasChildren(['from', 'to', 'text', 'at', 'st']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && newData.child('st').val() === 'wait' && newData.child('at').isNumber() && newData.child('to').isString() && root.child('roster/' + newData.child('to').val()).exists() && newData.child('to').val() !== newData.child('from').val() && (!newData.child('anon').exists() || newData.child('anon').val() === true)",
+          ".validate": "newData.hasChildren(['from', 'to', 'text', 'at', 'st']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && (newData.child('st').val() === 'wait' || newData.child('st').val() === 'sent') && newData.child('at').isNumber() && newData.child('to').isString() && root.child('roster/' + newData.child('to').val()).exists() && newData.child('to').val() !== newData.child('from').val() && (!newData.child('anon').exists() || newData.child('anon').val() === true)",
           "$o": {
-            ".validate": "$o.matches(/^(from|to|text|at|st|anon)$/)"
+            ".validate": "$o.matches(/^(from|to|text|at|st|anon|mkl)$/)"
           }
         }
       },
@@ -410,6 +413,7 @@
         "$sid": {
           ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
           "$pid": {
+            ".write": "auth != null && !data.exists() && newData.exists() && !root.child('portal/praise/' + $pid).exists() && newData.parent().parent().parent().child('praise/' + $pid).child('to').val() === $sid && root.child('bind/' + auth.uid + '/s').val() === newData.parent().parent().parent().child('praise/' + $pid).child('from').val() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && newData.child('text').val() === newData.parent().parent().parent().child('praise/' + $pid).child('text').val() && !newData.child('seen').exists() && ((newData.parent().parent().parent().child('praise/' + $pid).child('anon').val() === true && newData.child('from').val() === '비밀 친구') || (!newData.parent().parent().parent().child('praise/' + $pid).child('anon').exists() && newData.child('from').val() === root.child('roster/' + newData.parent().parent().parent().child('praise/' + $pid).child('from').val() + '/name').val()))",
             ".validate": "newData.hasChildren(['text', 'at'])",
             "seen": {
               ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && data.parent().exists()",
