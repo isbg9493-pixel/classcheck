@@ -858,13 +858,14 @@
       const part = items ? items.filter((k) => (c.i || {})[k]).length : 0;
       const st2 = dn ? 'done' : ab ? 'absent' : dual && c.d === true ? 'ask' : part ? 'part' : '';
       const sub = ab ? '🤒 결석' : dn ? (dual ? '통과!' : '') : dual && c.d === true ? '🙋 확인 기다려요' : items ? part + '/' + items.length : '';
-      return '<button class="k-tile ' + st2 + '" data-ks="' + s.sid + '"><span class="no">' + s.no + '</span><b>' + esc(s.name) + '</b><i class="' + (pop ? 'pop' : '') + '">' + esc(dn ? b.done || '✅' : b.emoji || '⬜') + '</i>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+      return '<button class="k-tile ' + st2 + '" data-ks="' + s.sid + '"><span class="no">' + s.no + '</span><i class="' + (pop ? 'pop' : '') + '">' + esc(dn ? b.done || '✅' : b.emoji || '⬜') + '</i><b>' + esc(s.name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
     }).join('');
     kEl.innerHTML = top + tabs +
       '<div class="k-head"><h1 class="jua">' + esc(b.emoji || '📘') + ' ' + esc(b.title) + '</h1>' + (askL.length ? '<button class="btn primary" id="kOk">👀 선생님 확인 ' + askL.length + '명</button>' : '') +
       '<div class="k-num"><b>' + done + '</b>/' + nd.length + '</div></div><div class="bar"><i style="width:' + (nd.length ? done / nd.length * 100 : 0) + '%"></i></div>' +
       '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · ' + esc(b.memo) : '') + '</p>' +
-      '<div class="k-grid n' + (nd.length > 30 ? 'L' : nd.length > 20 ? 'M' : 'S') + '">' + tiles + '</div>';
+      '<div class="k-grid" id="kGrid">' + tiles + '</div>';
+    kioskFit();
     $('kOut').onclick = kioskExit;
     kEl.querySelectorAll('[data-kb]').forEach((x) => (x.onclick = () => { ksel = x.dataset.kb; store.set('ksel', ksel); kioskDraw(); }));
     if ($('kOk')) $('kOk').onclick = async () => { if (!(await askPw(askL.map((s) => s.name).join(', ') + ' — 확인(통과)할까요?'))) return; askL.forEach((s) => confirmT(b, s.sid, true)); SFX.play(b.sound); };
@@ -874,6 +875,26 @@
     if (all && kDone[key] === false) { SFX.fanfare(); FX.confetti(160); }
     kDone[key] = all;
   }
+  /** 📐 칸을 화면에 꽉 차게: 학생 수와 남은 자리로 줄 수·칸 높이를 정하고, 그림·이름 크기는 칸 크기(--ku)를 따라간다.
+   *  예전에는 칸 크기가 고정(190px)이라 큰 전자칠판에서 그림이 작고, [번호·이름·그림]이 한 줄이라 이름이 '김…'으로 잘렸다. */
+  function kioskFit() {
+    const g = kEl && kEl.querySelector('#kGrid'); if (!g) return;
+    const n = g.children.length, W = g.clientWidth; if (!n || !W) return;   // 화면 크기를 모르면(jsdom) css 기본값
+    const gap = W < 700 ? 8 : 12, H = Math.max(120, window.innerHeight - g.getBoundingClientRect().top - (W < 700 ? 22 : 32));
+    let best = null;
+    for (let c = Math.min(n, 2); c <= Math.min(n, 12); c++) {
+      const r = Math.ceil(n / c), w = (W - gap * (c - 1)) / c, h = Math.min((H - gap * (r - 1)) / r, w * 1.05);
+      const u = Math.min(h, w / 1.1);   // 칸의 '쓸 수 있는 크기' — 가장 큰 줄 수를 고른다
+      if (!best || u > best.u + 0.5) best = { c, w, h, u };
+    }
+    if (best.h < 104) { best.h = 104; best.u = Math.min(104, best.w / 1.1); }   // 학생이 아주 많으면 줄이지 않고 아래로 밀기
+    g.style.gridTemplateColumns = 'repeat(' + best.c + ',1fr)';
+    g.style.gridAutoRows = Math.floor(best.h) + 'px';
+    g.style.gap = gap + 'px';
+    g.style.setProperty('--ku', Math.floor(best.u) + 'px');
+    g.style.setProperty('--kw', Math.floor(best.w) + 'px');
+  }
+  window.addEventListener('resize', () => { if (T.kioskOn) kioskFit(); });
   async function kioskTap(b, sid) {
     SFX.unlock();
     const c = chk(b, sid) || {}, items = boardItems(b), name = T.name(sid);

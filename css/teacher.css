@@ -486,15 +486,14 @@ body.kiosk-on{overflow:hidden}
 .k-num{font-size:26px;color:var(--sub)}
 .k-num b{font-family:Jua,sans-serif;font-weight:400;font-size:56px;color:var(--ink)}
 .k-hint{color:var(--sub);font-size:18px}
-.k-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;flex:1;align-content:start}
-.k-grid.nM{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
-.k-grid.nL{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
-.k-tile{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;min-height:92px;padding:12px 14px;background:#fff;border:3px solid var(--line);border-radius:20px;color:var(--ink);text-align:left;box-shadow:0 4px 0 rgba(60,45,20,.08)}
+.k-grid{--ku:150px;--kw:190px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));grid-auto-rows:150px;gap:12px;flex:1;align-content:start}
+/* 칸: 번호는 왼쪽 위 구석, 그림 크게 가운데, 이름은 그 아래 한 줄을 통째로(자르지 않음). 크기는 t-boards.js kioskFit 이 주는 --ku(칸 크기)·--kw(칸 너비)를 따른다 */
+.k-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--ku)*.03);min-height:0;min-width:0;padding:calc(var(--ku)*.06) 6px;background:#fff;border:3px solid var(--line);border-radius:calc(var(--ku)*.16);color:var(--ink);text-align:center;box-shadow:0 4px 0 rgba(60,45,20,.08);overflow:hidden}
 .k-tile:active{transform:translateY(3px);box-shadow:none}
-.k-tile .no{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:11px;background:var(--paper2);font-weight:800;font-size:16px}
-.k-tile b{font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.k-tile i{font-style:normal;font-size:38px;line-height:1;filter:grayscale(.8);opacity:.3}
-.k-tile small{grid-column:1 / -1;font-size:14px;color:var(--sub);font-weight:700}
+.k-tile .no{position:absolute;left:calc(var(--ku)*.07);top:calc(var(--ku)*.07);display:inline-flex;align-items:center;justify-content:center;min-width:calc(var(--ku)*.22);height:calc(var(--ku)*.22);padding:0 4px;border-radius:calc(var(--ku)*.07);background:var(--paper2);font-weight:800;font-size:calc(var(--ku)*.13)}
+.k-tile i{font-style:normal;font-size:calc(var(--ku)*.4);line-height:1.05;filter:grayscale(.8);opacity:.3}
+.k-tile b{max-width:100%;font-size:min(calc(var(--ku)*.2),calc(var(--kw)*.2));line-height:1.15;word-break:break-all;overflow-wrap:anywhere}
+.k-tile small{font-size:max(12px,calc(var(--ku)*.1));line-height:1.1;color:var(--sub);font-weight:700;white-space:nowrap}
 .k-tile.done{background:var(--ok-soft);border-color:var(--ok)}
 .k-tile.done .no{background:var(--ok);color:#fff}
 .k-tile.done i{filter:none;opacity:1}
@@ -503,8 +502,6 @@ body.kiosk-on{overflow:hidden}
 .k-tile.ask i,.k-tile.part i{filter:none;opacity:.7}
 .k-tile.part{border-color:var(--pri)}
 .k-tile.absent{opacity:.5}
-.k-grid.nM .k-tile{min-height:80px}.k-grid.nM .k-tile b{font-size:22px}.k-grid.nM .k-tile i{font-size:32px}
-.k-grid.nL .k-tile{min-height:68px;padding:8px 10px}.k-grid.nL .k-tile b{font-size:19px}.k-grid.nL .k-tile i{font-size:26px}.k-grid.nL .k-tile .no{min-width:28px;height:28px;font-size:14px}
 .k-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--sub);font-size:22px}
 .k-empty b{font-size:72px}
 .k-items{display:flex;flex-direction:column;gap:10px;margin:10px 0 14px}
@@ -514,8 +511,7 @@ body.kiosk-on{overflow:hidden}
 @media (max-width:560px){
   .kiosk{padding:10px 12px 20px}
   .k-head h1{font-size:28px}.k-num b{font-size:36px}
-  .k-grid,.k-grid.nM,.k-grid.nL{grid-template-columns:repeat(2,1fr)}
-  .k-tile b{font-size:19px}.k-tile i{font-size:28px}.k-tile{min-height:70px}
+  .k-grid{grid-template-columns:repeat(3,1fr);grid-auto-rows:110px;--ku:110px;--kw:110px}
 }
 
 /* ✅ 증빙 승인 (모아보기에서 바로) */
