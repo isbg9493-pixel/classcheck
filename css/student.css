@@ -313,3 +313,24 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .tt-list li em{font-style:normal;font-size:13px;font-weight:700;color:var(--pri);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .tt-list li em b{background:var(--pri);color:#fff;border-radius:6px;padding:1px 6px;font-size:12px}
 .tt-list li.move{background:var(--pri-soft);border-radius:8px;padding-left:6px;padding-right:6px}
+
+/* ===== 💌 내 우체통 (2026-12-11) — 우체통 하나, 누르면 열려서 받은 칭찬이 나옴 ===== */
+.mybox{display:flex;align-items:center;gap:16px;width:100%;margin:6px 0 12px;padding:14px;background:var(--paper);border:0;border-radius:18px;text-align:left;color:var(--ink);cursor:pointer}
+.mybox-body{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:center;width:104px;height:96px;padding-bottom:12px;background:#e9eef7;border:2.5px solid #c9d3e6;border-radius:52px 52px 12px 12px;transition:transform .15s}
+.mybox.has .mybox-body{background:#dfe9ff;border-color:#9db6ee}
+.mybox.open .mybox-body{background:#fff7e0;border-color:#e6c66a}
+.mybox:active .mybox-body{transform:scale(.97)}
+.mybox-body b{font-size:14px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mybox-slot{position:absolute;top:22px;left:50%;width:52px;height:7px;margin-left:-26px;border-radius:4px;background:#1b1f3b;opacity:.3}
+.mybox.has .mybox-slot{opacity:.6}
+.mybox-flag{position:absolute;right:-4px;top:16px;width:5px;height:34px;border-radius:3px;background:#9aa6bd;transform-origin:50% 100%;transform:rotate(90deg);transition:transform .3s}
+.mybox-flag::after{content:'';position:absolute;left:5px;top:0;width:18px;height:13px;border-radius:0 4px 4px 0;background:#9aa6bd}
+.mybox.has .mybox-flag{transform:rotate(0)}
+.mybox.has .mybox-flag,.mybox.has .mybox-flag::after{background:#5b7fd6}
+.mybox.fresh .mybox-flag,.mybox.fresh .mybox-flag::after{background:#e5484d}
+.mybox.fresh .mybox-body{animation:myboxNudge 1.6s ease-in-out 2}
+.mybox-tx{display:flex;flex-direction:column;gap:3px;min-width:0}.mybox-tx b{font-size:17px}.mybox-tx small{color:var(--sub)}
+.mybox.open + .letter-list li{animation:letIn .3s both;animation-delay:calc(var(--i) * 50ms)}
+@keyframes myboxNudge{0%,100%{transform:none}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:none}}
+@keyframes letIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mybox.fresh .mybox-body,.mybox.open + .letter-list li{animation:none}.mybox-flag{transition:none}}

@@ -540,3 +540,44 @@ body.kiosk-on{overflow:hidden}
 .nav-ord li span{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-ord .btn{min-height:32px;padding:2px 9px}
 @media (max-width:560px){.nav-two{grid-template-columns:1fr}}
+
+/* ===== 💌 칭찬 우편함 (2026-12-11) — 학생마다 우편함 한 칸, 누르면 열림. [모두 열기]는 번호순으로 차례차례 ===== */
+.pr-head{flex-wrap:wrap;gap:8px;margin-bottom:8px}.pr-head h3{margin:0}
+.mb-bar{margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.mbx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px;align-items:start;margin-bottom:14px}
+.mbx{position:relative;min-width:0}
+.mbx.open{grid-column:span 2}
+.mbx-face{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:104px;padding:30px 10px 12px;
+  background:#e9eef7;border:2px solid #c9d3e6;border-radius:52px 52px 14px 14px;color:var(--ink);text-align:center;cursor:pointer;transition:transform .15s,background .15s}
+.mbx-face:disabled{cursor:default;opacity:.55;background:var(--paper)}
+.mbx.has .mbx-face{background:#dfe9ff;border-color:#9db6ee}
+.mbx.has .mbx-face:hover{transform:translateY(-2px)}
+.mbx.open .mbx-face{background:#fff7e0;border-color:#e6c66a;border-radius:52px 52px 0 0;border-bottom-style:dashed}
+.mbx-slot{position:absolute;top:14px;left:50%;width:44px;height:6px;margin-left:-22px;border-radius:3px;background:#1b1f3b;opacity:.28}
+.mbx.has .mbx-slot{opacity:.6}
+.mbx-face b{font-size:15px;line-height:1.25;word-break:keep-all}.mbx-face b small{color:var(--sub);font-weight:500}
+.mbx-face em{font-style:normal;font-size:13px;color:var(--sub)}
+.mbx.has .mbx-face em{color:#1f4fbf;font-weight:700}
+/* 깃발: 편지가 있으면 서고, 아직 안 읽은 편지가 있으면 빨강 */
+.mbx-flag{position:absolute;right:12px;top:8px;width:4px;height:26px;border-radius:2px;background:#9aa6bd;transform-origin:50% 100%;transform:rotate(90deg);transition:transform .25s}
+.mbx-flag::after{content:'';position:absolute;left:4px;top:0;width:14px;height:10px;border-radius:0 3px 3px 0;background:#9aa6bd}
+.mbx.has .mbx-flag{transform:rotate(0)}
+.mbx.has .mbx-flag,.mbx.has .mbx-flag::after{background:#5b7fd6}
+.mbx.fresh .mbx-flag,.mbx.fresh .mbx-flag::after{background:#e5484d}
+.mb-list{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:8px;background:#fffdf5;border:2px solid #e6c66a;border-top:0;border-radius:0 0 14px 14px}
+.mb-let{background:#fff;border:1.5px solid #f0e2c0;border-radius:4px 14px 14px 14px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.mb-let p{margin-top:3px;white-space:pre-wrap;word-break:break-word}
+.mb-let .row{justify-content:flex-end;gap:6px}
+.mbx-grid.burst .mbx.open{animation:mbPop .34s both;animation-delay:calc(var(--n) * 45ms)}
+.mbx-grid.burst .mb-let{animation:mbLet .3s both;animation-delay:calc(var(--n) * 45ms + 120ms + var(--i) * 40ms)}
+@keyframes mbPop{from{opacity:.2;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes mbLet{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mbx-grid.burst .mbx.open,.mbx-grid.burst .mb-let{animation:none}.mbx-face,.mbx-flag{transition:none}}
+.pr-tbl td{vertical-align:top}.pr-tbl td:nth-child(-n+4){white-space:nowrap;text-align:center}
+.pr-cell{text-align:left;min-width:260px}
+.pr-line{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}
+.pr-line:last-child{border-bottom:0}.pr-line>span{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}
+@media (max-width:560px){
+  .mbx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+  .mbx-face{min-height:92px;padding:26px 6px 10px}
+}

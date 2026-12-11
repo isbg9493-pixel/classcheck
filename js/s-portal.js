@@ -129,18 +129,28 @@
       (rot ? '<p class="small muted">역할은 주마다 한 칸씩 돌아가요.</p>' : '');
   }
 
+  // 💌 내 우체통: 우체통 하나만 보이고, 누르면 열려서 받은 칭찬이 나온다. 새 편지가 있으면 깃발이 서 있다(열어야 읽음 처리)
   function praiseSec() {
     const list = Object.keys(P.inbox).map((k) => Object.assign({ pid: k }, P.inbox[k])).sort((a, b) => b.at - a.at);
-    return '<div class="row between"><h3 class="sec">내가 받은 칭찬</h3><button class="btn primary sm" id="prNew">💌 칭찬 보내기</button></div>' +
-      (list.length ? '<ul class="letter-list">' + list.map((l) => '<li class="' + (l.seen ? '' : 'new') + '"><p>' + esc(l.text) + '</p><small>' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + '</small></li>').join('') + '</ul>'
-        : '<div class="secret"><b>💌</b><p>아직 받은 칭찬이 없어요.<br>먼저 친구의 좋은 점을 찾아 칭찬을 보내 볼까요?</p></div>') +
+    const nw = newPraise().length, op = !!P.boxOpen && list.length > 0;
+    return '<div class="row between"><h3 class="sec">내 우체통</h3><button class="btn primary sm" id="prNew">💌 칭찬 보내기</button></div>' +
+      '<button class="mybox' + (list.length ? ' has' : '') + (nw ? ' fresh' : '') + (op ? ' open' : '') + '" id="myBox"' + (list.length ? ' aria-expanded="' + op + '"' : '') + '>' +
+      '<span class="mybox-body"><i class="mybox-flag" aria-hidden="true"></i><span class="mybox-slot" aria-hidden="true"></span><b>' + esc((C.S.roster[C.S.sid] || {}).name || '') + '</b></span>' +
+      '<span class="mybox-tx">' + (!list.length ? '<b>아직 받은 칭찬이 없어요</b><small>먼저 친구의 좋은 점을 찾아 칭찬을 보내 볼까요?</small>'
+        : nw ? '<b>새 칭찬 ' + nw + '통이 왔어요!</b><small>우체통을 눌러 열어 봐요 · 모두 ' + list.length + '통</small>'
+          : '<b>받은 칭찬 ' + list.length + '통</b><small>' + (op ? '눌러서 닫기' : '우체통을 눌러 열어 봐요') + '</small>') + '</span></button>' +
+      (op ? '<ul class="letter-list">' + list.map((l, i) => '<li class="' + (l.seen ? '' : 'new') + '" style="--i:' + i + '"><p>' + esc(l.text) + '</p><small>' + esc(l.from || '비밀 친구') + ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(l.at)))) + '</small></li>').join('') + '</ul>' : '') +
       '<p class="small muted">칭찬·고마움 편지는 친구에게 바로 전해져요. 선생님은 모든 편지를 볼 수 있어요(비밀 친구로 보낸 것도).</p>';
   }
   bind.praise = () => {
     $('prNew').onclick = praiseForm;
-    // 읽은 표시 (새 편지는 한 번 보여 준 뒤에)
-    const up = {}; newPraise().forEach((k) => (up['portal/inbox/' + C.S.sid + '/' + k + '/seen'] = true));
-    if (Object.keys(up).length) setTimeout(() => C.FB.update('', up).catch(() => {}), 1500);
+    $('myBox').onclick = () => {
+      if (!Object.keys(P.inbox).length) { praiseForm(); return; }   // 빈 우체통을 누르면 보내기부터
+      P.boxOpen = !P.boxOpen; C.render();
+    };
+    // 읽은 표시: 우체통을 열어 본 뒤에 (새 편지 표시는 한 번 보여 주고)
+    if (P.boxOpen) { const up = {}; newPraise().forEach((k) => (up['portal/inbox/' + C.S.sid + '/' + k + '/seen'] = true));
+      if (Object.keys(up).length) setTimeout(() => C.FB.update('', up).catch(() => {}), 1500); }
   };
   function praiseForm() {
     const S = C.S, day = today(), sent = store.get('pr_sent', {});
