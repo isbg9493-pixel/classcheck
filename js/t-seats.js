@@ -13,6 +13,8 @@
  */
 (function () {
   'use strict';
+  // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
+  const $ = (id) => { const pg = document.getElementById('p-seats'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
   const drafts = {};          // 달 → 아직 저장 안 한 배치 {pairs:[[a,b]], cols}
   let pick = null;            // 처음 누른 자리 {i, j}
   const opt = { cols: store.get('scols', 3), mixed: store.get('smixed', true), flip: store.get('sflip', false), desks: store.get('sdesks', 0) };

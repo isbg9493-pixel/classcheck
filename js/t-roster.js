@@ -10,6 +10,8 @@
  */
 (function () {
   'use strict';
+  // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
+  const $ = (id) => { const pg = document.getElementById('p-roster'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
   let showOut = false, showPin = false;   // PIN은 기본으로 가린다 (교실 TV에 명단을 띄워도 안 보이게)
   const newPin = (used) => { let p; do { p = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } while (used[p] || /^(\d)\1{3}$/.test(p)); used[p] = 1; return p; };
   const grpName = (g) => (/^\d+$/.test(g) ? g + '모둠' : g);

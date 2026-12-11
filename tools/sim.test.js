@@ -638,10 +638,17 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   click(tw, '#bbody [data-ok]'); await tick(120);
   ok(Object.keys(db.data.bonus[today]).length === bonBefore + 1 && Object.values(db.data.bonus[today]).some((x) => x.s === 's04' && /MKL/.test(x.why)), '모둠점수 품목 승인 → 오늘 보너스 +1 자동');
   // 상점 품목 추가·삭제
+  // 명단 화면도 그려져 있을 때(같은 id="add" 단추가 있음) — 상점 단추는 상점 창을, 명단 단추는 학생 창을 열어야 한다
+  tw.T.go('roster'); await tick(80); tw.T.go('bank'); await tick(80);
   click(tw, '#bseg [data-v="shop"]'); await tick(60);
-  click(tw, '#add'); await tick();
+  ok(tw.document.querySelectorAll('[id="add"]').length === 2, '(준비) 명단·상점에 같은 id 단추가 함께 있음');
+  click(tw, '#p-bank #add'); await tick();
+  ok(/품목 추가/.test((tw.document.querySelector('.modal h3') || {}).textContent || ''), '상점 [＋ 품목 추가] → 품목 창 (명단 화면이 그려져 있어도)');
   tw.document.querySelector('.modal #nm').value = '칭찬 스티커'; tw.document.querySelector('.modal #pr').value = '15'; click(tw, '.modal #ok'); await tick(100);
   ok(Object.values(db.data.bank.shop).some((x) => x.name === '칭찬 스티커' && x.price === 15), '상점 품목 추가 (칭찬 스티커 15)');
+  click(tw, '#p-roster #add'); await tick();
+  ok(!/품목/.test((tw.document.querySelector('.modal h3') || {}).textContent || '') && !!tw.document.querySelector('.modal'), '명단 [＋ 한 명]은 그대로 학생 창');
+  { const mm = tw.document.querySelector('.modal-bg'); if (mm) mm.remove(); }
   click(tw, '#bbody [data-d="game_choice"]'); await confirmAsk(tw); await tick(80);
   ok(!db.data.bank.shop.game_choice, '상점 품목 삭제');
   // 앱 상한 바꾸기

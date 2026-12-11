@@ -13,6 +13,8 @@
  */
 (function () {
   'use strict';
+  // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
+  const $ = (id) => { const pg = document.getElementById('p-att'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
   let view = 'day', day = todayStr();
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const TK = ['abs', 'late', 'early', 'out'];        // 종류 순서
