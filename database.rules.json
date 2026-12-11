@@ -485,6 +485,8 @@
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
     },
     "chatmsg": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       "$rid": {
         ".read": "(auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && root.child('portal/chat/' + $rid + '/m/' + root.child('bind/' + auth.uid + '/s').val()).exists())",
         "$mid": {
@@ -497,6 +499,8 @@
       }
     },
     "pfile": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       "$id": {
         ".read": "auth != null",
         ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",

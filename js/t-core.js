@@ -67,8 +67,12 @@
         if (p && el && !T.hold) {
           // 페이지를 다시 그리면 옆으로 미는 줄(보드 탭·안쪽 탭·표·교실)이 새로 만들어져 맨 왼쪽으로 돌아간다(휴대폰에서 탭을 누를 때마다 튐)
           // → 다시 그리기 전 가로 위치를 적어 두었다가 돌려놓고, 고른 탭이 화면 밖이면 그 탭이 보이게 줄만 민다
-          const SEL = '.tabs, .seg, .tbl, .room';
+          const SEL = '.tabs, .seg, .tbl, .room, .tbl-wrap, .ev-scroll, .mem-pick, div.pv-list';
           const keep = Array.from(el.querySelectorAll(SEL)).map((x) => x.scrollLeft);
+          // 세로로 미는 상자(월별 출석표·명렬표처럼 높이가 정해진 표)와 펼쳐 둔 칸(details)도 적어 둔다 — 데이터가 올 때마다 맨 위로 돌아가고 접혔다(휴대폰에서 '스크롤이 되돌아감')
+          const keepTop = Array.from(el.querySelectorAll(SEL)).map((x) => x.scrollTop);
+          const dKey = (d) => (d.id || (d.querySelector('summary') || {}).textContent || '').replace(/\d+/g, '#');
+          const keepOpen = {}; el.querySelectorAll('details').forEach((d) => { keepOpen[dKey(d)] = d.open; });
           // 고른 칸(.on)이 무엇이었는지도 적어 둔다 → 고른 칸이 '바뀐' 때만 그 칸 쪽으로 민다
           // (데이터가 들어와 다시 그릴 때마다 고른 칸으로 끌어당기면, 옆으로 밀어 둔 줄이 계속 왼쪽으로 튀었다)
           const onKey = (x) => { const o = x.querySelector('.on'); return o ? (o.dataset.b || o.dataset.c || o.dataset.p || o.dataset.v || o.dataset.f || o.textContent) : ''; };
@@ -77,6 +81,7 @@
           try { p.render(el); } catch (e) { console.error(e); el.innerHTML = '<div class="empty"><b>⚠️</b>화면을 그리다 문제가 생겼어요: ' + esc(e.message) + '</div>'; }
           Array.from(el.querySelectorAll(SEL)).forEach((x, i) => {
             if (keep[i]) x.scrollLeft = keep[i];
+            if (keepTop[i]) x.scrollTop = keepTop[i];
             const on = x.matches('.tabs, .seg') && x.querySelector('.on');
             if (on && keepOn[i] !== undefined && keepOn[i] === onKey(x)) return;   // 고른 칸이 그대로면 손대지 않음
             if (on && x.scrollWidth > x.clientWidth) {
@@ -84,6 +89,7 @@
               if (l < x.scrollLeft || r > x.scrollLeft + x.clientWidth) x.scrollLeft = Math.max(0, l - (x.clientWidth - on.offsetWidth) / 2);
             }
           });
+          el.querySelectorAll('details').forEach((d) => { const k = dKey(d); if (k in keepOpen && d.open !== keepOpen[k]) d.open = keepOpen[k]; });
           if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
           el.querySelectorAll('.tabs').forEach(T.tabArrows);
         }

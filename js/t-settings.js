@@ -15,6 +15,7 @@
   'use strict';
   const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'chatmsg', 'pfile'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
+  const SIDE = ['chatmsg', 'pfile'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal'].indexOf(k) < 0);
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
   const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice'];
@@ -192,14 +193,17 @@
     try { j = JSON.parse(await file.text()); } catch (e) { return toast('백업 파일을 읽지 못했어요.'); }
     if (!j || j.app !== 'classcheck' || !j.data) return toast('우리반 체크보드 백업 파일이 아니에요.');
     if (!(await ask('백업(' + new Date(j.at).toLocaleString('ko-KR') + ')으로 지금 기록을 모두 바꿀까요?\n지금 기록은 사라져요.', '불러오기', true))) return;
-    const up = {}; KEYS.forEach((k) => { up[k] = j.data[k] == null ? null : j.data[k]; });
-    T.upd('', up, '백업을 불러왔어요.').catch(() => {});
+    // 채팅 글·게시판 파일(chatmsg·pfile)은 따로: 예전 규칙에서는 통째로 쓰기가 막혀 있어, 같이 넣으면 불러오기 전체가 실패한다
+    if (T.wipeTalk) await T.wipeTalk();
+    const up = {}; KEYS.filter((k) => SIDE.indexOf(k) < 0).forEach((k) => { up[k] = j.data[k] == null ? null : j.data[k]; });
+    T.upd('', up, '백업을 불러왔어요.').then(() => { const s = {}; SIDE.forEach((k) => { if (j.data[k] != null) s[k] = j.data[k]; }); return Object.keys(s).length ? T.FB.update('', s).catch(() => toast('채팅 글·게시판 파일은 불러오지 못했어요. 보안 규칙을 새로 게시한 뒤 다시 해 주세요.')) : null; }).catch(() => {});
   }
   async function resetAll() {
     if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리·출석부·MKL 장부를 모두 지울까요?\n(MKL을 보관하려면 먼저 💰 MKL → 목표·시즌 → 시즌 종료를 해 두세요)\n교사 비밀번호·체크 종류·MKL 상점·📚 지난 점수 기록은 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
     const v = await T.askText('확인을 위해 "초기화"라고 써 주세요', '', 10);
     if (v !== '초기화') return toast('취소했어요.');
-    const up = {}; RESET.forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; }); PORTAL_RESET.forEach((k) => { up['portal/' + k] = null; });
+    if (T.wipeTalk) await T.wipeTalk();   // 채팅 글·게시판 파일 먼저(방·글 목록이 남아 있을 때)
+    const up = {}; RESET.filter((k) => SIDE.indexOf(k) < 0).forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; }); PORTAL_RESET.forEach((k) => { up['portal/' + k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});

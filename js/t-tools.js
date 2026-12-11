@@ -130,7 +130,10 @@
     el.querySelectorAll('[data-cx]').forEach((b) => (b.onclick = async () => {
       const r = R(b.dataset.cx);
       if (!(await ask('"' + r.name + '" 방을 지울까요?\n대화 기록도 모두 지워져요. 남겨 두려면 [닫기]를 쓰세요.', '지우기', true))) return;
-      up(Object.assign({ ['portal/chat/' + r.rid]: null, ['chatmsg/' + r.rid]: null }, idx(r, null)), '지웠어요.');
+      // 글은 한 줄씩 지운다 — 규칙이 글 하나하나에만 쓰기를 허락해서, 방째로(chatmsg/{rid}) 지우면 '권한 없음'으로 통째로 실패했다(2026-12-11)
+      const msgs = await T.FB.get('chatmsg/' + r.rid).catch(() => null), o = Object.assign({ ['portal/chat/' + r.rid]: null }, idx(r, null));
+      Object.keys(msgs || {}).forEach((mid) => (o['chatmsg/' + r.rid + '/' + mid] = null));
+      up(o, '지웠어요.');
     }));
     el.querySelectorAll('[data-cmem]').forEach((b) => (b.onclick = () => roomEdit(R(b.dataset.cmem))));
     el.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => roomView(b.dataset.cv)));
@@ -265,6 +268,14 @@
       } catch (err) { btn.disabled = false; btn.textContent = p ? '저장' : '올리기'; toast('올리지 못했어요. 보안 규칙을 새로 게시했는지 확인해 주세요.'); }
     };
   }
+
+  /** 채팅 글·게시판 파일을 모두 지우기(새 학년 초기화·백업 불러오기 전) — 방·글마다 하나씩(위와 같은 까닭). 실패해도 넘어간다 */
+  T.wipeTalk = async () => {
+    const o = {};
+    for (const rid of Object.keys(D().chat || {})) { const msgs = await T.FB.get('chatmsg/' + rid).catch(() => null); Object.keys(msgs || {}).forEach((mid) => (o['chatmsg/' + rid + '/' + mid] = null)); }
+    Object.keys(D().notice || {}).forEach((id) => (o['pfile/' + id] = null));
+    if (Object.keys(o).length) await T.FB.update('', o).catch(() => {});
+  };
 
   T.portalX = { secs: [['pick', '🎲 뽑기'], ['chat', '💬 채팅방'], ['notice', '📌 게시판']], render: { pick: pickSec, chat: chatSec, notice: noticeSec } };
 })();

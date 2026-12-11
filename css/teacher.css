@@ -104,7 +104,7 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 .grp{border-radius:14px;padding:10px 12px;background:var(--paper);border-left:6px solid var(--gc)}
 .grp .mem{margin-top:6px}
 .errbox{background:var(--bad-soft);color:#a01d22;padding:10px 12px;border-radius:12px;font-size:14px;margin:10px 0}
-.pv-list{display:flex;flex-wrap:wrap;gap:4px;max-height:160px;overflow:auto;margin-bottom:10px}
+div.pv-list{display:flex;flex-wrap:wrap;gap:4px;max-height:160px;overflow:auto;margin-bottom:10px}   /* 명단 올리기 미리보기(이름 칩) — 🏫 학급의 ul.pv-list 와 이름이 같아서 div 로 좁힘 */
 #ta{margin:10px 0;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 .big-pin{font-size:28px}
 
@@ -446,8 +446,10 @@ textarea#bmL{min-height:140px}
 .fix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .fix-grid label{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .fix-grid select{min-height:38px;padding:4px 8px;max-width:130px}
-.pv-list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
-.pv-list li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px}
+/* 학급 목록(칭찬·달력·건의함·채팅방·게시판). 예전엔 위 미리보기 규칙(높이 160px·안쪽 스크롤)이 여기에도 걸려, 목록이 작은 상자 안에서 따로 밀리고 다시 그릴 때마다 처음으로 돌아갔다 */
+ul.pv-list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px;max-height:none;overflow:visible}
+.pv-list li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;min-width:0;max-width:100%}
+.pv-list li>.row{flex-wrap:wrap}
 .pv-list li>div:first-child{flex:1;min-width:0}
 .pv-list p{margin-top:4px;white-space:pre-wrap;word-break:break-word}
 .pv-list .re{color:#0d6b40}

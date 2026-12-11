@@ -48,6 +48,8 @@ function makeDB() {
     const open = (bid, sid) => getAt('boards/' + bid) && getAt('boards/' + bid + '/closed') !== true && getAt('roster/' + sid);
     if (k[0] === 'hosts') return k[1] === uid;
     if (k[0] === 'secret') return !getAt('secret/pin') || T;
+    // 2026-12-11 저녁에 게시된 규칙에는 chatmsg·pfile '통째로 쓰기'가 없었다 → 교사 코드가 방째·통째 쓰기에 기대지 않는지 지킨다
+    if ((k[0] === 'chatmsg' && k.length <= 2) || (k[0] === 'pfile' && k.length === 1)) return false;
     if (T) return true;
     if (k[0] === 'pins' && k.length === 2) return getAt(p) == null && v != null && !!getAt('roster/' + k[1]) && getAt('roster/' + k[1] + '/active') !== false && /^\d{4}$/.test(v);
     if (k[0] === 'pinset' && k.length === 2) return getAt(p) == null && v === true && nd('pins/' + k[1]) != null;
