@@ -209,7 +209,7 @@
   /* ---------- 하루 점수 (매일 발표) ---------- */
   /** 그날 점수에 들어가는 보드: 검사 날짜(date)가 그날인 보통 보드 + 그날 기록이 있는 매일 보드 */
   function dayBoards(boards, days, day) {
-    return Object.keys(boards || {}).filter((b) => boards[b] && (boards[b].daily ? !!(((days || {})[b] || {})[day]) : boards[b].date === day));
+    return Object.keys(boards || {}).filter((b) => boards[b] && !(boards[b].pubAt > Date.now()) && (boards[b].daily ? !!(((days || {})[b] || {})[day]) : boards[b].date === day));   // ⏰ 아직 게시 전인 예약 보드는 점수에 안 넣는다
   }
   /* ---------- 📋 출석부 (att/{날짜}/{sid} = {t, r, why?, g?, at}) ---------- */
   // 종류 t: 결석·지각·조퇴·결과 / 사유 r: 질병·미인정·기타·출석인정 — 아무 기록이 없는 날은 '출석'

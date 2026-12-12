@@ -802,6 +802,33 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   sel.value = mb; sel.dispatchEvent(new sw.Event('change')); await tick(120);
   ok(/리코더/.test(sw.document.querySelector('.memo-text').textContent) && /3번 만에 통과/.test(sw.document.body.textContent), '지난 알림장을 고르면 그 내용과 내 통과 기록이 보임');
 
+  // ⏰ 예약 게시는 모든 보드에서(매일 보드만 빼고) — 알림장이 아닌 보드는 기본으로 꺼져 있고 기본 시각도 없다
+  {
+    tw.T.boardEditor(null, 'milk'); await tick();
+    ok(tw.document.querySelector('.modal #schBox').classList.contains('hidden'), '매일 보드: 예약 게시 칸 없음');
+    click(tw, '.modal [data-close]'); await tick();
+    tw.T.boardEditor(null, 'hw'); await tick();
+    const mh = tw.document.querySelector('.modal');
+    ok(!mh.querySelector('#schBox').classList.contains('hidden') && !mh.querySelector('#schOn').checked && mh.querySelector('#schAt').value === '', '과제 보드: 예약 게시 칸이 있고 기본은 꺼짐·시각 비어 있음');
+    mh.querySelector('#bt').value = '예약 과제';
+    mh.querySelector('#schOn').checked = true; mh.querySelector('#schOn').dispatchEvent(new tw.Event('change'));
+    click(tw, '.modal #ok'); await tick(80);
+    ok(!Object.values(db.data.boards).some((x) => x.title === '예약 과제'), '시각 없이 예약만 켜면 저장 안 됨(시각을 고르라고 안내)');
+    const l2 = new Date(Date.now() + 3600000);
+    mh.querySelector('#schAt').value = l2.getFullYear() + '-' + String(l2.getMonth() + 1).padStart(2, '0') + '-' + String(l2.getDate()).padStart(2, '0') + 'T' + String(l2.getHours()).padStart(2, '0') + ':' + String(l2.getMinutes()).padStart(2, '0');
+    click(tw, '.modal #ok'); await tick(150);
+    const hb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '예약 과제');
+    ok(hb && db.data.boards[hb].pubAt > Date.now() && db.data.boards[hb].kind === 'hw', '과제 보드 예약 저장(pubAt)');
+    await tick(100);
+    ok(![...sw.document.querySelectorAll('#tabs .tab, #subtabs .tab')].some((t) => /예약 과제/.test(t.textContent)), '학생: 예약 시각 전에는 과제 보드가 안 보임');
+    let no = false; await db.client('stuUID1').set('checks/' + hb + '/s01', { d: true, at: 5, by: 's' }).catch(() => { no = true; });
+    ok(no, '예약 시각 전에는 학생 체크를 규칙이 거절');
+    ok(tw.dayBoards(db.data.boards, db.data.days, db.data.boards[hb].date).indexOf(hb) < 0, '게시 전 예약 보드는 모둠 점수에 안 들어감');
+    await tw.T.FB.update('', { ['boards/' + hb + '/pubAt']: Date.now() - 1000 }); await tick(150);
+    ok(tw.dayBoards(db.data.boards, db.data.days, db.data.boards[hb].date).indexOf(hb) >= 0, '게시 시각이 지나면 점수에 들어감');
+    await tw.T.FB.update('', { ['boards/' + hb]: null }); await tick(80);
+  }
+
   // ⑮ 예전 판이 미리 만든 PIN(pinset 없음) → 선생님 화면이 열릴 때 정리 → 학생이 직접 정할 수 있음
   console.log('⑮ 예전 PIN 정리');
   await tw.T.save('pins/s03', '4821'); await tick(60);

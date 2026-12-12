@@ -498,9 +498,10 @@
       '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span>' +
         '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
         '<div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button>' +
-        '<div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
-        '<input type="datetime-local" id="schAt" value="' + localDT(waiting(b) ? b.pubAt : defaultPub(b.date)) + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div>' +
         (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로 · 예약이면 게시될 때)</label>' : '') + '</div>' +
+      // ⏰ 예약 게시: 모든 보드(매일 보드만 빼고). 알림장은 그 날짜 12:10 이 기본, 다른 보드는 기본 시각 없이 꺼져 있다
+      '<div class="field" id="schBox"><div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
+        '<input type="datetime-local" id="schAt" value="' + (waiting(b) ? localDT(b.pubAt) : b.kind === 'memo' ? localDT(defaultPub(b.date)) : '') + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div></div>' +
       '<div class="field" id="linkBox"><span>🔗 링크 (선택 · 최대 3개 · 학생 화면에 단추로 보이고, 누르면 그 페이지가 새 탭으로 열려요)</span><div id="links"></div><button type="button" class="btn sm ghost" id="addL">＋ 링크 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<label class="row small"><input type="checkbox" id="inScore"' + (b.noScore ? '' : ' checked') + '> 🏆 모둠 점수에 넣기 (끄면 체크·MKL 만 하고 점수에는 안 들어가요)</label>' +
@@ -573,6 +574,7 @@
     let schTouched = !isNew;
     function syncSch() {
       if (schTouched) return;
+      if (st.kind !== 'memo') { m.querySelector('#schOn').checked = false; m.querySelector('#schAt').value = ''; return; }   // 다른 보드는 기본 시각 없음
       const t = defaultPub(m.querySelector('#bd').value || todayStr());
       m.querySelector('#schAt').value = localDT(t);
       m.querySelector('#schOn').checked = t > Date.now() + 60000;
@@ -617,6 +619,8 @@
       m.querySelector('#bmBox').classList.toggle('hidden', memo);
       m.querySelector('#memoBox').classList.toggle('hidden', !memo);
       m.querySelector('#quizBox').classList.toggle('hidden', !memo);
+      m.querySelector('#schBox').classList.toggle('hidden', !!st.daily);   // 매일 보드는 예약 게시 없음
+      syncSch();
       m.querySelector('#optRow').classList.toggle('hidden', !hw);
       m.querySelector('#proofBox').classList.toggle('hidden', !hw || st.daily);
       m.querySelector('#dateBox').classList.toggle('hidden', hw && st.daily);
@@ -661,9 +665,9 @@
       if (lk.length) { nb.links = {}; lk.forEach((x, i) => { nb.links['l' + (i + 1)] = { n: x.n || '링크 열기', u: normUrl(x.u) }; }); }
       // 👀 이중 확인: 켠 때(dualAt)부터만 선생님 확인이 필요 — 그 전에 체크한 기록은 그대로 인정(지난 점수가 바뀌지 않게)
       if (st.kind === 'hw' && st.dual) { nb.dual = true; nb.dualAt = b.dual && b.dualAt ? b.dualAt : Date.now(); nb.dualFrom = b.dual && b.dualFrom ? b.dualFrom : todayStr(); }
-      // ⏰ 예약 게시 (알림장만)
+      // ⏰ 예약 게시 (모든 보드 — 매일 보드만 빼고)
       let pubAt = 0;
-      if (st.kind === 'memo' && m.querySelector('#schOn').checked) {
+      if (!daily && m.querySelector('#schOn').checked) {
         pubAt = new Date(m.querySelector('#schAt').value).getTime();
         if (!pubAt) return toast('예약 시각을 골라 주세요.');
         if (pubAt < Date.now() - 60000) return toast('지난 시각이에요. 지금 바로 올리려면 ⏰ 예약 게시를 꺼 주세요.');
