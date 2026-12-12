@@ -697,3 +697,6 @@ p.pr-todo { background: none; padding: 0; }
 .od-b { min-height: 48px; border-radius: 12px; border: 2px solid #d5dbe5; background: #fff; font-size: 16px; }
 .od-b.on { border-color: #f2b705; background: #fff7d6; }
 .od-b b { display: inline-block; min-width: 1.4em; }
+.od-plan { display: grid; gap: 8px; margin: 12px 0; }
+.od-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.od-row > b { min-width: 6em; }

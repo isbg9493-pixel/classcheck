@@ -12,6 +12,8 @@
   'use strict';
   // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
   const $ = (id) => { const pg = document.getElementById('p-roster'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
+  /** 그 달 자리 배치가 있으면 그 달, 없으면 가장 가까운 지난달 (없으면 '') */
+  const seatsFor = (M) => Object.keys((T.d && T.d.seats) || {}).filter((m) => m <= M && T.d.seats[m] && arr(T.d.seats[m].pairs).length).sort().pop() || '';
   let showOut = false, showPin = false;   // PIN은 기본으로 가린다 (교실 TV에 명단을 띄워도 안 보이게)
   const newPin = (used) => { let p; do { p = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } while (used[p] || /^(\d)\1{3}$/.test(p)); used[p] = 1; return p; };
   const grpName = (g) => (/^\d+$/.test(g) ? g + '모둠' : g);
@@ -44,7 +46,7 @@
         // 모둠
         '<div class="card">' +
         '<div class="row"><h2 class="grow">🧩 ' + esc(monthLabel(M)) + ' 모둠</h2></div>' +
-        '<div class="row tools"><button class="btn sm" id="mk">모둠 수 정하기</button><button class="btn sm" id="rnd">🎲 남녀 섞어 나누기</button>' +
+        '<div class="row tools">' + (gids.length && seatsFor(M) ? '<button class="btn sm primary" id="seatOrd" title="모둠은 그대로 두고, 책상 위치로 모둠 안 번호(모둠장 순서)를 매겨요">🪑 자리대로 번호 매기기</button>' : '') + '<button class="btn sm" id="mk">모둠 수 정하기</button><button class="btn sm" id="rnd">🎲 남녀 섞어 나누기</button>' +
         (Object.keys(prev).length ? '<button class="btn sm" id="cp">📋 지난달 모둠 복사</button>' : '') +
         (gids.length ? '<button class="btn sm ghost" id="clr">비우기</button>' : '') + '</div>' +
         (gids.length ? '<div class="groups">' + gids.map((g, n) => {
@@ -112,6 +114,21 @@
         };
       });
       // 👑 모둠 안 번호 순서: 이름을 1번부터 차례로 눌러 정한다 (자리로 모둠을 만들면 자리대로 저절로 — 칠판을 볼 때 4 3 / 2 1)
+      // 🪑 자리대로 번호 매기기: 모둠은 그대로, 그 달(없으면 가장 가까운 지난달) 자리 배치의 책상 위치로 모둠 안 번호를 정한다
+      //    칠판을 바라볼 때 뒷줄 오른쪽이 1번 → 4인 4 3 / 2 1, 5인 5 / 4 3 / 2 1 (Seating.ordBySeats)
+      if ($('seatOrd')) $('seatOrd').onclick = () => {
+        const sm = seatsFor(M), S0 = T.d.seats[sm], pairs = arr(S0.pairs).map((p) => { const x = String(p || '').split('|'); return [x[0] || null, x[1] || null]; });
+        const plan = gids.map((g) => { const mem = groupOrd(groups[g], T.d.roster); const r = Seating.ordBySeats(mem, pairs, S0.cols || 3); return { g, ord: r.ord.concat(r.noSeat.sort((a, b) => T.d.roster[a].no - T.d.roster[b].no)), noSeat: r.noSeat }; });
+        const lost = [].concat.apply([], plan.map((x) => x.noSeat));
+        const m = T.modal('<h3>🪑 자리대로 모둠 안 번호</h3><p class="small muted">' + esc(monthLabel(sm)) + ' 자리 배치를 보고 정했어요. 칠판을 바라볼 때 <b>뒷줄 오른쪽이 1번</b>이에요 (4인 <b>4 3 / 2 1</b>, 5인 <b>5 / 4 3 / 2 1</b>). 모둠원은 바뀌지 않아요.</p>' +
+          '<div class="od-plan">' + plan.map((x) => '<div class="od-row"><b>' + esc(groups[x.g].name || x.g) + '</b> ' + x.ord.map((s, i) => '<span class="chip' + (x.noSeat.indexOf(s) >= 0 ? ' bad' : '') + '"><small>' + (i + 1) + '</small> ' + esc(T.name(s)) + '</span>').join(' ') + '</div>').join('') + '</div>' +
+          (lost.length ? '<p class="small warn-text">⚠️ 자리 배치에서 못 찾은 학생(빨강)은 맨 뒤 번호로 넣었어요: ' + lost.map((s) => esc(T.name(s))).join(', ') + '</p>' : '') +
+          '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">이대로 저장</button></div>', 'wide');
+        m.querySelector('#ok').onclick = async () => {
+          const up = {}; plan.forEach((x) => { up['months/' + M + '/groups/' + x.g + '/ord'] = x.ord.join(','); });
+          await T.upd('', up, '자리대로 모둠 안 번호를 매겼어요.'); m.close();
+        };
+      };
       el.querySelectorAll('[data-od]').forEach((b) => {
         b.onclick = () => {
           const g = b.dataset.od; let pick = [];

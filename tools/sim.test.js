@@ -2122,6 +2122,19 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     rev.forEach((x) => om.querySelector('[data-o="' + x + '"]').click());
     om.querySelector('#ok').click(); await tick(150);
     ok(db.data.months[M].groups.g2.ord === rev.join(','), '👑 순서 창: 누른 차례대로 모둠 안 번호 저장');
+    // 🪑 자리대로 번호 매기기: 모둠은 그대로, 책상 위치로 번호 (칠판 기준 뒷줄 오른쪽 = 1번)
+    { const A = g1, B = g2.slice(0, 5);
+      // 한 줄 짝 2개: 왼쪽 세로줄에 모둠1(4 3 / 2 1 자리에 A[3] A[2] / A[1] A[0]), 오른쪽 세로줄에 모둠2 5명(5 / 4 3 / 2 1)
+      const seatPairs = [A[3] + '|' + A[2], B[4] + '|', A[1] + '|' + A[0], B[3] + '|' + B[2], '|', B[1] + '|' + B[0]];
+      await tw.T.FB.update('', { ['seats/' + M]: { cols: 2, pairs: seatPairs, at: 1 }, ['months/' + M + '/groups/g1/ord']: null }); await tick(150);
+      ok(d.querySelector('#p-roster #seatOrd'), '모둠 카드 위에 🪑 자리대로 번호 매기기');
+      d.querySelector('#p-roster #seatOrd').click(); await tick(60);
+      const pm = d.querySelector('.modal');
+      ok(pm && /뒷줄 오른쪽이 1번/.test(pm.textContent) && (g2.length <= 5 || /못 찾은 학생/.test(pm.textContent)), '미리보기 창 (자리에 없는 학생은 맨 뒤 번호로 안내)');
+      pm.querySelector('#ok').click(); await tick(150);
+      const o1 = db.data.months[M].groups.g1.ord.split(','), o2 = db.data.months[M].groups.g2.ord.split(',');
+      ok(o1.join() === A.join() && o2.slice(0, 5).join() === B.join() && JSON.stringify(Object.keys(db.data.months[M].groups.g1.members).sort()) === JSON.stringify(A.slice().sort()), '자리대로 번호: 4인 4 3 / 2 1, 5인 5 / 4 3 / 2 1 · 모둠원은 그대로');
+      await tw.T.FB.update('', { ['seats/' + M]: null }); await tick(80); }
     tw.T.M = m0;
     // 모둠장 제출을 끄면 모두 내는 보드로
     tw.T.go('boards'); tw.T.openBoard(lb); await tick(60); click(tw, '#edit'); await tick(60);

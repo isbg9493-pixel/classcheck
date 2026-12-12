@@ -70,6 +70,13 @@ t('자리 → 모둠 (앞뒤 짝 4명)', () => {
   // 👑 모둠 안 번호 순서로 나온다 — 칠판을 볼 때  4 3 / 2 1  (앞줄 a b, 뒷줄 e f → 1번 f · 2번 e · 3번 b · 4번 a)
   assert.deepStrictEqual(g[0], ['f', 'e', 'b', 'a']);
 });
+t('🪑 자리대로 모둠 안 번호 (뒷줄 오른쪽 = 1번)', () => {
+  // 한 줄에 짝 2개(cols 2), 첫 줄이 칠판 쪽. 모둠 A = 왼쪽 세로줄 두 짝(4인), 모둠 B = 오른쪽 세로줄 세 줄에 5명(맨 앞은 혼자)
+  const pairs = [['a4', 'a3'], ['b5', null], ['a2', 'a1'], ['b4', 'b3'], [null, null], ['b2', 'b1']];
+  assert.deepStrictEqual(S.ordBySeats(['a3', 'a1', 'a4', 'a2'], pairs, 2).ord, ['a1', 'a2', 'a3', 'a4']);
+  assert.deepStrictEqual(S.ordBySeats(['b5', 'b1', 'b3', 'b2', 'b4'], pairs, 2).ord, ['b1', 'b2', 'b3', 'b4', 'b5']);   // 5 / 4 3 / 2 1
+  assert.deepStrictEqual(S.ordBySeats(['a1', 'zz'], pairs, 2), { ord: ['a1'], noSeat: ['zz'] });
+});
 t('👑 모둠장: 번호순으로 등교일마다 돌아가고 결석이면 다음 번호', () => {
   const C = require('../js/common.js');
   const roster = { s01: { no: 1 }, s02: { no: 2 }, s03: { no: 3 }, s04: { no: 4 }, s05: { no: 5, active: false } };

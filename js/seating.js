@@ -199,7 +199,7 @@
     for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c++) {
       // 👑 모둠 안 번호 순서로 담는다(칠판을 바라볼 때  4 3 / 2 1): 뒷줄 오른쪽 1 · 뒷줄 왼쪽 2 · 앞줄 오른쪽 3 · 앞줄 왼쪽 4 — 한 줄뿐이면 그 줄이 1·2
       const m = [];
-      [r + 1, r].forEach((rr) => { const p = pairs[rr * cols + c]; if (p) p.slice().reverse().forEach((x) => { if (x) m.push(x); }); });
+      [r + 1, r].forEach((rr) => { const p = pairs[rr * cols + c]; if (p) p.slice().reverse().forEach((x) => { if (x) m.push(x); }); });   // 이 순서가 곧 ordBySeats 와 같은 '뒷줄 오른쪽 = 1번'
       if (m.length) groups.push(m);
     }
     // 1~2명뿐인 모둠은 가장 작은 다른 모둠에 붙인다
@@ -213,7 +213,24 @@
     return groups;
   }
 
-  const api = { makeSeating, checkPairs, seatsToGroups, pairKey: key };
+  /**
+   * 👑 자리대로 모둠 안 번호 매기기 (2026-12-13) — 모둠은 그대로 두고, 모둠원이 앉은 책상 위치로 1번부터 순서를 정한다.
+   * 칠판을 바라볼 때(자리 배치 화면 기본 보기: 위가 칠판, 짝의 왼쪽 칸 = pairs[i][0]):
+   *   뒷줄부터, 같은 줄에서는 오른쪽부터  →  4인  4 3 / 2 1 ,  5인  5 / 4 3 / 2 1
+   * @param {string[]} members 모둠원 sid
+   * @param {Array} pairs 자리 순서대로 [왼쪽, 오른쪽] (cols 개씩 한 줄, 첫 줄이 칠판 쪽)
+   * @returns {{ord: string[], noSeat: string[]}} ord = 자리가 있는 모둠원의 번호 순서, noSeat = 자리를 못 찾은 모둠원
+   */
+  function ordBySeats(members, pairs, cols) {
+    cols = Math.max(1, cols | 0);
+    const at = {};
+    (pairs || []).forEach((p, i) => { (p || []).forEach((sid, j) => { if (sid) at[sid] = { row: Math.floor(i / cols), x: (i % cols) * 2 + j }; }); });
+    const has = members.filter((s) => at[s]), noSeat = members.filter((s) => !at[s]);
+    has.sort((a, b) => at[b].row - at[a].row || at[b].x - at[a].x);   // 뒷줄 먼저, 같은 줄은 오른쪽 먼저
+    return { ord: has, noSeat };
+  }
+
+  const api = { makeSeating, checkPairs, seatsToGroups, ordBySeats, pairKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Seating = api;
 })(typeof window !== 'undefined' ? window : globalThis);
