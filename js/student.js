@@ -628,8 +628,9 @@
     const groups = ((S.months[m] || {}).groups) || {};
     const gid = Object.keys(groups).find((g) => groups[g] && groups[g].members && groups[g].members[S.sid]);
     const g = gid && groups[gid];
-    const mates = g ? Object.keys(g.members).filter((s) => S.roster[s] && S.roster[s].active !== false)
-      .sort((a, b) => S.roster[a].no - S.roster[b].no).map((s) => '<span class="mate' + (s === S.sid ? ' me' : '') + '">' + esc(S.roster[s].name) + '</span>').join('') : '';
+    // 👑 모둠 안 번호 순서로 보여 주고(1번부터), 오늘의 모둠장에 왕관 — 이번 달 모둠을 볼 때만
+    const lead = g && m === todayStr().slice(0, 7) ? shownLeader(S.months, S.roster, S.meta, gid, todayStr()) : null;
+    const mates = g ? groupOrd(g, S.roster).map((s, i) => '<span class="mate' + (s === S.sid ? ' me' : '') + (s === lead ? ' lead' : '') + '"><small>' + (i + 1) + '</small> ' + (s === lead ? '👑 ' : '') + esc(S.roster[s].name) + '</span>').join('') : '';
     // 선생님이 발표한 점수: 가장 최근 '하루' 발표(오늘까지) + 이 달 누적 발표
     const today = todayStr();
     const dk = Object.keys(S.pub || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k <= today).sort().pop();
@@ -646,7 +647,7 @@
     const gl = (S.bank || {}).goal;
     const goalTop = gl && gl.title ? '<div class="team-goal"><b>🎯 우리 반 목표: ' + esc(gl.title) + '</b><div class="gauge"><i style="width:' + Math.min(100, Math.round(((gl.now || 0) / (gl.target || 1)) * 100)) + '%"></i></div><span class="small muted">모두 함께 ' + (gl.now || 0) + ' / ' + gl.target + ' MKL · 체크를 채우면 반 목표도 올라가요</span></div>' : '';
     $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' + goalTop +
-      (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2><div class="mates">' + mates + '</div>'
+      (g ? '<h2 class="jua team-name">' + esc(g.name || '우리 모둠') + '</h2>' + (lead ? '<p class="lead-today" id="leadToday">👑 오늘의 모둠장은 <b>' + esc(S.roster[lead].name) + '</b>' + (lead === S.sid ? ' — 바로 나예요!' : '예요.') + '</p>' : '') + '<div class="mates">' + mates + '</div>'
         : '<p class="muted">' + esc(monthLabel(m)) + ' 모둠이 아직 정해지지 않았어요.</p>') +
       res + '</div>';
   }

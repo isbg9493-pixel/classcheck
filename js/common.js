@@ -246,6 +246,17 @@
   }
 
   /**
+   * 학생 화면에 보여 줄 '오늘의 모둠장'. 학생은 출석부를 못 읽으므로, 선생님 화면이 결석까지 따져 적어 둔 것(months/{달}/lead/{날짜}/{gid})이 있으면 그것,
+   * 없으면(선생님 화면을 아직 안 연 날) 번호순 계산만. 쉬는 날·빈 모둠이면 null
+   */
+  function shownLeader(months, roster, meta, gid, day) {
+    const mo = (months || {})[day.slice(0, 7)] || {}, g = (mo.groups || {})[gid];
+    if (!g || offDay(day, { off: (meta || {}).off })) return null;
+    const p = ((mo.lead || {})[day] || {})[gid];
+    return p && g.members && g.members[p] && roster && roster[p] && roster[p].active !== false ? p : leaderOf(g, roster, day, meta);
+  }
+
+  /**
    * 학생 한 명의 그날 '모둠 점수' 칸.
    *  - att 를 주면 결석한 날은 {got:0, max:0, abs:true} (점수 계산에서 빠짐)
    *  - 🏆 boards[b].noScore 인 보드(선생님이 '모둠 점수에 안 넣기'로 정한 것)는 세지 않는다
@@ -423,7 +434,7 @@
     return out;
   }
 
-  const api = { groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

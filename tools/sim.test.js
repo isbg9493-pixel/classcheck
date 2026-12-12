@@ -2093,6 +2093,19 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     // 모둠장이 결석 → 다음 번호가 모둠장
     await tw.T.FB.update('', { ['att/' + today + '/' + L1]: { t: 'abs', r: 'sick', at: 1 } }); await tick(250);
     ok(sk() === want([L1b, L2]), '모둠장이 결석이면 다음 번호가 모둠장');
+    // 📣 학생 화면의 '오늘의 모둠장': 선생님 화면이 결석까지 따져 적어 둔 것을 보여 준다
+    ok(db.data.months[M].lead[today].g1 === L1b && db.data.months[M].lead[today].g2 === L2 && tw.shownLeader(db.data.months, db.data.roster, db.data.meta, 'g1', today) === L1b, '오늘의 모둠장을 학생이 읽는 칸에 적어 둠(결석이면 다음 번호)');
+    { const mo = JSON.parse(JSON.stringify(db.data.months)); delete mo[M].lead;
+      ok(tw.shownLeader(mo, db.data.roster, db.data.meta, 'g1', today) === L1, '적어 둔 것이 없으면(선생님 화면을 안 연 날) 번호순 계산'); }
+    const ps = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/portal.js', 'js/s-portal.js', 'js/student.js'], db.client('stuPA')); await tick(300);
+    click(ps, '.tab[data-t="home"]'); await tick(120);
+    { const hl = ps.document.querySelector('#hmLead'), names = [L1b, L2].map((x) => db.data.roster[x].name);
+      ok(hl && names.some((n) => hl.textContent.includes(n)), '학생 🏠 오늘: 오늘 우리 모둠 모둠장');
+      const mm0 = db.data.meta.month; await tw.T.FB.update('', { 'meta/month': M }); await tick(120);   // 우리 모둠 탭은 기준 달 모둠을 보여 준다
+      click(ps, '.tab[data-t="team"]'); await tick(120);
+      const lt = ps.document.querySelector('#leadToday');
+      ok(lt && names.some((n) => lt.textContent.includes(n)) && ps.document.querySelector('.mate.lead') && ps.document.querySelectorAll('.mate small').length >= 4, '학생 🏆 우리 모둠: 오늘의 모둠장 + 모둠 안 번호');
+      click(ps, '.tab[data-t="home"]'); await tick(60); await tw.T.FB.update('', { 'meta/month': mm0 || null }); await tick(120); }
     // 새 모둠장이 내면 → 모둠 점수는 그 모둠 한 칸(10점), 그 뒤 출결이 바뀌어도 낸 학생이 그대로
     await tw.T.FB.update('', { ['checks/' + lb + '/' + L1b]: { d: true, at: 5, by: 's' } }); await tick(150);
     const row = (g) => tw.dayScores(db.data.boards, db.data.checks, db.data.days, db.data.months[M].groups, db.data.roster, {}, today, db.data.att, db.data.skip).find((r) => r.gid === g);

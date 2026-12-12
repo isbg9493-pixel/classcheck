@@ -63,6 +63,12 @@
       const cur = (T.d.skip || {})[bid] || {};
       T.students().forEach((x) => { if (!isL[x.sid] && !cur[x.sid]) up['skip/' + bid + '/' + x.sid] = true; if (isL[x.sid] && cur[x.sid]) up['skip/' + bid + '/' + x.sid] = null; });
     });
+    // 📣 오늘의 모둠장을 학생 화면에 알려 준다(months/{달}/lead/{오늘}/{gid} = sid — 결석까지 따진 것. 학생은 출석부를 못 읽어서 선생님 화면이 적어 준다)
+    if (!offDay(today, { off: (T.d.meta || {}).off })) {
+      const M = today.slice(0, 7), G = T.groups(M) || {}, pub = ((((T.d.months || {})[M] || {}).lead || {})[today]) || {};
+      Object.keys(G).forEach((g) => { const L = leaderOf(G[g], T.d.roster, today, T.d.meta, T.d.att); if ((pub[g] || null) !== (L || null)) up['months/' + M + '/lead/' + today + '/' + g] = L || null; });
+      Object.keys(pub).forEach((g) => { if (!G[g]) up['months/' + M + '/lead/' + today + '/' + g] = null; });
+    }
     if (!Object.keys(up).length) return;
     leadBusy = true;
     T.FB.update('', up).catch(() => {}).then(() => { leadBusy = false; });

@@ -63,6 +63,14 @@
     return { home: t('home'), cls: t('cls', b ? '<span class="cnt left">' + b + '</span>' : ''), me: t('me') };
   }
 
+  /** 👑 오늘 우리 모둠 모둠장 한 줄 (모둠이 있고 학교 가는 날일 때만) */
+  function leadLine() {
+    const S = C.S, G = ((S.months[today().slice(0, 7)] || {}).groups) || {};
+    const gid = Object.keys(G).find((g) => G[g] && G[g].members && G[g].members[S.sid]);
+    const L = gid && shownLeader(S.months, S.roster, S.meta, gid, today());
+    return L ? '<p class="lead-today" id="hmLead">👑 오늘 ' + esc(G[gid].name || '우리 모둠') + ' 모둠장: <b>' + esc(S.roster[L].name) + '</b>' + (L === S.sid ? ' (나예요!)' : '') + '</p>' : '';
+  }
+
   /* ---------- 🏠 오늘 ---------- */
   function homeView() {
     const S = C.S, me = S.roster[S.sid] || {};
@@ -94,7 +102,7 @@
     const mealHtml = meal.length ? '<ul class="meal-list">' + meal.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="muted small">급식 정보가 아직 없어요.</p>';
     card(
       (P.err ? '<p class="b-foot">🔐 학급 포털을 아직 쓸 수 없어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>' : '') +
-      '<div class="hm-top"><h2 class="jua">' + esc(PORTAL.dayLabel(today())) + '</h2><p class="muted">' + esc(me.name || '') + (off ? ', 오늘은 쉬는 날이에요 (' + esc(off) + ')' : ', 오늘도 반가워요!') + '</p>' + (dd ? '<div class="dd-row">' + dd + '</div>' : '') + '</div>' +
+      '<div class="hm-top"><h2 class="jua">' + esc(PORTAL.dayLabel(today())) + '</h2><p class="muted">' + esc(me.name || '') + (off ? ', 오늘은 쉬는 날이에요 (' + esc(off) + ')' : ', 오늘도 반가워요!') + '</p>' + (dd ? '<div class="dd-row">' + dd + '</div>' : '') + leadLine() + '</div>' +
       '<h3 class="sec">오늘 할 일</h3>' + (todo ? '<div class="todo-list">' + todo + '</div>' : '') +
       (allDone ? '<p class="b-foot ok">🎉 오늘 할 일을 모두 했어요!</p>' : '') + doneLine +
       '<div class="hm-two"><section><h3 class="sec">🗓️ ' + when + ' 시간표</h3>' + ttHtml + '</section><section><h3 class="sec">🍚 ' + when + ' 급식</h3>' + mealHtml + '</section></div>');
