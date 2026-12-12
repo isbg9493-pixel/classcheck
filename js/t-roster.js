@@ -48,10 +48,11 @@
         (Object.keys(prev).length ? '<button class="btn sm" id="cp">📋 지난달 모둠 복사</button>' : '') +
         (gids.length ? '<button class="btn sm ghost" id="clr">비우기</button>' : '') + '</div>' +
         (gids.length ? '<div class="groups">' + gids.map((g, n) => {
-          const mem = Object.keys(groups[g].members || {}).filter((s) => T.d.roster[s] && T.d.roster[s].active !== false).sort((a, b) => T.d.roster[a].no - T.d.roster[b].no);
-          return '<div class="grp" style="--gc:var(--g' + (n % 8 + 1) + ')"><div class="row"><b class="grow">' + esc(groups[g].name || g) + '</b><button class="btn sm ghost" data-rn="' + g + '">이름</button><button class="btn sm ghost" data-dg="' + g + '">✕</button></div>' +
-            '<div class="mem">' + (mem.map((s) => { const x = all.find((y) => y.sid === s); return '<span class="chip g-' + (x ? x.g : '') + '">' + esc(T.name(s)) + '</span>'; }).join('') || '<span class="muted small">비어 있어요</span>') + '</div></div>';
+          const mem = groupOrd(groups[g], T.d.roster);   // 👑 모둠 안 번호 순서(1번부터)
+          return '<div class="grp" style="--gc:var(--g' + (n % 8 + 1) + ')"><div class="row"><b class="grow">' + esc(groups[g].name || g) + '</b><button class="btn sm ghost" data-od="' + g + '" title="모둠 안 번호(모둠장이 돌아가는 순서)">👑 순서</button><button class="btn sm ghost" data-rn="' + g + '">이름</button><button class="btn sm ghost" data-dg="' + g + '">✕</button></div>' +
+            '<div class="mem">' + (mem.map((s) => { const x = all.find((y) => y.sid === s); return '<span class="chip g-' + (x ? x.g : '') + (s === leaderOf(groups[g], T.d.roster, todayStr(), T.d.meta, T.d.att) && M === todayStr().slice(0, 7) ? ' lead' : '') + '"><small>' + (mem.indexOf(s) + 1) + '</small> ' + esc(T.name(s)) + '</span>'; }).join('') || '<span class="muted small">비어 있어요</span>') + '</div></div>';
         }).join('') + '</div>' : '<p class="muted">아직 모둠이 없어요. 위 버튼이나, 명단 올릴 때 <b>모둠</b> 열을 넣으면 한 번에 정해져요.<br>자리 배치에서 <b>자리로 모둠 만들기</b>도 돼요.</p>') +
+        (gids.length ? '<p class="small muted">👑 이름 앞 숫자 = 모둠 안 번호. 모둠장은 등교일마다 1번부터 번호순으로 돌아가요(결석이면 다음 번호). 테두리가 굵은 학생이 오늘 모둠장이에요. [👑 순서]로 바꿀 수 있어요.</p>' : '') +
         (function () { const no = st.filter((s) => s.active !== false && !gOf[s.sid]); return gids.length && no.length ? '<p class="small warn-text">모둠이 없는 학생: ' + no.map((s) => esc(s.name)).join(', ') + '</p>' : ''; })() +
         '<p class="small muted">모둠은 달마다 따로 저장돼요. 위쪽 <b>기준 달</b>을 바꾸면 그 달 모둠을 정할 수 있어요.</p>' +
         '</div></div>';
@@ -108,6 +109,23 @@
         b.onclick = async () => {
           const g = b.dataset.rn; const v = await askText('모둠 이름', groups[g].name || '', 12);
           if (v) T.save('months/' + M + '/groups/' + g + '/name', v);
+        };
+      });
+      // 👑 모둠 안 번호 순서: 이름을 1번부터 차례로 눌러 정한다 (자리로 모둠을 만들면 자리대로 저절로 — 칠판을 볼 때 4 3 / 2 1)
+      el.querySelectorAll('[data-od]').forEach((b) => {
+        b.onclick = () => {
+          const g = b.dataset.od; let pick = [];
+          const mem = groupOrd(groups[g], T.d.roster);
+          const m = T.modal('<h3>👑 ' + esc(groups[g].name || g) + ' 모둠 안 번호</h3><p class="small muted">1번이 될 학생부터 차례로 눌러요. 모둠장은 등교일마다 이 순서로 돌아가요.<br>자리 기준(칠판을 바라볼 때): 앞줄 <b>4 3</b> / 뒷줄 <b>2 1</b>, 다섯 명이면 맨 앞에 <b>5</b>.</p>' +
+            '<div class="od-list" id="odL"></div><div class="row end"><button class="btn ghost" id="odR">처음부터</button><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>');
+          const draw = () => { m.querySelector('#odL').innerHTML = mem.map((s) => { const i = pick.indexOf(s); return '<button class="od-b' + (i >= 0 ? ' on' : '') + '" data-o="' + s + '"><b>' + (i >= 0 ? i + 1 : '·') + '</b> ' + esc(T.name(s)) + '</button>'; }).join('');
+            m.querySelectorAll('[data-o]').forEach((x) => { x.onclick = () => { const s = x.dataset.o, i = pick.indexOf(s); if (i >= 0) pick = pick.slice(0, i); else pick.push(s); draw(); }; }); };
+          draw();
+          m.querySelector('#odR').onclick = () => { pick = []; draw(); };
+          m.querySelector('#ok').onclick = async () => {
+            if (pick.length !== mem.length) return toast('모둠원을 모두 차례로 눌러 주세요. (' + pick.length + ' / ' + mem.length + ')');
+            await T.save('months/' + M + '/groups/' + g + '/ord', pick.join(','), '모둠 안 번호를 저장했어요.'); m.close();
+          };
         };
       });
       el.querySelectorAll('[data-dg]').forEach((b) => {

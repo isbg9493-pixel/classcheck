@@ -173,7 +173,7 @@
         const groups = Seating.seatsToGroups(cur.pairs, cur.cols || 3);
         const has = Object.keys(T.groups(M)).length;
         if (!(await ask('앞뒤 두 짝(4명)을 한 모둠으로 ' + groups.length + '개 모둠을 만들까요?' + (has ? '\n지금 ' + monthLabel(M) + ' 모둠은 바뀌어요.' : ''), '모둠 만들기'))) return;
-        const gs = {}; groups.forEach((m, i) => { const mem = {}; m.forEach((s) => { mem[s] = true; }); gs['g' + (i + 1)] = { name: (i + 1) + '모둠', members: mem }; });
+        const gs = {}; groups.forEach((m, i) => { const mem = {}; m.forEach((s) => { mem[s] = true; }); gs['g' + (i + 1)] = { name: (i + 1) + '모둠', members: mem, ord: m.join(',') /* 모둠 안 번호 순서(👑 모둠장 돌아가기) */ }; });
         T.save('months/' + M + '/groups', gs, groups.length + '개 모둠을 만들었어요. 모둠 점수에 바로 쓰여요.');
       };
       $('prt').onclick = () => window.print();

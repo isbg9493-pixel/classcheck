@@ -2067,6 +2067,56 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.update('', { 'boards/pA': null, 'checks/pA': null, 'proofs/pA': null, 'portal/tt/sub': null }); await tick(80);
   }
 
+  // ㉞ 👑 모둠장만 제출하는 보드 — 그날 모둠장(번호순으로 돌아감)만 남기고 나머지는 해당 없음, 결석이면 다음 번호
+  console.log('㉞ 모둠장 제출 보드');
+  {
+    const d = tw.document, today = tw.todayStr(), M = today.slice(0, 7);
+    const sids = tw.T.students().map((x) => x.sid);
+    const g1 = sids.slice(0, 4), g2 = sids.slice(4);
+    const mem = (a) => { const o = {}; a.forEach((x) => { o[x] = true; }); return o; };
+    await tw.T.FB.update('', { ['att/' + today]: null, ['months/' + M + '/groups']: { g1: { name: '1모둠', members: mem(g1), ord: g1.slice().reverse().join(',') }, g2: { name: '2모둠', members: mem(g2) } } }); await tick(100);
+    const ord1 = tw.groupOrd(db.data.months[M].groups.g1, db.data.roster), i0 = tw.schoolIdx(today, db.data.meta) % ord1.length;
+    ok(ord1.join() === g1.slice().reverse().join() && tw.groupOrd(db.data.months[M].groups.g2, db.data.roster).join() === g2.join(), '모둠 안 번호: 정한 순서(ord), 없으면 출석번호순');
+    const L1 = ord1[i0], L1b = ord1[(i0 + 1) % ord1.length], L2 = tw.leaderOf(db.data.months[M].groups.g2, db.data.roster, today, db.data.meta);
+    tw.T.go('boards'); await tick(60);
+    tw.T.boardEditor(null, 'hw'); await tick();
+    const mm = d.querySelector('.modal');
+    ok(mm.querySelector('#leadBox') && !mm.querySelector('#leadBox').classList.contains('hidden'), '과제 보드 편집 창에 👑 모둠장만 제출');
+    mm.querySelector('#bt').value = '모둠 활동지'; mm.querySelector('#lead').checked = true;
+    click(tw, '.modal #ok'); await tick(250);
+    const lb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '모둠 활동지');
+    const sk = () => Object.keys((db.data.skip || {})[lb] || {}).sort().join();
+    const want = (a) => sids.filter((x) => a.indexOf(x) < 0).sort().join();
+    ok(lb && db.data.boards[lb].lead === true && sk() === want([L1, L2]), '저장하면 오늘 모둠장 두 명만 남고 나머지는 해당 없음');
+    tw.T.openBoard(lb); await tick(80);
+    ok(/모둠장만 제출/.test(d.querySelector('#p-boards .board-head').textContent) && d.querySelector('#leadLine') && d.querySelector('#leadLine').textContent.includes(tw.T.name(L1)) && /모둠장이 제출/.test(d.querySelector('#p-boards .stu.skip').textContent) && d.querySelector('#p-boards .big-num b').nextSibling.textContent.replace(/\D/g, '') === '2', '선생님 보드: 모둠장 이름 줄 · 다른 모둠원 칸은 "모둠장이 제출" · 채울 사람 2명');
+    // 모둠장이 결석 → 다음 번호가 모둠장
+    await tw.T.FB.update('', { ['att/' + today + '/' + L1]: { t: 'abs', r: 'sick', at: 1 } }); await tick(250);
+    ok(sk() === want([L1b, L2]), '모둠장이 결석이면 다음 번호가 모둠장');
+    // 새 모둠장이 내면 → 모둠 점수는 그 모둠 한 칸(10점), 그 뒤 출결이 바뀌어도 낸 학생이 그대로
+    await tw.T.FB.update('', { ['checks/' + lb + '/' + L1b]: { d: true, at: 5, by: 's' } }); await tick(150);
+    const row = (g) => tw.dayScores(db.data.boards, db.data.checks, db.data.days, db.data.months[M].groups, db.data.roster, {}, today, db.data.att, db.data.skip).find((r) => r.gid === g);
+    const onlyLb = (g) => { const B = {}; B[lb] = db.data.boards[lb]; return tw.dayScores(B, db.data.checks, db.data.days, db.data.months[M].groups, db.data.roster, {}, today, db.data.att, db.data.skip).find((r) => r.gid === g); };
+    ok(onlyLb('g1').check === 10 && onlyLb('g2').check === 0 && row('g1'), '모둠 점수: 모둠장이 낸 모둠은 그 보드 10점, 안 낸 모둠은 0점');
+    await tw.T.FB.update('', { ['att/' + today + '/' + L1]: null }); await tick(250);
+    ok(sk() === want([L1b, L2]), '이미 낸 모둠은 출결이 바뀌어도 낸 학생이 그대로 모둠장');
+    // (모둠장이 아닌 학생 화면에서 보드가 안 보이는 것은 '해당 없음'의 길 그대로 — ㉔ 에서 확인)
+    // 👑 순서 창: 차례로 눌러 저장
+    const m0 = tw.T.M; tw.T.M = M; tw.T.go('roster'); await tick(80);
+    ok(/모둠 안 번호/.test(d.querySelector('#p-roster').textContent) && d.querySelectorAll('#p-roster .grp .chip small').length === sids.length, '모둠 카드: 이름 앞에 모둠 안 번호');
+    d.querySelector('#p-roster [data-od="g2"]').click(); await tick(60);
+    const om = d.querySelector('.modal'), rev = g2.slice().reverse();
+    rev.forEach((x) => om.querySelector('[data-o="' + x + '"]').click());
+    om.querySelector('#ok').click(); await tick(150);
+    ok(db.data.months[M].groups.g2.ord === rev.join(','), '👑 순서 창: 누른 차례대로 모둠 안 번호 저장');
+    tw.T.M = m0;
+    // 모둠장 제출을 끄면 모두 내는 보드로
+    tw.T.go('boards'); tw.T.openBoard(lb); await tick(60); click(tw, '#edit'); await tick(60);
+    d.querySelector('.modal #lead').checked = false; click(tw, '.modal #ok'); await tick(250);
+    ok(!db.data.boards[lb].lead && sk() === '', '모둠장 제출을 끄면 해당 없음이 풀림');
+    await tw.T.FB.update('', { ['boards/' + lb]: null, ['checks/' + lb]: null, ['skip/' + lb]: null }); await tick(80);
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

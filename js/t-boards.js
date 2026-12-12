@@ -35,6 +35,39 @@
   const waiting = (b) => b && b.pubAt && b.pubAt > Date.now();
   const hm = (t) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
   const localDT = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  /**
+   * 👑 모둠장 제출 보드(boards/{bid}/lead, 한 번 체크 보드만): 보드 날짜의 모둠장만 내면 되고 나머지 모둠원은 '해당 없음'(skip)으로 둔다.
+   *  → 해당 없음의 기존 길을 그대로 탄다: 모둠장이 아닌 학생 화면에는 보드가 안 보이고, 모둠 점수는 모둠장 한 칸(냈으면 10점), MKL 은 낸 모둠장에게.
+   *  - 모둠장 = 그 달 모둠의 모둠 안 번호순으로 등교일마다 한 칸씩(leaderOf), 결석이면 다음 번호. 이미 낸 모둠원이 있으면 그 학생 그대로.
+   *  - 선생님 화면이 열려 있을 때 맞춘다(출결을 넣으면 바로 다음 번호로). 날짜가 지난 보드는 건드리지 않는다(기록 고정). 그 달 모둠이 없으면 보통 보드처럼 둔다.
+   */
+  const leadsOf = (b) => {
+    const groups = T.groups((b.date || '').slice(0, 7)) || {}, cur = (T.d.skip || {})[b.bid] || {}, chk = (T.d.checks || {})[b.bid] || {}, out = {};
+    Object.keys(groups).forEach((g) => {
+      const o = groupOrd(groups[g], T.d.roster);
+      const done = o.find((x) => chk[x] && !cur[x]);
+      const L = done || leaderOf(groups[g], T.d.roster, b.date, T.d.meta, b.date <= todayStr() ? T.d.att : null);
+      if (L) out[g] = L;
+    });
+    return out;
+  };
+  let leadBusy = false;
+  T.leadSync = () => {
+    if (leadBusy || !T.d.boards || !T.d.roster) return;
+    const today = todayStr(), up = {};
+    Object.keys(T.d.boards).forEach((bid) => {
+      const b = T.d.boards[bid];
+      if (!b || !b.lead || b.daily || b.archived || !b.date || b.date < today) return;
+      const L = leadsOf(Object.assign({ bid: bid }, b)), isL = {}; Object.keys(L).forEach((g) => { isL[L[g]] = true; });
+      if (!Object.keys(L).length) return;
+      const cur = (T.d.skip || {})[bid] || {};
+      T.students().forEach((x) => { if (!isL[x.sid] && !cur[x.sid]) up['skip/' + bid + '/' + x.sid] = true; if (isL[x.sid] && cur[x.sid]) up['skip/' + bid + '/' + x.sid] = null; });
+    });
+    if (!Object.keys(up).length) return;
+    leadBusy = true;
+    T.FB.update('', up).catch(() => {}).then(() => { leadBusy = false; });
+  };
+
   /** 예약한 알림장이 게시되면 그보다 앞선 알림장을 보관 + 날짜가 지난 알림장도 보관 (선생님 화면이 열려 있을 때 정리 — 학생 화면은 이것과 상관없이 오늘(이후) 최신 것만 탭으로 보여 줌) */
   function memoCleanup() {
     const all = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k]));
@@ -121,7 +154,7 @@
       const shown = st.filter((s) => filter === 'all' || (!skipOf(b, s.sid) && !doneOf(b, s.sid)));
       const cards = shown.map((s) => {
         // 🙅 해당 없는 학생: 흐리게, 체크 칸 없음 (누르면 안내만)
-        if (skipOf(b, s.sid)) return '<div class="stu skip" data-s="' + s.sid + '" data-skip="1"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span><em class="by skip">🙅 해당 없음</em></div>';
+        if (skipOf(b, s.sid)) return '<div class="stu skip" data-s="' + s.sid + '" data-skip="1"><span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span><em class="by skip">' + (b.lead ? '👑 모둠장이 제출' : '🙅 해당 없음') + '</em></div>';
         const c = chk(b, s.sid) || {};
         const dn = doneOf(b, s.sid);
         // ✨ 방금 체크된 칸만 '톡' (다른 학생이 체크해 화면이 다시 그려질 때 모든 칸이 깜빡이지 않게)
@@ -150,9 +183,12 @@
         '<div class="board-head"><div class="grow"><h2>' + esc(b.emoji || '📘') + ' ' + esc(b.title) + ' ' +
         '<span class="chip ' + (b.kind !== 'hw' ? 'pri' : '') + '">' + kindLabel(b.kind) + '</span>' +
         (b.daily ? ' <span class="chip warn">📅 매일</span>' + (((T.d.meta || {}).dayHours || {}).on === true ? ' <span class="chip">⏰ ' + T.d.meta.dayHours.open + '~' + T.d.meta.dayHours.close + '시</span>' : '') : '') + (dual ? ' <span class="chip pri">👀 이중 확인</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
+        (b.lead ? ' <span class="chip pri" id="leadChip">👑 모둠장만 제출</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
         ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p>' +
+        (b.lead ? (function () { const G = T.groups((b.date || '').slice(0, 7)) || {}, L = leadsOf(b), gs = Object.keys(G);
+          return '<p class="small lead-line" id="leadLine">' + (gs.length ? '👑 ' + esc(b.date) + ' 모둠장 — ' + gs.map((g) => '<span class="chip">' + esc(G[g].name || g) + ' <b>' + (L[g] ? esc(T.name(L[g])) : '모두 결석') + '</b></span>').join(' ') : '⚠️ ' + esc(monthLabel((b.date || '').slice(0, 7))) + ' 모둠이 아직 없어서 모든 학생이 내는 보드로 보여요. 명단·모둠에서 모둠을 정해 주세요.') + '</p>'; })() : '') +
         (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="btn sm link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '">🔗 ' + esc(x.n || '링크 열기') + '</a>').join('') + '</div>' : '') +
         '</div>' +
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
@@ -168,7 +204,8 @@
         // ⚙️ 가끔 쓰는 단추는 접어 둔다 (순서·해당 없음·모둠 점수·마감·보관·지우기) — 펼친 상태는 다시 그려도 그대로
         '<details class="b-more noprint" id="bMore"' + (moreOpen ? ' open' : '') + '><summary>⚙️ 보드 관리' + (skipN ? ' · 🙅 ' + skipN + '명' : '') + (b.noScore ? ' · 점수 빠짐' : '') + (b.closed ? ' · 마감' : '') + '</summary><div class="row">' +
         '<span class="ord">순서 <button class="btn sm" id="mvL" title="앞으로">◀</button><button class="btn sm" id="mvR" title="뒤로">▶</button></span>' +
-        '<button class="btn sm" id="skipB" title="이 보드를 안 해도 되는 학생 (도움반·우유 안 먹는 학생 등)">🙅 해당 없음' + (skipN ? ' ' + skipN + '명' : '') + '</button>' +
+        (b.lead ? '<span class="hidden">' : '') + '<button class="btn sm" id="skipB" title="이 보드를 안 해도 되는 학생 (도움반·우유 안 먹는 학생 등)">🙅 해당 없음' + (skipN ? ' ' + skipN + '명' : '') + '</button>' +
+        (b.lead ? '</span>' : '') +
         '<button class="btn sm' + (b.noScore ? ' off' : '') + '" id="scoreB" title="모둠 점수에 넣을지 (체크·MKL 은 그대로)">' + (b.noScore ? '⬜ 모둠 점수 빠짐' : '🏆 모둠 점수') + '</button>' +
         '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
@@ -487,6 +524,7 @@
       '<label class="field"><span>제목</span><input id="bt" maxlength="30" value="' + esc(b.title) + '" placeholder="예) 수학 익힘책 52~53쪽"></label>' +
       '<div class="field"><span>체크 방식</span><div class="seg wide" id="kind"><button data-k="hw">한 번 체크</button><button data-k="notice">항목별 (통신문)</button><button data-k="memo">📢 알림장 (확인 퀴즈)</button></div></div>' +
       '<div class="row" id="optRow"><label class="row small"><input type="checkbox" id="daily"> 📅 매일 새로 체크 (우유·잔반처럼)</label>' +
+        '<label class="row small" id="leadBox"><input type="checkbox" id="lead"' + (b.lead ? ' checked' : '') + '> 👑 모둠장만 제출 (그날 모둠장이 모둠을 대표해서)</label>' +
       '<label class="row small"><input type="checkbox" id="dual"> 👀 선생님 확인도 받아야 인정 (학생 체크 + 선생님 확인)</label></div>' +
       '<div class="field" id="proofBox"><span>증빙 (사진·영상 링크·메모)</span><div class="seg" id="proof"><button data-p="none">없음</button><button data-p="opt">선택</button><button data-p="req">필수</button></div></div>' +
       '<label class="field" id="dateBox"><span>검사 날짜 (이날 모둠 점수에 들어가요)</span><input type="date" id="bd" value="' + esc(b.date) + '"></label>' +
@@ -619,6 +657,7 @@
       m.querySelector('#bmBox').classList.toggle('hidden', memo);
       m.querySelector('#memoBox').classList.toggle('hidden', !memo);
       m.querySelector('#quizBox').classList.toggle('hidden', !memo);
+      m.querySelector('#leadBox').classList.toggle('hidden', !hw || !!st.daily);   // 👑 모둠장 제출은 '한 번 체크' 보드에서만(매일 보드 아님)
       m.querySelector('#schBox').classList.toggle('hidden', !!st.daily);   // 매일 보드는 예약 게시 없음
       syncSch();
       m.querySelector('#optRow').classList.toggle('hidden', !hw);
@@ -664,6 +703,8 @@
       const lk = links.map((x) => ({ n: String(x.n || '').trim().slice(0, 20), u: String(x.u || '').trim() })).filter((x) => x.u);
       if (lk.length) { nb.links = {}; lk.forEach((x, i) => { nb.links['l' + (i + 1)] = { n: x.n || '링크 열기', u: normUrl(x.u) }; }); }
       // 👀 이중 확인: 켠 때(dualAt)부터만 선생님 확인이 필요 — 그 전에 체크한 기록은 그대로 인정(지난 점수가 바뀌지 않게)
+      const lead = st.kind === 'hw' && !daily && m.querySelector('#lead').checked;
+      if (lead) nb.lead = true;   // 👑 그날 모둠장만 제출 — 나머지 모둠원은 T.leadSync 가 '해당 없음'으로 맞춘다
       if (st.kind === 'hw' && st.dual) { nb.dual = true; nb.dualAt = b.dual && b.dualAt ? b.dualAt : Date.now(); nb.dualFrom = b.dual && b.dualFrom ? b.dualFrom : todayStr(); }
       // ⏰ 예약 게시 (모든 보드 — 매일 보드만 빼고)
       let pubAt = 0;
@@ -714,7 +755,9 @@
       const up = { ['boards/' + bid]: nb };
       // 🙅 해당 없는 학생 (교사만 읽는 따로 경로 — 학생은 자기 것만)
       const sk = {}; Object.keys(skipSel).forEach((k) => { if (skipSel[k]) sk[k] = true; });
-      if (Object.keys(sk).length || !isNew) up['skip/' + bid] = Object.keys(sk).length ? sk : null;
+      if (lead) { /* 👑 모둠장 제출 보드의 '해당 없음'은 T.leadSync 가 맞춘다(모둠장만 남김) */ }
+      else if (!isNew && b.lead) up['skip/' + bid] = null;   // 모둠장 제출을 끄면 모두 다시 해야 하는 보드로
+      else if (Object.keys(sk).length || !isNew) up['skip/' + bid] = Object.keys(sk).length ? sk : null;
       if (quizKey) up['quizKey/' + bid] = quizKey;
       // 알림장이던 보드를 다른 방식으로 바꿨을 때만 퀴즈 기록을 지운다
       // (예전엔 이 줄이 아래 '지난 알림장 보관' if 에 붙어 있어서, 알림장을 '수정'하면 방금 고른 정답까지 지워졌음 — 2026-12-10 고침)

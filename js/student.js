@@ -365,6 +365,7 @@
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
       (shut && !off && !b.closed ? '<p class="b-memo">⏰ ' + esc(shut) + '</p>' : '') +
+      (b.lead ? '<p class="b-memo lead-note">👑 <b>모둠장 제출</b> — 오늘은 내가 우리 모둠 모둠장이에요. 모둠을 대표해서 내 주세요!</p>' : '') +
       (b.memo && b.kind !== 'memo' ? '<p class="b-memo">' + esc(b.memo) + '</p>' : '') +
       // 🔗 선생님이 붙인 링크: 누르면 새 탭으로 그 페이지 (쉬는 날·마감이어도 열 수 있음)
       (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener">🔗 ' + esc(x.n || '링크 열기') + ' <span>↗</span></a>').join('') + '</div>' : '');

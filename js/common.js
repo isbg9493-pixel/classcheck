@@ -224,6 +224,27 @@
   /** 결석한 날인가 — 결석이면 그날 모둠 점수 계산(채울 칸·채운 칸)에서 그 학생을 뺀다. 지각·조퇴·결과는 그대로 센다 */
   function absentOn(att, sid, day) { const x = attOf(att, sid, day); return !!x && x.t === 'abs'; }
 
+  /* ---------- 👑 모둠장 (2026-12-13) ---------- */
+  /** 모둠 안 번호 순서(1번, 2번 …): group.ord('s01,s05,…') 가운데 지금 모둠원만, 순서에 없는 모둠원은 출석번호순으로 뒤에 */
+  function groupOrd(g, roster) {
+    const mem = Object.keys((g && g.members) || {}).filter((s) => roster && roster[s] && roster[s].active !== false);
+    const o = String((g && g.ord) || '').split(',').filter((s, i, a) => s && mem.indexOf(s) >= 0 && a.indexOf(s) === i);
+    return o.concat(mem.filter((s) => o.indexOf(s) < 0).sort((a, b) => roster[a].no - roster[b].no));
+  }
+  /** 그 달 1일부터 그날까지 '학교 가는 날'을 센 번호(첫 등교일 = 0). 쉬는 날은 건너뛴다 → 모둠장이 하루씩 돌아가는 기준 */
+  function schoolIdx(day, meta) {
+    let n = 0; const m = { off: (meta || {}).off };
+    for (let d = 1; d <= +day.slice(8); d++) if (!offDay(day.slice(0, 8) + pad2(d), m)) n++;
+    return Math.max(0, n - 1);
+  }
+  /** 그날 모둠장: 모둠 안 번호순으로 등교일마다 한 칸씩 돌아가고, 결석(att)이면 다음 번호. 모두 결석·빈 모둠이면 null */
+  function leaderOf(g, roster, day, meta, att) {
+    const o = groupOrd(g, roster); if (!o.length) return null;
+    const i = schoolIdx(day, meta) % o.length;
+    for (let k = 0; k < o.length; k++) { const s = o[(i + k) % o.length]; if (!att || !absentOn(att, s, day)) return s; }
+    return null;
+  }
+
   /**
    * 학생 한 명의 그날 '모둠 점수' 칸.
    *  - att 를 주면 결석한 날은 {got:0, max:0, abs:true} (점수 계산에서 빠짐)
@@ -402,7 +423,7 @@
     return out;
   }
 
-  const api = { pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

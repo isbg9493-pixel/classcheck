@@ -267,6 +267,7 @@
         if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤
         if (k === 'meta') T.applyNav();   // 🔀 설정에서 정한 메뉴 순서
         if (k === 'portal') { T.portalDenied = false; if (T.mealSync) T.mealSync(); }   // 🍚 급식 자동 채우기(나이스) — 어느 메뉴에 있든 (t-portal.js)
+        if (T.leadSync && /^(boards|months|att|roster|skip|checks|meta)$/.test(k)) T.leadSync();   // 👑 모둠장 제출 보드: 그날 모둠장만 남기기 (t-boards.js)
         if (k === 'boards' && T.memoCleanup) T.memoCleanup();   // 📢 지난·예약 알림장 정리 — 체크보드 메뉴를 안 열어도   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
       }, (e) => {
         // 📚 점수 기록이 막히면 = 보안 규칙이 옛것. 기록만 쉬고 다른 기능은 그대로

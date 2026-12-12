@@ -67,7 +67,25 @@ t('자리 → 모둠 (앞뒤 짝 4명)', () => {
   const pairs = [['a', 'b'], ['c', 'd'], ['e', 'f'], ['g', 'h'], ['i', 'j'], ['k', null]];
   const g = S.seatsToGroups(pairs, 2);
   assert.strictEqual(g.reduce((n, x) => n + x.length, 0), 11);
-  assert.deepStrictEqual(g[0], ['a', 'b', 'e', 'f']);
+  // 👑 모둠 안 번호 순서로 나온다 — 칠판을 볼 때  4 3 / 2 1  (앞줄 a b, 뒷줄 e f → 1번 f · 2번 e · 3번 b · 4번 a)
+  assert.deepStrictEqual(g[0], ['f', 'e', 'b', 'a']);
+});
+t('👑 모둠장: 번호순으로 등교일마다 돌아가고 결석이면 다음 번호', () => {
+  const C = require('../js/common.js');
+  const roster = { s01: { no: 1 }, s02: { no: 2 }, s03: { no: 3 }, s04: { no: 4 }, s05: { no: 5, active: false } };
+  const g = { members: { s01: true, s02: true, s03: true, s04: true, s05: true }, ord: 's03,s01,s09' };
+  assert.deepStrictEqual(C.groupOrd(g, roster), ['s03', 's01', 's02', 's04']);   // 순서에 있는 모둠원 먼저, 나머지는 번호순, 전학·없는 학생은 뺌
+  // 2026-12-01(화) 첫 등교일 = 1번, 12-02 = 2번, 주말(12-05·06)은 건너뛰고 12-07(월) = 5번째 등교일 → 다시 1번
+  assert.strictEqual(C.schoolIdx('2026-12-01', {}), 0);
+  assert.strictEqual(C.schoolIdx('2026-12-07', {}), 4);
+  assert.strictEqual(C.leaderOf(g, roster, '2026-12-01', {}), 's03');
+  assert.strictEqual(C.leaderOf(g, roster, '2026-12-02', {}), 's01');
+  assert.strictEqual(C.leaderOf(g, roster, '2026-12-07', {}), 's03');
+  assert.strictEqual(C.schoolIdx('2026-12-07', { off: '2026-12-04 재량휴업일' }), 3);   // 선생님이 정한 쉬는 날도 건너뜀
+  const att = { '2026-12-02': { s01: { t: 'abs', r: 'sick' }, s02: { t: 'late', r: 'sick' } } };
+  assert.strictEqual(C.leaderOf(g, roster, '2026-12-02', {}, att), 's02');   // 결석이면 다음 번호(지각은 그대로)
+  const all = { '2026-12-02': { s01: { t: 'abs', r: 'sick' }, s02: { t: 'abs', r: 'sick' }, s03: { t: 'abs', r: 'sick' }, s04: { t: 'abs', r: 'sick' } } };
+  assert.strictEqual(C.leaderOf(g, roster, '2026-12-02', {}, all), null);
 });
 
 console.log('② 명단 읽기');

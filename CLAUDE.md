@@ -73,7 +73,7 @@ students/{sid}             {g: 'M'|'F'|''}                                      
 pins/{sid}                 '1234'   교사만 읽기. 학생은 '아직 없을 때만' 한 번 쓸 수 있음(처음 PIN 정하기)
 pinset/{sid}               true     PIN을 정했는지 (학생도 읽음 → 정하기/입력 화면 고르기). pins와 함께 쓰고 함께 지운다
 bind/{uid}                 {s: sid, p: pin}  ← 학생이 씀. 규칙이 '쓴 뒤의' pins/{s}와 같을 때만 허락(newData.parent… — PIN 정하기와 한 번에 쓰려고)
-boards/{bid}               {title, kind:'hw'|'notice'|'memo', items:{i1..i5}, memo, links:{l1..l3:{n: 단추 이름, u: 주소}}(🔗 선생님 링크, 학생 보드에 단추 → 새 탭), noScore(🏆 true 면 모둠 점수에 안 넣음 — 체크·MKL 은 그대로), quiz, pubAt(예약 게시 ms), archOld, date, month, emoji(전), done(후), sound,
+boards/{bid}               {lead(👑 모둠장만 제출), title, kind:'hw'|'notice'|'memo', items:{i1..i5}, memo, links:{l1..l3:{n: 단추 이름, u: 주소}}(🔗 선생님 링크, 학생 보드에 단추 → 새 탭), noScore(🏆 true 면 모둠 점수에 안 넣음 — 체크·MKL 은 그대로), quiz, pubAt(예약 게시 ms), archOld, date, month, emoji(전), done(후), sound,
                             daily, dual(👀 이중 확인), dualFrom('YYYY-MM-DD'), dualAt(ms), proof:'none'|'opt'|'req', type, order(작을수록 앞, 새 보드는 맨 앞), closed, archived, created}
                            date = '검사 날짜' — 이날 점수에 들어간다
 checks/{bid}/{sid}         {d:true} | {i:{i1:true}} + at + by('s'|'t') + t(👀 선생님 확인, 이중 확인 보드)   ← 보통 보드
@@ -81,7 +81,7 @@ days/{bid}/{YYYY-MM-DD}/{sid}  {d, t?, at, by}                                �
 proofs/{bid}/{sid}         {at, img:true?, n:사진 수(1~5)?, url?, memo?, back?(↩️ 선생님이 돌려보낸 까닭 ≤60자 — 교사만 씀, 학생이 다시 내면 사라짐)}  증빙 정보(작음 — 교사 화면이 통째로 듣는다)
 proofImg/{bid}/{sid}       {p1..p5: 'data:image/jpeg…'}  사진 최대 5장(한 장마다 긴 변 1024px로 줄임, 70만 자 이하). 예전 한 장짜리는 글자 하나 — 읽을 때 `imgList()`. 볼 때만 따로 불러온다
                            학생: bind가 유효할 때 '자기 것만' 읽기/쓰기(checks·days·proofs·proofImg), 마감 보드는 쓰기 금지
-months/{달}/groups/{gid}   {name, members:{sid:true}}                           누구나 읽기
+months/{달}/groups/{gid}   {name, members:{sid:true}, ord?: 's03,s01,…'(👑 모둠 안 번호 순서)}                           누구나 읽기
 bonus/{YYYY-MM-DD}/{id}    {g: 모둠 | s: 학생, pts(-10~10), why, at}            교사만 (학생 보너스는 그 학생 모둠에 더함)
 pub/{YYYY-MM-DD}           {at, kind:'day', rows:[{gid,name,members,check,bonusPts,bonus[이유 글],total,rank}]}   누구나 읽기 (교사가 발표할 때만 씀)
 pub/{YYYY-MM}              {at, kind:'month', rows:[…, days]}                    이 달 누적 발표
@@ -200,6 +200,14 @@ pfile/{id}/{f1..f3}         'data:…' 파일 내용(150만 자 이하) — 누�
 - 선생님: 학생 칸 누르기 = 확인 켜기/끄기(`confirmT`, t·at·by 만 update — 학생 d 와 겹쳐도 안 지워짐), 🙋 칸 강조 + [👀 체크한 n명 모두 확인]. MKL 은 '둘 다 됨' 순간 그 기기가 적립(같은 ref·하루 합계 규칙으로 두 번 안 받음).
 - 켜기 전 기록은 그대로 인정: 매일 보드는 날짜 < `dualFrom`, 한 번짜리는 at < `dualAt` → 지난 점수·점수 기록이 안 바뀜.
 - 예전 반: 교사 화면이 열리면 한 번(`meta/seed/dual`) '잔반' 종류·보드에 dual 을 켬. 끄면 다시 안 켬.
+
+### 👑 모둠장만 제출하는 보드 (2026-12-13, 보드 `lead` — '한 번 체크' 과제 보드만, 매일 보드 아님)
+- 편집 창 [👑 모둠장만 제출]. **보드 날짜의 모둠장만** 내면 되고 나머지 모둠원은 `skip`(해당 없음)으로 둔다 → 해당 없음의 길을 그대로 탄다: 모둠장이 아닌 학생 화면·칠판 모드에는 보드가 없고, 모둠 점수는 모둠장 한 칸(냈으면 그 보드 10점), MKL 은 낸 모둠장에게만. 새 경로·규칙 없음.
+- **모둠 안 번호** = `months/{달}/groups/{gid}/ord`('s03,s01,…' 1번부터). 읽을 때 `groupOrd(g, roster)`(common.js): 순서에 있는 지금 모둠원 → 나머지는 출석번호순. 자리(칠판을 바라볼 때) **앞줄 4 3 / 뒷줄 2 1**, 다섯 명이면 5번이 하나 더 — [🧩 자리로 모둠 만들기](`Seating.seatsToGroups` 가 이 순서로 돌려줌)가 저절로 적고, 명단·모둠 카드의 [👑 순서]로 고친다(1번부터 차례로 누르기). 카드에 번호·오늘 모둠장(굵은 테두리).
+- **그날 모둠장** `leaderOf(g, roster, day, meta, att)`: 그 달 **첫 등교일 = 1번**, 등교일마다 한 칸씩(`schoolIdx` — 주말·공휴일·meta.off 는 건너뜀), **결석이면 다음 번호**, 모두 결석이면 없음.
+- `T.leadSync()`(t-boards.js, t-core 가 boards·months·att·roster·skip·checks·meta 가 올 때마다): 날짜가 오늘 이후인 lead 보드의 skip 을 '모둠장만 남게' 맞춘다. 이미 낸 모둠원이 있으면 그 학생이 그대로 모둠장. **날짜가 지난 보드는 건드리지 않는다**(기록 고정). 그 달 모둠이 없으면 보통 보드처럼 두고 보드에 안내. 선생님 화면이 열려 있어야 출결에 따라 바뀐다(저장할 때 한 번은 맞춰 둠).
+- 선생님 보드: 머리에 '👑 모둠장만 제출' + 모둠별 모둠장 이름 줄(`#leadLine`), 다른 모둠원 칸은 '👑 모둠장이 제출', [🙅 해당 없음] 단추는 숨김. 모둠장 제출을 끄면 skip 을 비운다.
+- 한계: 모둠이 없는 학생은 이 보드에서 빠진다. 모둠장이 바뀌기 전에 낸 증빙은 그 학생 것으로 남는다.
 
 ### 🗂️ 2단 탭 (2026-12-08, `boardCat`·`boardGroups` common.js)
 - 윗줄 = 묶음: 체크 종류(`type`)가 같은 보드끼리(종류가 없으면 방식 과제·통신문, 알림장은 알림장끼리). 묶음 순서 = 그 묶음 첫 보드의 순서.

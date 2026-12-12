@@ -191,14 +191,15 @@
    * 자리로 모둠 만들기: 앞뒤로 붙은 두 짝(4명) = 한 모둠
    * @param {Array} pairs 자리 순서대로 (cols개씩 한 줄)
    * @param {number} cols 한 줄에 짝(책상 2개) 몇 개
-   * @returns {Array<string[]>} 모둠별 학생 목록
+   * @returns {Array<string[]>} 모둠별 학생 목록 — 모둠 안 번호(1번, 2번 …) 순서. 작은 모둠이 붙으면 그 학생이 5번
    */
   function seatsToGroups(pairs, cols) {
     cols = Math.max(1, cols | 0);
     const rows = Math.ceil(pairs.length / cols), groups = [];
     for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c++) {
+      // 👑 모둠 안 번호 순서로 담는다(칠판을 바라볼 때  4 3 / 2 1): 뒷줄 오른쪽 1 · 뒷줄 왼쪽 2 · 앞줄 오른쪽 3 · 앞줄 왼쪽 4 — 한 줄뿐이면 그 줄이 1·2
       const m = [];
-      [r, r + 1].forEach((rr) => { const p = pairs[rr * cols + c]; if (p) p.forEach((x) => { if (x) m.push(x); }); });
+      [r + 1, r].forEach((rr) => { const p = pairs[rr * cols + c]; if (p) p.slice().reverse().forEach((x) => { if (x) m.push(x); }); });
       if (m.length) groups.push(m);
     }
     // 1~2명뿐인 모둠은 가장 작은 다른 모둠에 붙인다
