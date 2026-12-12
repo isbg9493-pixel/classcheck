@@ -244,6 +244,14 @@
           BANK.SHOP_ADD.forEach((id, i) => { if (!T.d.bank.shop[id]) up2['bank/shop/' + id] = Object.assign({}, BANK.SHOP[id], { order: n0 + i + 1 }); });
           T.FB.update('', up2).catch(() => { T._shop2 = false; });
         }
+        // 🎲 보드게임 대여(2026-12-13): 반에 있는 게임 3가지를 한 번 넣고, 기본 '보드게임 대여권'에 대여 효과를 붙인다(meta/seed/bg1 — 지우거나 바꾸면 다시 안 함)
+        if ((k === 'bank' || k === 'meta') && T._bankLoaded && T.d.bank && T.d.meta && !(T.d.meta.seed || {}).bg1 && !T._bg1) {
+          T._bg1 = true; const up3 = { 'meta/seed/bg1': true };
+          if (!T.d.bank.games) up3['bank/games'] = BANK.GAMES;
+          const bgi = (T.d.bank.shop || {}).boardgame; if (bgi && !bgi.effect) up3['bank/shop/boardgame/effect'] = 'boardgame';
+          const dji = (T.d.bank.shop || {}).dj; if (dji && !dji.effect) up3['bank/shop/dj/effect'] = 'dj';   // 🎵 DJ권: 살 때 신청곡을 적게
+          T.FB.update('', up3).catch(() => { T._bg1 = false; });
+        }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();

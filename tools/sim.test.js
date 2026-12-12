@@ -170,7 +170,14 @@ function makeDB() {
       if (k[1] === 'orders' && k.length === 4) {
         if (!meOk) return false;
         const old = getAt(p);
-        if (old == null && v && v.state === 'wait') { const it = getAt('bank/shop/' + v.item); return !!it && it.on === true && v.price === it.price; }
+        if (old == null && v && v.state === 'wait') {
+          const it = getAt('bank/shop/' + v.item); if (!(!!it && it.on === true && v.price === it.price)) return false;
+          // 🎲 보드게임 대여권: bg(게임·날짜·함께할 친구) 꼭 — 있는 게임, 친구는 명단에 있고 나는 빼고
+          if (it.effect === 'boardgame' && !v.bg) return false;
+          if (it.effect === 'dj' && !(typeof v.song === 'string' && v.song.length >= 1 && v.song.length <= 60)) return false;   // 🎵 DJ권: 신청곡 꼭
+          if (v.bg) { const b = v.bg, w = Object.keys(b.w || {}); if (!b.g || !getAt('bank/games/' + b.g + '/name') || typeof b.day !== 'string' || b.day.length !== 10 || !w.length || w.some((f) => f === k[2] || b.w[f] !== true || !getAt('roster/' + f)) || Object.keys(b).some((x) => ['g', 'day', 'w'].indexOf(x) < 0)) return false; }
+          return true;
+        }
         return !!old && old.state === 'wait' && v == null;
       }
       return false;
@@ -180,7 +187,7 @@ function makeDB() {
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
-    if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season'].indexOf(k[1]) >= 0) return true;
+    if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
     if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match', 'ncmt'].indexOf(k[1]) >= 0) return true;
@@ -2141,6 +2148,80 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     d.querySelector('.modal #lead').checked = false; click(tw, '.modal #ok'); await tick(250);
     ok(!db.data.boards[lb].lead && sk() === '', '모둠장 제출을 끄면 해당 없음이 풀림');
     await tw.T.FB.update('', { ['boards/' + lb]: null, ['checks/' + lb]: null, ['skip/' + lb]: null }); await tick(80);
+  }
+
+  // ㉟ 🎲 보드게임 대여권 — 살 때 게임·함께할 친구, 산 날만, 대여 기록·정리 확인
+  console.log('㉟ 보드게임 대여');
+  {
+    const d = tw.document, today = tw.todayStr();
+    await tick(150);
+    ok(db.data.bank.games && db.data.bank.games.eagle && db.data.bank.games.roach && db.data.bank.games.smith && db.data.meta.seed.bg1 && db.data.bank.shop.boardgame.effect === 'boardgame', '처음 한 번: 게임 3가지 넣고 대여권에 대여 효과');
+    const UID = 'stuPA', sidX = db.data.bind[UID].s, sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/portal.js', 'js/s-portal.js', 'js/student.js'], db.client(UID)); await tick(300); const others = Object.keys(db.data.roster).filter((x) => x !== sidX && db.data.roster[x].active !== false);
+    const f1 = others[0], f2 = others[1];
+    // 잔액 넉넉히
+    await tw.T.FB.update('', { ['bank/ledger/' + sidX + '/zbg']: { app: 'teacher', amt: 500, why: '시험', at: db.now, day: today, dn: 1 }, ['bank/shop/boardgame/stock']: 0 }); await tick(120);
+    // 규칙: 대여권은 bg 없이 못 삼 · 나를 친구로 못 넣음 · 없는 게임 못 고름
+    const it0 = db.data.bank.shop.boardgame, base = { item: 'boardgame', name: it0.name, price: it0.price, at: db.now, state: 'wait', pk: 'x' };
+    const sc = db.client(UID); let r1 = false, r2 = false, r3 = false;
+    await sc.set('bank/orders/' + sidX + '/zb1', base).catch(() => { r1 = true; });
+    await sc.set('bank/orders/' + sidX + '/zb2', Object.assign({}, base, { bg: { g: 'eagle', day: today, w: { [sidX]: true } } })).catch(() => { r2 = true; });
+    await sc.set('bank/orders/' + sidX + '/zb3', Object.assign({}, base, { bg: { g: 'nope', day: today, w: { [f1]: true } } })).catch(() => { r3 = true; });
+    ok(r1 && r2 && r3, '규칙: 게임·친구 없이·나를 친구로·없는 게임 → 거절');
+    // 학생 화면에서 사기: 게임·친구 고르는 창
+    click(sw, '.tab[data-t="mkl"]'); await tick(120);
+    sw.document.querySelector('[data-buy="boardgame"]').click(); await tick(80);
+    const pk = sw.document.querySelector('.bg-pick');
+    ok(pk && pk.querySelectorAll('[data-g]').length === 3 && /오늘만/.test(pk.textContent) && /정리와 분실 책임/.test(pk.textContent) && !pk.querySelector('[data-w="' + sidX + '"]'), '학생: 게임 3가지·오늘만·책임 안내, 친구 목록에 나는 없음');
+    pk.querySelector('#bgOk').click(); await tick(40);
+    ok(/한 명 이상/.test(pk.querySelector('#bgMsg').textContent), '친구를 안 고르면 신청 안 됨');
+    pk.querySelector('[data-g="roach"]').click(); await tick(20);
+    sw.document.querySelector('.bg-pick [data-w="' + f1 + '"]').click(); sw.document.querySelector('.bg-pick [data-w="' + f2 + '"]').click(); await tick(20);
+    sw.document.querySelector('.bg-pick #bgOk').click(); await tick(200);
+    const od = Object.entries(db.data.bank.orders[sidX] || {}).find(([k, o]) => o.bg && o.state === 'wait');
+    ok(od && od[1].bg.g === 'roach' && od[1].bg.day === today && od[1].bg.w[f1] && od[1].bg.w[f2], '신청에 게임·날짜·함께할 친구가 들어감');
+    ok(/바퀴벌레 포커/.test(sw.document.querySelector('.mkl-led').textContent) && sw.document.querySelector('.mkl-led').textContent.includes(db.data.roster[f1].name), '학생 구매 신청 줄에 게임·친구');
+    // 날짜 지난 신청은 승인 안 됨
+    await sc.set('bank/orders/' + sidX + '/zold', Object.assign({}, base, { bg: { g: 'eagle', day: '2000-01-03', w: { [f1]: true } } })); await tick(120);
+    tw.T.go('bank'); click(tw, '#bseg [data-v="orders"]'); await tick(80);
+    d.querySelector('#p-bank [data-ok="' + sidX + '|zold"]').click(); await confirmAsk(tw); await tick(150);
+    ok(db.data.bank.orders[sidX].zold.state === 'no' && !(db.data.bank.rentals || {}).zold, '날짜 지난 대여 신청 → 승인 대신 반려, 기록 없음');
+    // 오늘 신청 승인 → 대여 기록
+    d.querySelector('#p-bank [data-ok="' + sidX + '|' + od[0] + '"]').click(); await tick(200);
+    const rt = (db.data.bank.rentals || {})[od[0]];
+    ok(rt && rt.sid === sidX && rt.g === 'roach' && rt.day === today && rt.w[f1] && rt.w[f2] && db.data.bank.orders[sidX][od[0]].state === 'ok', '승인하면 대여 기록(누가·무엇을·누구와·언제)');
+    click(tw, '#bseg [data-v="bg"]'); await tick(80);
+    const pg = d.querySelector('#p-bank');
+    ok(pg.querySelector('.bg-tbl') && pg.querySelector('.bg-tbl').textContent.includes(db.data.roster[f2].name) && pg.querySelector('[data-rok="' + od[0] + '"]'), '보드게임 화면: 대여 기록 표 + 정리 확인 단추');
+    pg.querySelector('[data-rbad="' + od[0] + '"]').click(); await tick(40);
+    d.querySelector('.modal #rm').value = '카드 2장 없음'; d.querySelector('.modal #ok').click(); await tick(150);
+    ok(db.data.bank.rentals[od[0]].ret && db.data.bank.rentals[od[0]].ret.ok === false && db.data.bank.rentals[od[0]].ret.memo === '카드 2장 없음', '⚠️ 문제 있음 + 메모 기록');
+    let peek = false; await sc.get('bank/rentals').catch(() => { peek = true; });
+    ok(peek, '학생은 대여 기록을 못 읽음');
+    // 게임 관리: 끄면 학생 창에서 빠짐
+    pg.querySelector('[data-gon="smith"]').click(); await tick(150);
+    click(sw, '.tab[data-t="mkl"]'); await tick(80);
+    const b2 = sw.document.querySelector('[data-buy="boardgame"]'); if (b2 && !b2.disabled) { b2.click(); await tick(60); }
+    const pk2 = sw.document.querySelector('.bg-pick');
+    ok(!pk2 || pk2.querySelectorAll('[data-g]').length === 2, '끈 게임은 학생이 못 고름');
+    if (pk2) pk2.querySelector('#bgNo').click();
+    // 🎵 DJ권: 신청곡을 적어야 신청, 선생님 화면에 곡·[틀었어요]
+    ok(db.data.bank.shop.dj.effect === 'dj', 'DJ권에 신청곡 효과');
+    let nsong = false; await sc.set('bank/orders/' + sidX + '/zd1', { item: 'dj', name: db.data.bank.shop.dj.name, price: db.data.bank.shop.dj.price, at: db.now, state: 'wait', pk: 'x' }).catch(() => { nsong = true; });
+    ok(nsong, '규칙: 신청곡 없이 DJ권 못 삼');
+    click(sw, '.tab[data-t="mkl"]'); await tick(80);
+    sw.document.querySelector('[data-buy="dj"]').click(); await tick(60);
+    sw.document.querySelector('#sgOk').click(); await tick(20);
+    ok(/노래 제목/.test(sw.document.querySelector('#sgMsg').textContent), '빈 신청곡이면 안내');
+    sw.document.querySelector('#sgT').value = '시험 노래 - 시험 가수'; sw.document.querySelector('#sgOk').click(); await tick(200);
+    const dj = Object.entries(db.data.bank.orders[sidX]).find(([k, o]) => o.song === '시험 노래 - 시험 가수');
+    ok(dj && dj[1].state === 'wait', '신청에 신청곡이 들어감');
+    tw.T.go('bank'); click(tw, '#bseg [data-v="orders"]'); await tick(80);
+    ok(d.querySelector('#p-bank').textContent.includes('시험 노래 - 시험 가수'), '선생님 구매 신청에 신청곡');
+    d.querySelector('#p-bank [data-ok="' + sidX + '|' + dj[0] + '"]').click(); await tick(200);
+    ok(d.querySelector('#p-bank .song-list') && d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]'), '승인하면 🎵 신청곡 목록 + 유튜브 찾기·틀었어요');
+    d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]').click(); await tick(150);
+    ok(db.data.bank.orders[sidX][dj[0]].played === true, '✓ 틀었어요 기록');
+    await tw.T.FB.update('', { ['bank/games/smith/on']: true, ['bank/ledger/' + sidX + '/zbg']: null }); await tick(80);
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

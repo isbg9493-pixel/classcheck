@@ -168,9 +168,12 @@
     }, () => {
       // 시즌(bank/season)은 없어도 되는 칸 — 옛 규칙이라 못 읽으면 '시즌 시작 없음'으로 보고 넘어간다
       if (k === 'season') { S.bank.season = {}; S.bankGot.season = true; syncEarn(); return; }
+      if (k === 'games') { S.bank.games = {}; return; }
       S.bankErr = true; if (S.tab === 'mkl') renderAll();
     }));
     bk('apps', 'bank/apps'); bk('shop', 'bank/shop'); bk('sold', 'bank/sold'); bk('goal', 'bank/goal'); bk('season', 'bank/season');
+    // 🎲 반 보드게임 목록 — 못 읽어도(옛 규칙) MKL 은 그대로 (아래 bkErr 에서 넘김)
+    bk('games', 'bank/games');
     bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
     // 🏫 학급 포털(오늘·우리 반·내 기록) — js/s-portal.js. 못 불러와도 체크보드는 그대로
     if (window.SP) SP.start({ FB, S, render: renderAll, bankCtx: () => bankCtx(),
@@ -670,7 +673,8 @@
         '<button class="btn sm' + (can ? ' primary' : '') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>' + (l > 0 ? (bal - pend >= it.price ? '사기' : (it.price - (bal - pend)) + ' MKL 더 모으기') : '품절') + '</button></div>';
     }).join('');
     const myOrders = Object.keys(K.orders || {}).map((k) => Object.assign({ oid: k }, K.orders[k])).sort((a, b) => b.at - a.at).slice(0, 8);
-    const ordHtml = myOrders.map((o) => '<li><span>' + (o.state === 'wait' ? '⏳' : o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(o.name) + '</span><span class="small muted">' + (o.state === 'wait' ? '선생님 확인 기다리는 중' : o.state === 'ok' ? '받았어요' : '돌려받았어요') + '</span>' +
+    const late = (o) => o.bg && o.state === 'wait' && o.bg.day < todayStr();   // 🎲 대여권은 신청한 날만 — 날짜가 지나면 못 씀
+    const ordHtml = myOrders.map((o) => '<li><span>' + (o.state === 'wait' ? '⏳' : o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(o.name) + (o.bg ? bgLine(o.bg) : '') + (o.song ? '<small class="bg-line"> · 🎵 ' + esc(o.song) + (o.played ? ' · 틀었어요!' : '') + '</small>' : '') + '</span><span class="small muted">' + (late(o) ? '⌛ 날짜가 지나서 못 써요 — 취소해 주세요' : o.state === 'wait' ? '선생님 확인 기다리는 중' : o.state === 'ok' ? '받았어요' : '돌려받았어요') + '</span>' +
       (o.state === 'wait' ? '<button class="btn sm ghost" data-cancel="' + o.oid + '">취소</button>' : '') + '<b>' + o.price + '</b></li>').join('');
     const led = BANK.entries(K.ledger).slice(0, 10).map((e) => '<li><span>' + esc(e.why) + '</span><span class="small muted">' + esc((e.day || '').slice(5).replace('-', '/')) + '</span><b class="' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</b></li>').join('');
     const notice = S.bankErr ? '<p class="b-foot">🔐 MKL을 아직 쓸 수 없어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>'
@@ -682,13 +686,81 @@
       '<h3 class="sec">📒 최근 기록</h3>' + (led ? '<ul class="mkl-led">' + led + '</ul>' : '<p class="muted small">체크보드를 다 채우거나 원정·글쓰기를 하면 MKL이 쌓여요!</p>') + '</div>';
     $('view').querySelectorAll('[data-buy]').forEach((x) => (x.onclick = async () => {
       const it = K.shop[x.dataset.buy];
-      if (!(await ask(it.icon + ' ' + it.name + '\n' + it.price + ' MKL로 살까요?\n선생님이 승인하면 MKL이 빠져요.', '사기'))) return;
+      // 🎲 보드게임 대여권: 게임과 함께할 친구를 먼저 고른다 (정리·분실 책임을 함께 지는 기록)
+      const bg = it.effect === 'boardgame' ? await pickBoardgame(it) : null;
+      if (it.effect === 'boardgame' && !bg) return;
+      // 🎵 DJ권: 듣고 싶은 노래를 적는다(제목·가수)
+      const song = it.effect === 'dj' ? await askSong(it) : null;
+      if (it.effect === 'dj' && !song) return;
+      if (!bg && !song && !(await ask(it.icon + ' ' + it.name + '\n' + it.price + ' MKL로 살까요?\n선생님이 승인하면 MKL이 빠져요.', '사기'))) return;
       const o = { item: x.dataset.buy, name: it.name, price: it.price, at: FB.now(), state: 'wait', pk: BANK.periodKey(it.period) };
+      if (bg) o.bg = bg;
+      if (song) o.song = song;
       FB.set('bank/orders/' + S.sid + '/' + BANK.newId(), o).then(() => { SFX.pop(); toast('신청했어요! 선생님이 확인해 주실 거예요.'); }, () => toast('신청하지 못했어요. 가격이 바뀌었거나 판매가 끝났어요.'));
     }));
     $('view').querySelectorAll('[data-cancel]').forEach((x) => (x.onclick = async () => {
       if (!(await ask('구매 신청을 취소할까요?', '취소하기'))) return;
       FB.remove('bank/orders/' + S.sid + '/' + x.dataset.cancel).then(() => toast('취소했어요.'), () => toast('이미 선생님이 처리했어요.'));
     }));
+  }
+
+  /* ---------- 🎵 DJ권 신청곡 (2026-12-13) ---------- */
+  function askSong(it) {
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'modal-bg';
+      d.innerHTML = '<div class="modal small"><h3>' + esc((it.icon || '🎵') + ' ' + it.name) + '</h3>' +
+        '<label class="field"><span>듣고 싶은 노래 (제목 - 가수)</span><input id="sgT" maxlength="60" placeholder="예) 노래 제목 - 가수"></label>' +
+        '<p class="small muted">교실에서 다 같이 들어도 괜찮은 노래로 골라요. 선생님이 확인하고 틀어 주세요.</p><p class="small warn-text" id="sgMsg"></p>' +
+        '<div class="row end"><button class="btn ghost" id="sgNo">취소</button><button class="btn primary" id="sgOk">' + it.price + ' MKL로 신청</button></div></div>';
+      document.body.appendChild(d);
+      const done = (v) => { d.remove(); res(v); };
+      d.querySelector('#sgNo').onclick = () => done(null);
+      d.querySelector('#sgOk').onclick = () => { const v = d.querySelector('#sgT').value.trim(); if (!v) { d.querySelector('#sgMsg').textContent = '노래 제목을 적어 주세요.'; return; } done(v.slice(0, 60)); };
+      setTimeout(() => { try { d.querySelector('#sgT').focus(); } catch (e) {} }, 50);
+    });
+  }
+
+  /* ---------- 🎲 보드게임 대여 (2026-12-13) ---------- */
+  /** 주문에 붙는 한 줄: '· 🦅 독수리 눈치싸움 · 함께: 김가람, 박솔' */
+  function bgLine(bg) {
+    const g = ((S.bank || {}).games || {})[bg.g] || {};
+    const w = Object.keys(bg.w || {}).map((f) => (S.roster[f] || {}).name || '?');
+    return '<small class="bg-line"> · ' + esc((g.icon || '🎲') + ' ' + (g.name || '보드게임')) + (w.length ? ' · 함께: ' + esc(w.join(', ')) : '') + (bg.day !== todayStr() ? ' · ' + esc(bg.day.slice(5).replace('-', '/')) : '') + '</small>';
+  }
+  /** 게임과 함께할 친구 고르기 → {g, w:{sid:true}, day} 또는 null(취소) */
+  function pickBoardgame(it) {
+    return new Promise((res) => {
+      const games = BANK.gameList((S.bank || {}).games).filter((g) => g.on !== false);
+      if (!games.length) { toast('아직 빌릴 수 있는 보드게임이 없어요. 선생님께 여쭤 보세요.'); return res(null); }
+      const mates = Object.keys(S.roster).filter((x) => x !== S.sid && S.roster[x] && S.roster[x].active !== false).sort((a, b) => S.roster[a].no - S.roster[b].no);
+      let g = games[0].id, w = {};
+      const d = document.createElement('div'); d.className = 'modal-bg';
+      d.innerHTML = '<div class="modal bg-pick"><h3>' + esc((it.icon || '🎲') + ' ' + it.name) + '</h3>' +
+        '<p class="bg-rule">📅 <b>오늘만</b> 쓸 수 있어요. 함께한 친구도 <b>정리와 분실 책임</b>을 같이 져요. 누가 무엇을 누구와 했는지 선생님께 기록이 남아요.</p>' +
+        '<h4>1. 어떤 게임을 할까요?</h4><div class="bg-games" id="bgG"></div>' +
+        '<h4>2. 함께할 친구 <small class="muted" id="bgN"></small></h4><div class="bg-mates" id="bgW"></div>' +
+        '<p class="small warn-text" id="bgMsg"></p>' +
+        '<div class="row end"><button class="btn ghost" id="bgNo">취소</button><button class="btn primary" id="bgOk">' + it.price + ' MKL로 신청</button></div></div>';
+      document.body.appendChild(d);
+      const maxOf = () => Math.max(1, ((games.find((x) => x.id === g) || {}).max || 6) - 1);
+      const draw = () => {
+        d.querySelector('#bgG').innerHTML = games.map((x) => '<button type="button" class="bg-game' + (x.id === g ? ' on' : '') + '" data-g="' + x.id + '">' +
+          (x.img ? '<img src="' + x.img + '" alt="">' : '<span class="bg-ico">' + esc(x.icon || '🎲') + '</span>') + '<b>' + esc(x.name) + '</b>' + (x.max ? '<small>' + x.max + '명까지</small>' : '') + '</button>').join('');
+        const n = Object.keys(w).length;
+        d.querySelector('#bgN').textContent = n + '명 골랐어요 (나까지 ' + (n + 1) + '명, 최대 ' + (maxOf() + 1) + '명)';
+        d.querySelector('#bgW').innerHTML = mates.map((x) => '<button type="button" class="bg-mate' + (w[x] ? ' on' : '') + '" data-w="' + x + '"><small>' + S.roster[x].no + '</small> ' + esc(S.roster[x].name) + '</button>').join('');
+        d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { g = b.dataset.g; const ks = Object.keys(w); if (ks.length > maxOf()) ks.slice(maxOf()).forEach((k) => delete w[k]); draw(); }; });
+        d.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => {
+          const k = b.dataset.w; if (w[k]) delete w[k]; else if (Object.keys(w).length >= maxOf()) { d.querySelector('#bgMsg').textContent = '이 게임은 ' + (maxOf() + 1) + '명까지 할 수 있어요.'; return; } else w[k] = true;
+          d.querySelector('#bgMsg').textContent = ''; draw(); }; });
+      };
+      draw();
+      const done = (v) => { d.remove(); res(v); };
+      d.querySelector('#bgNo').onclick = () => done(null);
+      d.querySelector('#bgOk').onclick = () => {
+        if (!Object.keys(w).length) { d.querySelector('#bgMsg').textContent = '함께할 친구를 한 명 이상 골라 주세요.'; return; }
+        done({ g, w: Object.assign({}, w), day: todayStr() });
+      };
+    });
   }
 })();

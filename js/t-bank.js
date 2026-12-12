@@ -29,10 +29,10 @@
         return;
       }
       const waits = waiting();
-      const seg = [['acct', '👛 학생 통장'], ['orders', '🛒 구매 신청' + (waits.length ? ' (' + waits.length + ')' : '')], ['shop', '🏪 상점'], ['apps', '⚖️ 앱 상한'], ['goal', '🎯 목표·시즌']];
+      const seg = [['acct', '👛 학생 통장'], ['orders', '🛒 구매 신청' + (waits.length ? ' (' + waits.length + ')' : '')], ['shop', '🏪 상점'], ['apps', '⚖️ 앱 상한'], ['goal', '🎯 목표·시즌'], ['bg', '🎲 보드게임' + (bgOpen().length ? ' (' + bgOpen().length + ')' : '')]];
       el.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="seg" id="bseg">' + seg.map(([k, n]) => '<button data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div><div id="bbody"></div>';
       el.querySelectorAll('#bseg button').forEach((x) => { x.onclick = () => { tab = x.dataset.v; store.set('btab', tab); T.render(); }; });
-      ({ acct, orders, shop, apps, goal })[tab]($('bbody'));
+      (({ acct, orders, shop, apps, goal, bg: bgPage })[tab] || acct)($('bbody'));
     }
   };
 
@@ -157,13 +157,21 @@
       (w.length ? '<table class="tbl"><thead><tr><th>신청</th><th>이름</th><th>품목</th><th>가격</th><th>잔액 → 승인 뒤</th><th>재고</th><th></th></tr></thead><tbody>' + w.map((o) => {
         const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = usedNow(o.item);
         const stockTxt = it.stock ? (it.stock - used) + '/' + it.stock : '∞';
-        return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + '</td><td class="num">' + o.price + '</td>' +
+        return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + (o.bg ? bgCell(o) : '') + (o.song ? '<div class="small">🎵 <b>' + esc(o.song) + '</b></div>' : '') + '</td><td class="num">' + o.price + '</td>' +
           '<td class="num ' + (bal < o.price ? 'neg' : '') + '">' + bal + ' → ' + (bal - o.price) + '</td><td>' + stockTxt + '</td>' +
           '<td><button class="btn sm primary" data-ok="' + o.sid + '|' + o.oid + '">승인</button> <button class="btn sm ghost" data-no="' + o.sid + '|' + o.oid + '">반려</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="muted">대기 중인 신청이 없어요.</p>') +
       (pk.length ? '<p class="small">🪑 자리선택 우선권: ' + pk.join(', ') + '</p>' : '') + '</div>' +
-      '<div class="card"><h3>최근 처리</h3>' + (done.slice(0, 15).map((o) => '<div class="small">' + (o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + ' · ' + o.price + ' MKL</div>').join('') || '<p class="muted small">아직 없어요.</p>') + '</div>';
+      (function () {   // 🎵 승인한 신청곡 — 틀었으면 [✓ 틀었어요]
+        const songs = done.filter((o) => o.song && o.state === 'ok').slice(0, 15);
+        if (!songs.length) return '';
+        return '<div class="card"><h3>🎵 신청곡</h3><ul class="song-list">' + songs.map((o) => '<li class="' + (o.played ? 'played' : '') + '"><span class="grow"><b>' + esc(o.song) + '</b> <small class="muted">' + esc(T.name(o.sid)) + ' · ' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</small></span>' +
+          '<a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(o.song) + '">🔎 유튜브</a>' +
+          (o.played ? '<span class="chip ok">✓ 틀었어요</span>' : '<button class="btn sm primary" data-pl="' + o.sid + '|' + o.oid + '">✓ 틀었어요</button>') + '</li>').join('') + '</ul></div>';
+      })() +
+      '<div class="card"><h3>최근 처리</h3>' + (done.slice(0, 15).map((o) => '<div class="small">' + (o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + (o.bg ? bgCell(o) : '') + (o.song ? ' · 🎵 ' + esc(o.song) : '') + ' · ' + o.price + ' MKL</div>').join('') || '<p class="muted small">아직 없어요.</p>') + '</div>';
     el.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = () => approve(...x.dataset.ok.split('|'))));
+    el.querySelectorAll('[data-pl]').forEach((x) => (x.onclick = () => { const [sid, oid] = x.dataset.pl.split('|'); T.upd('', { ['bank/orders/' + sid + '/' + oid + '/played']: true }, '틀었어요 ✓').catch(() => {}); }));
     el.querySelectorAll('[data-no]').forEach((x) => (x.onclick = async () => { const [sid, oid] = x.dataset.no.split('|'); await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {}); }));
   }
   async function approve(sid, oid) {
@@ -172,12 +180,83 @@
     const used = usedNow(o.item);   // 지금 기간에 이미 승인한 개수 (장부에서 셈)
     if (bal < o.price && !(await ask(T.name(sid) + ' 잔액이 ' + bal + ' MKL 이라 모자라요(' + o.price + ').\n그래도 승인할까요? 잔액이 마이너스가 돼요.', '그래도 승인', true))) return;
     if (it.stock && used >= it.stock && !(await ask('이번 ' + (it.period === 'week' ? '주' : it.period === 'month' ? '달' : '') + ' 재고(' + it.stock + '개)를 다 썼어요. 그래도 승인할까요?', '그래도 승인', true))) return;
-    const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name, 'shop', oid);
+    // 🎲 보드게임 대여권: 신청한 날만 쓸 수 있다 — 날짜가 지난 신청은 승인하지 않고 반려를 권한다. 같은 게임을 오늘 이미 빌려 가 정리 확인 전이면 한 번 묻는다
+    if (o.bg) {
+      if (o.bg.day !== todayStr()) {
+        if (await ask(T.name(sid) + ' 학생의 ' + o.bg.day + ' 보드게임 대여 신청이에요.\n대여권은 신청한 날만 쓸 수 있어서 승인할 수 없어요. 반려할까요? (MKL 은 빠지지 않아요)', '반려하기')) await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {});
+        return;
+      }
+      const busy = bgOpen().filter((r) => r.g === o.bg.g && r.day === todayStr());
+      if (busy.length && !(await ask(gameName(o.bg.g) + ' 은(는) 오늘 ' + busy.map((r) => T.name(r.sid)).join(', ') + ' 학생이 빌려 가서 아직 정리 확인 전이에요. 그래도 승인할까요?', '그래도 승인'))) return;
+    }
+    const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name + (o.bg ? ' — ' + gameName(o.bg.g) : ''), 'shop', oid);
     const up = { [p]: e, ['bank/orders/' + sid + '/' + oid + '/state']: 'ok', ['bank/sold/' + o.item + '/' + BANK.periodKey(it.period)]: used + 1 };   // 승인하는 지금의 기간에 더함
     // 상점 효과
     if (it.effect === 'groupPoint') up['bonus/' + todayStr() + '/' + BANK.newId()] = { s: sid, pts: 1, why: '🛒 MKL 모둠점수', at: T.FB.now() };
     if (it.effect === 'seatPick') up['bank/perks/' + sid + '/seatPick'] = addMonth(monthKey(), 1);
+    if (o.bg) up['bank/rentals/' + oid] = { sid, g: o.bg.g, gname: gameName(o.bg.g), w: o.bg.w || {}, day: o.bg.day, at: T.FB.now() };   // 🎲 대여 기록(누가·무엇을·누구와) — 정리·분실 책임 확인용
     await T.upd('', up, T.name(sid) + ' · ' + o.name + ' 승인' + (it.effect === 'groupPoint' ? ' (모둠 보너스 +1)' : '')).catch(() => {});
+  }
+
+  /* ---------- 🎲 보드게임 대여 (2026-12-13) ----------
+   * 학생이 대여권을 살 때 게임·함께할 친구를 고르고(bank/orders/…/bg), 선생님이 그날 승인하면 bank/rentals/{주문 id} 에 기록이 남는다.
+   * 정리·분실 책임을 따질 때 '누가 · 무엇을 · 누구와 · 언제' 를 보고, 다 쓰면 [✅ 정리 잘함] / [⚠️ 문제 있음 + 메모]로 확인(ret)한다.
+   */
+  const gameName = (g) => { const x = (B().games || {})[g]; return x ? (x.icon && !x.img ? x.icon + ' ' : '') + x.name : '(지운 게임)'; };
+  const rentals = () => Object.keys(B().rentals || {}).map((k) => Object.assign({ id: k }, B().rentals[k])).sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.at - a.at);
+  function bgOpen() { return rentals().filter((r) => !r.ret); }
+  const withNames = (w) => Object.keys(w || {}).map((f) => T.name(f)).join(', ');
+  function bgCell(o) { return '<div class="small muted">' + esc(gameName(o.bg.g)) + ' · 함께: ' + esc(withNames(o.bg.w) || '없음') + (o.bg.day !== todayStr() ? ' · <b class="neg">' + esc(o.bg.day) + ' 신청(날짜 지남)</b>' : '') + '</div>'; }
+  function bgPage(el) {
+    const games = BANK.gameList(B().games), list = rentals(), today = todayStr();
+    const thumb = (g) => g.img ? '<img class="bg-th" src="' + g.img + '" alt="">' : '<span class="bg-th ico">' + esc(g.icon || '🎲') + '</span>';
+    const retCell = (r) => r.ret ? (r.ret.ok ? '<span class="chip ok">✅ 정리 잘함</span>' : '<span class="chip bad">⚠️ ' + esc(r.ret.memo || '문제 있음') + '</span>') + ' <button class="btn sm ghost" data-rx="' + r.id + '" title="확인 되돌리기">↺</button>'
+      : '<button class="btn sm primary" data-rok="' + r.id + '">✅ 정리 잘함</button> <button class="btn sm" data-rbad="' + r.id + '">⚠️ 문제 있음</button>';
+    el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🎲 보드게임 대여 기록</h2>' + (list.length ? '<button class="btn sm" id="bgCsv">⬇️ CSV</button>' : '') + '</div>' +
+      '<p class="small muted">대여권을 승인하면 기록이 남아요. 다 쓰고 나면 정리 상태를 확인해 주세요 — 빠진 카드·망가짐이 있으면 [⚠️ 문제 있음]에 적어 두면 함께한 친구까지 기록으로 남아요.</p>' +
+      (list.length ? '<div class="tbl-wrap"><table class="tbl bg-tbl"><thead><tr><th>날짜</th><th>빌린 학생</th><th>게임</th><th>함께한 친구</th><th>정리 확인</th></tr></thead><tbody>' +
+        list.slice(0, 80).map((r) => '<tr class="' + (r.day === today ? 'today' : '') + '"><td>' + esc((r.day || '').slice(5).replace('-', '/')) + (r.day === today ? ' <b>오늘</b>' : '') + '</td><td><b>' + esc(T.name(r.sid)) + '</b></td><td>' + esc(r.gname || gameName(r.g)) + '</td><td>' + esc(withNames(r.w) || '-') + '</td><td>' + retCell(r) + '</td></tr>').join('') +
+        '</tbody></table></div>' : '<p class="muted">아직 대여 기록이 없어요.</p>') + '</div>' +
+      '<div class="card"><div class="row"><h2 class="grow">📦 우리 반 보드게임</h2><button class="btn sm primary" id="bgAdd">＋ 게임 추가</button></div>' +
+      '<p class="small muted">학생이 대여권을 살 때 여기 있는 게임 중에서 골라요. <b>📷 사진</b>으로 우리 반 상자를 찍어 두면 학생 화면에 그 사진이 보여요(없으면 그림 글자).</p>' +
+      '<div class="bg-list">' + games.map((g) => '<div class="bg-item' + (g.on === false ? ' off' : '') + '">' + thumb(g) + '<div class="grow"><b>' + esc(g.name) + '</b><div class="small muted">' + (g.max ? g.max + '명까지' : '') + (g.on === false ? ' · 꺼짐(학생이 못 골라요)' : '') + '</div></div>' +
+        '<label class="btn sm">📷 사진<input type="file" accept="image/*" data-gimg="' + g.id + '" hidden></label>' + (g.img ? '<button class="btn sm ghost" data-gnoimg="' + g.id + '">사진 빼기</button>' : '') +
+        '<button class="btn sm" data-ged="' + g.id + '">수정</button><button class="btn sm ghost" data-gon="' + g.id + '">' + (g.on === false ? '켜기' : '끄기') + '</button><button class="btn sm ghost" data-gdel="' + g.id + '">지우기</button></div>').join('') + '</div></div>';
+    const upd = (o, msg) => T.upd('', o, msg).catch(() => {});
+    el.querySelectorAll('[data-rok]').forEach((x) => (x.onclick = () => upd({ ['bank/rentals/' + x.dataset.rok + '/ret']: { ok: true, at: T.FB.now() } }, '정리 확인했어요.')));
+    el.querySelectorAll('[data-rx]').forEach((x) => (x.onclick = () => upd({ ['bank/rentals/' + x.dataset.rx + '/ret']: null }, '확인을 되돌렸어요.')));
+    el.querySelectorAll('[data-rbad]').forEach((x) => (x.onclick = () => {
+      const r = B().rentals[x.dataset.rbad];
+      const m = T.modal('<h3>⚠️ 정리·분실 문제</h3><p class="small">' + esc(T.name(r.sid)) + ' · ' + esc(r.gname || gameName(r.g)) + ' · 함께: ' + esc(withNames(r.w) || '-') + '</p>' +
+        '<label class="field"><span>무슨 문제인가요? (예: 독수리 카드 2장 없음, 상자 찢어짐)</span><input id="rm" maxlength="60"></label>' +
+        '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">기록하기</button></div>');
+      m.querySelector('#ok').onclick = async () => { const v = m.querySelector('#rm').value.trim(); if (!v) return toast('무슨 문제인지 적어 주세요.'); await upd({ ['bank/rentals/' + x.dataset.rbad + '/ret']: { ok: false, memo: v, at: T.FB.now() } }, '기록했어요.'); m.close(); };
+    }));
+    if ($('bgCsv')) $('bgCsv').onclick = () => download('보드게임_대여기록.csv', '﻿날짜,빌린 학생,게임,함께한 친구,정리 확인,메모\n' + list.map((r) => [r.day, T.name(r.sid), r.gname || gameName(r.g), withNames(r.w), r.ret ? (r.ret.ok ? '정리 잘함' : '문제 있음') : '확인 전', r.ret && r.ret.memo || ''].map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv;charset=utf-8');
+    // 게임 관리
+    el.querySelectorAll('[data-gimg]').forEach((x) => (x.onchange = async () => {
+      const f = x.files && x.files[0]; if (!f) return;
+      try { const img = await shrinkImage(f, 360, 0.8); upd({ ['bank/games/' + x.dataset.gimg + '/img']: img }, '사진을 바꿨어요.'); } catch (e) { toast('사진을 열 수 없어요.'); }
+    }));
+    el.querySelectorAll('[data-gnoimg]').forEach((x) => (x.onclick = () => upd({ ['bank/games/' + x.dataset.gnoimg + '/img']: null }, '사진을 뺐어요.')));
+    el.querySelectorAll('[data-gon]').forEach((x) => (x.onclick = () => { const g = B().games[x.dataset.gon]; upd({ ['bank/games/' + x.dataset.gon + '/on']: g.on === false }); }));
+    el.querySelectorAll('[data-gdel]').forEach((x) => (x.onclick = async () => { if (await ask('"' + B().games[x.dataset.gdel].name + '" 을(를) 지울까요?\n지난 대여 기록은 남아요.', '지우기', true)) upd({ ['bank/games/' + x.dataset.gdel]: null }, '지웠어요.'); }));
+    const edit = (id) => {
+      const g = id ? B().games[id] : { icon: '🎲', name: '', max: 4 };
+      const m = T.modal('<h3>🎲 ' + (id ? '게임 수정' : '게임 추가') + '</h3>' +
+        '<label class="field"><span>이름</span><input id="gn" maxlength="20" value="' + esc(g.name || '') + '"></label>' +
+        '<div class="row"><label class="field"><span>그림 글자</span><input id="gi" maxlength="4" value="' + esc(g.icon || '🎲') + '" style="width:5em"></label><label class="field"><span>최대 인원</span><input id="gm" type="number" min="2" max="12" value="' + (g.max || 4) + '" style="width:6em"></label></div>' +
+        '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>');
+      m.querySelector('#ok').onclick = async () => {
+        const name = m.querySelector('#gn').value.trim(); if (!name) return toast('이름을 적어 주세요.');
+        const v = { name, icon: m.querySelector('#gi').value.trim() || '🎲', max: Math.max(2, Math.min(12, Math.round(Number(m.querySelector('#gm').value)) || 4)) };
+        if (id) await upd({ ['bank/games/' + id + '/name']: v.name, ['bank/games/' + id + '/icon']: v.icon, ['bank/games/' + id + '/max']: v.max }, '고쳤어요.');
+        else await upd({ ['bank/games/g' + Date.now().toString(36)]: Object.assign(v, { on: true, order: games.length }) }, '더했어요.');
+        m.close();
+      };
+    };
+    el.querySelectorAll('[data-ged]').forEach((x) => (x.onclick = () => edit(x.dataset.ged)));
+    $('bgAdd').onclick = () => edit(null);
   }
 
   /* ---------- 상점 ---------- */

@@ -272,7 +272,7 @@
           ".read": "(auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false)",
           "$oid": {
             ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && ((!data.exists() && newData.child('state').val() === 'wait') || (data.child('state').val() === 'wait' && !newData.exists()))",
-            ".validate": "newData.hasChildren(['item', 'name', 'price', 'at', 'state', 'pk']) && ((auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (root.child('bank/shop/' + newData.child('item').val() + '/on').val() === true && newData.child('price').val() === root.child('bank/shop/' + newData.child('item').val() + '/price').val()))",
+            ".validate": "newData.hasChildren(['item', 'name', 'price', 'at', 'state', 'pk']) && ((auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (root.child('bank/shop/' + newData.child('item').val() + '/on').val() === true && newData.child('price').val() === root.child('bank/shop/' + newData.child('item').val() + '/price').val() && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'boardgame' || newData.child('bg').exists()) && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'dj' || newData.child('song').exists())))",
             "state": {
               ".validate": "newData.val() === 'wait' || newData.val() === 'ok' || newData.val() === 'no'"
             },
@@ -284,12 +284,35 @@
             },
             "at": {
               ".validate": "newData.isNumber()"
+            },
+            "bg": {
+              ".validate": "newData.hasChildren(['g', 'day', 'w']) && newData.child('g').isString() && root.child('bank/games/' + newData.child('g').val() + '/name').exists() && newData.child('day').isString() && newData.child('day').val().length === 10",
+              "w": {
+                "$f": {
+                  ".validate": "newData.val() === true && $f !== $sid && root.child('roster/' + $f).exists()"
+                }
+              },
+              "$x": {
+                ".validate": "$x === 'g' || $x === 'day' || $x === 'w'"
+              }
+            },
+            "song": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
+            "played": {
+              ".validate": "newData.val() === true && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
             }
           }
         }
       },
       "perks": {
         ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
+      },
+      "games": {
+        ".read": "auth != null",
+        "$g": {
+          ".validate": "$g.matches(/^[a-z0-9_]{1,24}$/) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && (!newData.child('img').exists() || (newData.child('img').isString() && newData.child('img').val().length <= 300000))"
+        }
       }
     },
     "archive": {
