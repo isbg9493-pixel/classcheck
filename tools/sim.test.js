@@ -19,7 +19,8 @@ const { JSDOM } = require('jsdom');
 
 /* 🗓️ 주말에 돌려도 같은 결과가 나오게: 토·일이면 시계를 다음 월요일로 민다(node 와 jsdom 창 모두).
  *  출석부·점수 시험은 '오늘이 학교 가는 날'이라고 보고 쓰여 있어, 토요일에 돌리면 6개가 틀렸다(2026-12-12 새벽에 발견). */
-const CLOCK_SHIFT = (() => { const wd = new Date().getDay(); return (wd === 6 ? 2 : wd === 0 ? 1 : 0) * 86400000; })();
+// + 시계를 늘 '학교 가는 날 오후 1시'로 맞춘다(2026-12-13): 새 알림장은 그 날짜 12:10 예약이 기본이라, 12:10 전에 돌리면 알림장 시험들이 모두 예약으로 저장돼 틀렸다.
+const CLOCK_SHIFT = (() => { const n = new Date(), wd = n.getDay(), t = new Date(n); t.setDate(n.getDate() + (wd === 6 ? 2 : wd === 0 ? 1 : 0)); t.setHours(13, 0, 0, 0); return (t.getTime() - n.getTime()) || 1; })();
 function shiftClock(g) {
   if (!CLOCK_SHIFT || g.Date.__shifted) return;
   const D0 = g.Date;
@@ -108,7 +109,7 @@ function makeDB() {
       if (k[1] === 'jobdone' && k.length === 4) return !!act(k[2]) && /^\d{4}-\d{2}-\d{2}$/.test(k[3]) && (v == null || v === true);
       if (k[1] === 'praise' && k.length === 3) {
         if (getAt(p) != null || !v || !act(v.from)) return false;
-        if (Object.keys(v).some((x) => ['from', 'to', 'text', 'at', 'st', 'anon', 'mkl'].indexOf(x) < 0)) return false;
+        if (Object.keys(v).some((x) => ['from', 'to', 'text', 'at', 'st', 'anon', 'mkl', 'tr'].indexOf(x) < 0)) return false;
         return typeof v.text === 'string' && v.text.length >= 1 && v.text.length <= 200 && (v.st === 'wait' || v.st === 'sent') && typeof v.at === 'number' && !!getAt('roster/' + v.to) && v.to !== v.from && (v.anon == null || v.anon === true);
       }
       // 💌 칭찬 바로 전달: 같은 update 안에서 만든 praise/{pid}(내 이름·받는 사람·같은 글)와 짝이 맞을 때만 남의 편지함에 새 편지를 쓸 수 있다
@@ -753,6 +754,15 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   ok(aiCalls === 1 && /월요일 시간표/.test(aiBody), '붙여 넣으면 자동으로 한 번 만들기 (알림장 글만 보냄)');
   ok(md2.querySelectorAll('.qz-item').length === 3 && md2.querySelector('.qz-item .qq').value === '월요일 1교시는 무엇일까요?', '퀴즈 3문제가 편집 칸에 들어옴');
   ok(md2.querySelector('#bt').value === MD(1) + ' 알림장' && md2.querySelector('#bd').value === YMD(1), '제목·날짜를 알림장 첫머리에서 자동으로');
+  // ⏰ 새 알림장 기본 = 그 날짜(해당일) 12:10 예약 게시. 날짜를 지난 시각 쪽(오늘 — 시험 시계는 오후 1시)으로 바꾸면 예약이 꺼지고, 다시 내일로 바꾸면 켜진다
+  ok(md2.querySelector('#schOn').checked && md2.querySelector('#schAt').value === YMD(1) + 'T12:10', '새 알림장: 예약 게시가 기본으로 켜지고 시각은 그 날짜 12:10');
+  fire(md2.querySelector('#bd'), YMD(0)); md2.querySelector('#bd').dispatchEvent(new tw.Event('change')); 
+  ok(!md2.querySelector('#schOn').checked && md2.querySelector('#schAt').value === YMD(0) + 'T12:10', '그 날짜 12:10 이 이미 지났으면 예약을 끄고 바로 올림');
+  fire(md2.querySelector('#bd'), YMD(1)); md2.querySelector('#bd').dispatchEvent(new tw.Event('change'));
+  ok(md2.querySelector('#schOn').checked, '날짜를 바꾸면 예약 시각도 따라감');
+  md2.querySelector('#schOn').checked = false; md2.querySelector('#schOn').dispatchEvent(new tw.Event('change'));   // 이 시험은 바로 올리기
+  fire(md2.querySelector('#bd'), YMD(1)); md2.querySelector('#bd').dispatchEvent(new tw.Event('change'));
+  ok(!md2.querySelector('#schOn').checked, '선생님이 예약 칸을 직접 만진 뒤에는 건드리지 않음');
   click(tw, '.modal #ok'); await tick(150);
   const mb2 = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === MD(1) + ' 알림장');
   const k2 = db.data.quizKey[mb2] || {}, qz2 = db.data.boards[mb2].quiz;
@@ -1548,6 +1558,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]').click(); await tick(100);
     ok(balA() === a0p + 1 && balB() === b0 + 1 && db.data.portal.praise[pid0].mkl === true && !tw.document.querySelector('#p-portal [data-mk="' + pid0 + '"]') && /MKL 줌/.test(tw.document.querySelector('#p-portal').textContent), '선생님이 [💰 두 사람 +1씩] → 보낸 학생·받은 학생 모두 +1(편지마다 한 번)');
     ok(Object.values(db.data.bank.ledger[B.sid]).some((l) => /칭찬을 받았어요/.test(l.why || '') && l.ref === 'praise:' + pid0 && l.app === 'teacher') && Object.values(db.data.bank.ledger[A.sid]).some((l) => /칭찬을 보냈어요/.test(l.why || '') && l.ref === 'praise:' + pid0), '장부에 보낸 쪽·받은 쪽 까닭이 따로 남음');
+    // ✔ 읽음 처리: MKL 없이 '선생님이 확인함'만 — 편지마다 [💰 MKL 주기]·[✔ 읽음 처리] 두 단추
+    { const P = () => tw.document.querySelector('#p-portal'), a2 = balA(), b2 = balB();
+      ok(P().querySelector('[data-mk="pk2"]') && P().querySelector('[data-tr="pk2"]') && /MKL 주기/.test(P().querySelector('[data-mk="pk2"]').textContent) && /읽음 처리/.test(P().querySelector('[data-tr="pk2"]').textContent) && !P().querySelector('[data-tr="' + pid0 + '"]'), '칭찬마다 [💰 MKL 주기]·[✔ 읽음 처리] (MKL 준 편지에는 없음)');
+      ok(/아직 확인 안 한 칭찬 1통/.test(P().textContent), '아직 확인 안 한 칭찬 수');
+      P().querySelector('[data-tr="pk2"]').click(); await tick(80);
+      ok(db.data.portal.praise.pk2.tr === true && !db.data.portal.praise.pk2.mkl && balA() === a2 && balB() === b2 && !P().querySelector('[data-tr="pk2"]') && P().querySelector('[data-mk="pk2"]') && /모든 칭찬을 확인했어요/.test(P().textContent), '[✔ 읽음 처리] → 확인 표시만(MKL 없음), 나중에 MKL 은 줄 수 있음');
+      let bad = false; await db.client('stuUID1').update('', { 'portal/praise/pk2/tr': null }).catch(() => { bad = true; });
+      ok(bad, '학생은 읽음 표시를 못 바꿈'); }
     tw.document.querySelector('#p-portal [data-px="pk2"]').click(); await confirmAsk(tw); await tick(80);
     ok(!db.data.portal.praise.pk2 && !(db.data.portal.inbox[A.sid] || {}).pk2, '🗑 지우기 → 기록과 받은 학생 편지함에서 함께');
     // 예전 방식으로 기다리던 편지(st wait)도 전달할 수 있다

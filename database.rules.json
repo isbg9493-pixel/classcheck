@@ -405,7 +405,7 @@
           ".write": "auth != null && !data.exists() && newData.exists() && root.child('bind/' + auth.uid + '/s').val() === newData.child('from').val() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + newData.child('from').val()).val() && root.child('roster/' + newData.child('from').val() + '/active').val() !== false",
           ".validate": "newData.hasChildren(['from', 'to', 'text', 'at', 'st']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && (newData.child('st').val() === 'wait' || newData.child('st').val() === 'sent') && newData.child('at').isNumber() && newData.child('to').isString() && root.child('roster/' + newData.child('to').val()).exists() && newData.child('to').val() !== newData.child('from').val() && (!newData.child('anon').exists() || newData.child('anon').val() === true)",
           "$o": {
-            ".validate": "$o.matches(/^(from|to|text|at|st|anon|mkl)$/)"
+            ".validate": "$o.matches(/^(from|to|text|at|st|anon|mkl|tr)$/)"
           }
         }
       },

@@ -268,8 +268,12 @@
     const when = (t) => { const d = new Date(t); return PORTAL.shortDay(PORTAL.ymd(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     const ibOf = (p) => (inbox[p.to] || {})[p.pid];
     const who = (p) => p.old ? (p.fromName === '비밀 친구' ? '비밀 친구(보낸 사람 기록 없음)' : p.fromName || '?') : T.name(p.from);
-    const acts = (p) => '<div class="row">' + (p.old ? '' : (p.mkl ? '<span class="chip ok">💰 MKL 줌</span>' : '<button class="btn sm" data-mk="' + p.pid + '" title="내용을 보고 줄 만하면 — 칭찬을 보낸 학생과 받은 학생 모두에게 MKL +1">💰 두 사람 +1씩</button>')) +
-      '<button class="btn sm ghost" data-px="' + p.pid + '"' + (p.old ? ' data-to="' + p.to + '"' : '') + ' title="' + (p.old ? '받은 학생 편지함에서 지우기' : '기록과 받은 학생 편지함에서 지우기') + '">🗑</button></div>';
+    // 편지마다 두 가지: 💰 MKL 주기(보낸·받은 학생 +1씩) / ✔ 읽음 처리(MKL 없이 '선생님이 확인함'만). 처리한 편지는 딱지로 바뀐다
+    const done = (p) => !!(p.mkl || p.tr);
+    const acts = (p) => '<div class="row pr-acts">' + (p.old ? '' : p.mkl ? '<span class="chip ok">💰 MKL 줌</span>' :
+        '<button class="btn sm' + (p.tr ? ' ghost' : ' primary') + '" data-mk="' + p.pid + '" title="내용을 보고 줄 만하면 — 칭찬을 보낸 학생과 받은 학생 모두에게 MKL +1">💰 MKL 주기</button>' +
+        (p.tr ? '<span class="chip">✔ 읽음</span>' : '<button class="btn sm" data-tr="' + p.pid + '" title="MKL 없이 선생님이 확인했다고만 표시">✔ 읽음 처리</button>')) +
+      '<button class="btn sm ghost" data-px="' + p.pid + '"' + (p.old ? ' data-to="' + p.to + '"' : '') + ' title="' + (p.old ? '받은 학생 편지함에서 지우기' : '기록과 받은 학생 편지함에서 지우기') + '" aria-label="지우기">🗑</button></div>';
     const tags = (p) => (p.old ? ' <span class="chip">예전에 전달한 편지</span>' : '') + (p.anon ? ' <span class="chip warn">🤫 비밀 친구로 보냄</span>' : '');
     const unread = (p) => { const ib = ibOf(p); return !!ib && !ib.seen; };   // 편지함에 있고 아직 안 연 편지
     const unAll = log.filter(unread).length;
@@ -280,6 +284,8 @@
     const letter = (p, i) => '<li class="mb-let' + (unread(p) ? ' unread' : '') + '" style="--i:' + i + '"><div><b>' + esc(who(p)) + '</b>' + tags(p) + ' <small class="muted">' + esc(when(p.at)) + ' · ' + seenTx(p) + '</small><p>' + esc(p.text) + '</p></div>' + acts(p) + '</li>';
     const seg = '<div class="seg" id="prSeg"><button data-v="box" class="' + (prView === 'box' ? 'on' : '') + '">📬 우편함</button><button data-v="tbl" class="' + (prView === 'tbl' ? 'on' : '') + '">📋 명렬표</button><button data-v="log" class="' + (prView === 'log' ? 'on' : '') + '">🕒 최근 순</button></div>';
     const openN = st.filter((s) => prOpen[s.sid] && (box[s.sid] || []).length).length, hasN = st.filter((s) => (box[s.sid] || []).length).length;
+    const todo = log.filter((p) => !p.old && !done(p));
+    const todoBar = todo.length ? '<div class="row between pr-todo"><span class="small"><b>선생님이 아직 확인 안 한 칭찬 ' + todo.length + '통</b> — 편지마다 [💰 MKL 주기]나 [✔ 읽음 처리]를 눌러요.</span><button class="btn sm" id="trAll">✔ 남은 ' + todo.length + '통 모두 읽음 처리</button></div>' : (log.length ? '<p class="small muted pr-todo">모든 칭찬을 확인했어요 ✓</p>' : '');
     let body;
     if (!log.length) body = '<p class="muted small">아직 없어요. 학생은 🏫 우리 반 → 💌 칭찬 우체통에서 하루 3통까지 보낼 수 있어요.</p>';
     else if (prView === 'box') {
@@ -305,7 +311,7 @@
     el.innerHTML =
       (wait.length ? '<h3>전달을 기다리는 칭찬 ' + wait.length + '통 <small class="muted">예전 방식으로 보낸 편지</small></h3><ul class="pv-list">' + wait.map((p) => '<li><div><b>' + esc(T.name(p.from)) + '</b> → <b>' + esc(T.name(p.to)) + '</b>' + (p.anon ? ' <span class="chip">비밀 친구로</span>' : '') + '<p>' + esc(p.text) + '</p></div>' +
         '<div class="row"><button class="btn sm ok" data-ok="' + p.pid + '" data-m="1" title="칭찬을 보낸 학생과 받은 학생에게 MKL +1씩">전달 + 두 사람 💰1</button><button class="btn sm" data-ok="' + p.pid + '">전달만</button><button class="btn sm ghost" data-no="' + p.pid + '">지우기</button></div></li>').join('') + '</ul>' : '') +
-      '<div class="row between pr-head"><h3>오고 간 칭찬 ' + log.length + '통 <small class="muted">학생이 보내면 바로 전해져요 · 선생님만 봐요</small></h3>' + (log.length ? seg : '') + '</div>' + body +
+      '<div class="row between pr-head"><h3>오고 간 칭찬 ' + log.length + '통 <small class="muted">학생이 보내면 바로 전해져요 · 선생님만 봐요</small></h3>' + (log.length ? seg : '') + '</div>' + todoBar + body +
       (st.length && log.length ? '<p class="small"><b>아직 칭찬을 못 받은 학생</b> ' + (none.length ? none.map((s) => esc(s.name)).join(', ') : '없음 🎉') + '</p>' +
         '<p class="small muted">보낸 수: ' + st.filter((s) => gave[s.sid]).sort((a, b) => gave[b.sid] - gave[a.sid]).map((s) => esc(s.name) + ' ' + gave[s.sid]).join(' · ') + '</p>' : '');
     prBurst = false;
@@ -328,6 +334,13 @@
       const p = (D().praise || {})[b.dataset.mk]; if (!p || p.mkl) return; const now = T.FB.now();
       up(praiseMkl(b.dataset.mk, p, now), '💰 ' + T.name(p.from) + ' · ' + T.name(p.to) + ' +1씩');
     }));
+    // ✔ 읽음 처리: MKL 없이 '선생님이 확인함'(praise/{pid}/tr)만 남긴다 — 학생 화면에는 아무것도 안 바뀜
+    el.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => up({ ['portal/praise/' + b.dataset.tr + '/tr']: true }, '✔ 읽음 처리했어요.')));
+    const trAll = el.querySelector('#trAll');
+    if (trAll) trAll.onclick = async () => {
+      if (!(await ask('아직 확인 안 한 칭찬 ' + todo.length + '통을 모두 읽음 처리할까요?\nMKL 은 주지 않아요.', '모두 읽음 처리'))) return;
+      const o = {}; todo.forEach((p) => { o['portal/praise/' + p.pid + '/tr'] = true; }); up(o, '✔ ' + todo.length + '통 읽음 처리했어요.');
+    };
     el.querySelectorAll('[data-px]').forEach((b) => (b.onclick = async () => {
       if (b.dataset.to) {   // 예전에 전달한 편지: 편지함에만 있다
         if (await ask(T.name(b.dataset.to) + ' 학생이 받은 편지를 지울까요?\n받은 학생의 편지함에서 사라져요.', '지우기', true)) up({ ['portal/inbox/' + b.dataset.to + '/' + b.dataset.px]: null }, '지웠어요.');

@@ -443,11 +443,11 @@
   }
   function wireSound(m) { m.querySelector('.snd-play').onclick = () => { SFX.unlock(); SFX.play(m.querySelector('.snd').value); }; }
 
-  /** 예약 기본값: 오늘 12:30 (이미 지났으면 지금부터 1시간 뒤 정각) */
-  function defaultPub() {
-    const d = new Date(); d.setHours(12, 30, 0, 0);
-    if (d.getTime() > Date.now() + 60000) return d.getTime();
-    const n = new Date(Date.now() + 3600000); n.setMinutes(0, 0, 0); return n.getTime();
+  /** 예약 기본값: 알림장 날짜(해당일)의 12:10 — 점심 무렵에 저절로 게시 (2026-12-13, 전에는 오늘 12:30 + 예약은 꺼짐) */
+  const PUB_H = 12, PUB_M = 10;
+  function defaultPub(date) {
+    const d = date ? new Date(date + 'T00:00:00') : new Date(); d.setHours(PUB_H, PUB_M, 0, 0);
+    return d.getTime();
   }
 
   /** 📢 알림장 올리기: 알림장 종류로 새 보드 창을 바로 연다 (내용을 붙여 넣으면 제목·날짜·퀴즈가 자동) */
@@ -499,7 +499,7 @@
         '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
         '<div id="qz"></div><button type="button" class="btn sm ghost" id="addQ">＋ 문제 추가</button>' +
         '<div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
-        '<input type="datetime-local" id="schAt" value="' + localDT(waiting(b) ? b.pubAt : defaultPub()) + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div>' +
+        '<input type="datetime-local" id="schAt" value="' + localDT(waiting(b) ? b.pubAt : defaultPub(b.date)) + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div>' +
         (isNew ? '<label class="row small"><input type="checkbox" id="archOld" checked> 📦 지난 알림장은 보관함으로 (학생 탭이 쌓이지 않게 · 점수는 그대로 · 예약이면 게시될 때)</label>' : '') + '</div>' +
       '<div class="field" id="linkBox"><span>🔗 링크 (선택 · 최대 3개 · 학생 화면에 단추로 보이고, 누르면 그 페이지가 새 탭으로 열려요)</span><div id="links"></div><button type="button" class="btn sm ghost" id="addL">＋ 링크 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
@@ -567,8 +567,20 @@
       if (!md) return;
       const cur = m.querySelector('#bt').value.trim();   // 비었거나 종류 이름('알림장')·예전 자동 제목이면 바꾼다
       if (!cur || cur === '알림장' || /^\d{1,2}월 \d{1,2}일 알림장$/.test(cur)) m.querySelector('#bt').value = md.title;
-      if (isNew) m.querySelector('#bd').value = md.date;
+      if (isNew) { m.querySelector('#bd').value = md.date; syncSch(); }
     };
+    // ⏰ 새 알림장은 예약 게시가 기본: 그 날짜 12:10. 그 시각이 이미 지났으면 예약을 끄고 바로 올린다. 선생님이 예약 칸을 직접 만진 뒤에는 건드리지 않는다
+    let schTouched = !isNew;
+    function syncSch() {
+      if (schTouched) return;
+      const t = defaultPub(m.querySelector('#bd').value || todayStr());
+      m.querySelector('#schAt').value = localDT(t);
+      m.querySelector('#schOn').checked = t > Date.now() + 60000;
+    }
+    m.querySelector('#schOn').addEventListener('change', () => { schTouched = true; });
+    m.querySelector('#schAt').addEventListener('change', () => { schTouched = true; });
+    m.querySelector('#bd').addEventListener('change', syncSch);
+    syncSch();
     const runAi = (quiet) => {
       if (aiBusy) return aiBusy;
       const text = m.querySelector('#bmL').value.trim();
