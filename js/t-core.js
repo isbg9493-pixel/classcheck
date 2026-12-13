@@ -2,7 +2,7 @@
  * 우리반 체크보드 — 교사 화면 뼈대
  *
  *  - 교사 비밀번호 로그인 (처음이면 비밀번호 정하기)
- *  - 데이터 듣기: meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL), att(📋 출석부), skip(🙅 해당 없는 학생) → T.d
+ *  - 데이터 듣기: tasks(🗂️ 내 업무), meta, roster, students, pins, boards, checks, months, pub, seats, bank(MKL), att(📋 출석부), skip(🙅 해당 없는 학생) → T.d
  *  - 위쪽 메뉴(페이지) 전환, 기준 달(T.M) 고르기 — 첫 화면은 🏠 오늘 한눈에(t-home.js). 휴대폰은 메뉴가 아래 5칸(오늘·체크보드·점수·출석·더보기)
  *  - 각 페이지 파일(t-boards.js …)은 T.pages[이름] = { render(el) } 만 만들면 된다.
  *    데이터가 바뀌면 지금 보이는 페이지의 render가 다시 불린다.
@@ -227,7 +227,7 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -284,6 +284,8 @@
         if (k === 'att') { T.d.att = {}; T.attDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
         // 💭 감정 출석이 막히면 = 규칙이 옛것(mood 경로 없음). 출석부는 그대로, 감정만 안 보임
         if (k === 'mood') { T.d.mood = {}; T.moodDenied = true; T.render(); return; }
+        // 🗂️ 내 업무(교사 할 일·일정)가 막히면 = 규칙이 옛것(tasks 경로 없음). 업무 메뉴만 안내
+        if (k === 'tasks') { T.d.tasks = {}; T.workDenied = true; T.render(); return; }
         // 🙅 해당 없는 학생 목록이 막히면 = 규칙이 옛것. 해당 없음 없이 계산(모두 채울 칸에 들어감)
         // 🏫 학급 포털이 막히면 = 규칙이 옛것(portal 경로 없음). 포털만 안내하고 나머지는 그대로
         if (k === 'portal') { T.d.portal = {}; T.portalDenied = true; T.render(); return; }

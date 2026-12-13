@@ -358,7 +358,7 @@
     const m = calM || today().slice(0, 7);
     // 🗓️ 달력 보기: 날짜를 누르면 그날 일정 더하기(일정이 있으면 그날 창에서 고르기). 학생 화면과 같은 그림(PORTAL.calHtml)
     const cal = '<div class="cal-bar"><button class="btn sm" id="calPrev">◀</button><h3>' + PORTAL.monthTitle(m) + '</h3><button class="btn sm" id="calNext">▶</button>' + (m !== today().slice(0, 7) ? '<button class="btn sm ghost" id="calNow">이번 달</button>' : '') + '</div>' +
-      PORTAL.calHtml(m, D().events, { today: today(), off: (d) => offDay(d, { off: (T.d.meta || {}).off }) }) + '<p class="small muted">날짜를 누르면 그날 일정을 더하거나 고쳐요. 빨간 날은 쉬는 날(주말·공휴일·설정의 쉬는 날).</p>';
+      PORTAL.calHtml(m, Object.assign({}, D().events, T.workCal ? T.workCal() : {}), { today: today(), off: (d) => offDay(d, { off: (T.d.meta || {}).off }) }) + '<p class="small muted">날짜를 누르면 그날 일정을 더하거나 고쳐요. 빨간 날은 쉬는 날(주말·공휴일·설정의 쉬는 날). <span class="tk-key">보라색</span>은 🗂️ 내 업무(선생님만 보임).</p>';
     el.innerHTML = '<div class="row between"><div class="seg" id="calSeg"><button data-v="cal" class="' + (calView === 'cal' ? 'on' : '') + '">🗓️ 달력</button><button data-v="list" class="' + (calView === 'list' ? 'on' : '') + '">📋 목록</button></div><div class="row"><button class="btn sm" id="evUp">📥 엑셀로 올리기</button><button class="btn sm primary" id="evAdd">＋ 일정</button></div></div>' +
       (calView === 'cal' ? cal : '') + '<h3 style="margin-top:14px">다가오는 일정</h3>' +
       (next.length ? '<ul class="pv-list">' + next.map(li).join('') + '</ul>' : '<p class="muted small">일정을 넣으면 학생 🏠 오늘 화면 맨 위에 D-day(가까운 3개)로 보여요. 예) 현장체험학습, 수행평가, 방학식</p>') +
@@ -369,11 +369,14 @@
       const mv = (n) => { calM = n == null ? null : PORTAL.addMonth(m, n); T.render(); };
       $('calPrev').onclick = () => mv(-1); $('calNext').onclick = () => mv(1); if ($('calNow')) $('calNow').onclick = () => mv(null);
       el.querySelectorAll('.cal-cell[data-day]').forEach((b) => (b.onclick = () => {
-        const d = b.dataset.day, ev = all.filter((e) => e.date === d);
-        if (!ev.length) { evEdit(null, d); return; }
-        const dm = T.modal('<h3>' + esc(PORTAL.dayLabel(d)) + '</h3><ul class="pv-list">' + ev.map((e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b></div><button class="btn sm ghost" data-de="' + e.eid + '">✏️ 고치기</button></li>').join('') + '</ul>' +
+        const d = b.dataset.day, ev = all.filter((e) => e.date === d), wk = T.workOn ? T.workOn(d) : [];
+        if (!ev.length && !wk.length) { evEdit(null, d); return; }
+        // 🧑‍🏫 선생님 업무(할 일 기한·교사 일정)는 학생 달력에는 없고 여기에만 — 누르면 업무 자세히
+        const dm = T.modal('<h3>' + esc(PORTAL.dayLabel(d)) + '</h3><ul class="pv-list">' + ev.map((e) => '<li><div><b>' + esc((e.icon || '📌') + ' ' + e.title) + '</b></div><button class="btn sm ghost" data-de="' + e.eid + '">✏️ 고치기</button></li>').join('') +
+          wk.map((t) => '<li class="tk"><div><b>' + esc(t.icon + ' ' + t.title) + '</b> <small class="muted">선생님만 · ' + esc(t.sub) + '</small></div><button class="btn sm ghost" data-dw="' + t.id + '">자세히</button></li>').join('') + '</ul>' +
           '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="dayAdd">＋ 이날 일정 더하기</button></div>', 'small');
         dm.querySelectorAll('[data-de]').forEach((x) => (x.onclick = () => { dm.close(); evEdit(x.dataset.de); }));
+        dm.querySelectorAll('[data-dw]').forEach((x) => (x.onclick = () => { dm.close(); T.workOpen(x.dataset.dw); }));
         dm.querySelector('#dayAdd').onclick = () => { dm.close(); evEdit(null, d); };
       }));
     }

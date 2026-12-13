@@ -1,6 +1,7 @@
 /**
  * 우리반 체크보드 — 🏠 홈 (교사 첫 화면. 2026-12-12: 꼭 볼 것만)
  *
+ *   ✅ 오늘 할 일(2026-12-13, t-work.js T.workHome): 출석 다음 가로 칸 — 기한 지남·오늘·이번 주 교사 할 일 + 오늘 교사 일정
  *   ① 오늘 네 가지: 📋 출석(가로로 길게: 오늘 + 이번 주 특이사항만, 없으면 '없음') → 📅 학사일정(가로로 길게) → 🍚 급식 | 🗓️ 오늘 시간표 반반
  *      넓은 화면에서는 아래 줄(급식·시간표)이 남는 높이를 채운다(아이패드에서 아래가 비어 보였음). 누르면 그 화면으로
  *   ② 지금 처리할 일: 규칙 게시·확인 기다리는 체크·구매 신청·채팅방 신청·건의함·새 칭찬·점수 발표 안 함·비밀번호 — **있을 때만** 보인다
@@ -59,7 +60,7 @@
       Object.entries(bank.orders || {}).forEach(([sid, os]) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') waits.push(sid); }));
       const goal = bank.goal && bank.goal.title ? bank.goal : null;
       const noPin = T.d.pinset ? st.filter((s) => !(T.d.pinset || {})[s.sid]) : [];
-      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
 
       // ----- ① 지금 처리할 일: 선생님이 눌러 줘야 하는 것만. 없으면 이 줄이 통째로 안 보인다 -----
       const alerts = [];
@@ -106,9 +107,10 @@
       el.innerHTML =
         '<div class="h-hello"><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
-        '<div class="h-four">' + cAtt + cCal + cMeal + cTt + '</div>' +   // 출석(가로로 길게) → 학사일정(가로로 길게) → 급식 | 시간표 반반
+        '<div class="h-four">' + cAtt + (T.workHome ? T.workHome() : '') + cCal + cMeal + cTt + '</div>' +   // 출석 → ✅ 오늘 할 일(내 업무) → 학사일정(모두 가로로 길게) → 급식 | 시간표 반반
         (alerts.length ? '<h3 class="h-cap">지금 처리할 일</h3><div class="h-alerts">' + alerts.join('') + '</div>' : '');   // 네 가지가 늘 맨 위(처리할 일이 많아도 안 밀리게)
 
+      if (T.workBind) T.workBind(el);   // ✅ 오늘 할 일: 체크(끝냄)·자세히·업무 넣기 (t-work.js)
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
       el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));

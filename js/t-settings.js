@@ -15,10 +15,10 @@
   'use strict';
   // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
   const $ = (id) => { const pg = document.getElementById('p-settings'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'chatmsg', 'pfile'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'tsrc', 'chatmsg', 'pfile'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
   const SIDE = ['chatmsg', 'pfile'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다
-  const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal'].indexOf(k) < 0);
+  const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal', 'tasks', 'tsrc'].indexOf(k) < 0);   // 🗂️ 내 업무는 선생님 것이라 새 학년에도 남김
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
   const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
@@ -38,7 +38,7 @@
       if (el.querySelector('#nm') && el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;   // 입력 중이면 다시 그리지 않는다
       const url = T.studentURL();
       // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
-      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.portalDenied && '🏫 학급 포털', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.portalDenied && '🏫 학급 포털', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
       const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
@@ -86,10 +86,10 @@
             '<div class="row"><button class="btn sm ghost" id="navReset">기본 순서로</button></div></div>';
         })() +
         '</div>' +
-        '<div class="card"><h2>📢 알림장 퀴즈 자동 만들기</h2>' +
+        '<div class="card"><h2>🤖 AI 도우미 <small class="muted">알림장 퀴즈 · 업무 넣기</small></h2>' +
         '<div class="field"><span>Gemini API 키 (선생님 기기에만 쓰여요, 학생은 못 읽어요)</span>' +
         '<div class="row"><input id="gk" type="password" class="grow" autocomplete="off" placeholder="' + (T.hasGemini ? '저장돼 있어요 · 바꾸려면 새 키를 넣어요' : 'Google AI Studio에서 받은 키 (마음 쑥쑥 키 그대로)') + '"><button class="btn sm primary" id="gkOk">저장</button>' + (T.hasGemini ? '<button class="btn sm ghost" id="gkDel">지우기</button>' : '') + '</div>' +
-        '<p class="small muted">키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (마음 쑥쑥에 쓰는 키를 같이 써도 돼요). 알림장 글만 보내요 — 학생 이름은 넣지 마세요.</p></div>' +
+        '<p class="small muted">키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (마음 쑥쑥에 쓰는 키를 같이 써도 돼요). 알림장 글과 📥 업무 넣기로 넣은 글만 보내요(명단의 학생 이름은 ○○로 가려서). 무료 키는 보낸 글이 구글 서비스 개선에 쓰일 수 있어요 — 민감한 내용은 빼고 넣어 주세요.</p></div>' +
         '</div>' +
         '<div class="card"><h2>🔐 관리</h2>' +
         '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +

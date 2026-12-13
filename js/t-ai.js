@@ -33,13 +33,14 @@ ${text}`;
     return String(k || '').trim();
   }
 
-  async function callGemini(key, prompt) {
+  /** parts = 글 뒤에 붙일 것(사진·PDF: {inline_data:{mime_type, data}}), opt.temp = 온도 */
+  async function callGemini(key, prompt, parts, opt) {
     let last = null;
     for (const m of MODELS) {
       try {
         const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }].concat(parts || []) }], generationConfig: { responseMimeType: 'application/json', temperature: (opt && opt.temp != null) ? opt.temp : 0.4 } })
         });
         const out = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -103,5 +104,5 @@ ${text}`;
     } catch (e) { return '인터넷 연결을 확인해 주세요'; }
   }
 
-  T.ai = { quizFromMemo, memoDate, getKey, testKey, OX };
+  T.ai = { quizFromMemo, memoDate, getKey, testKey, callGemini, OX };
 })();

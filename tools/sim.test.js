@@ -277,7 +277,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-menu.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1243,7 +1243,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.go('home'); await tick(120);
     const H = tw.document.getElementById('p-home'), D2 = tw.document;
     // 🏠 홈(2026-12-12): 처리할 일(있을 때만) + 오늘 네 가지 — 출석 · 시간표 · 급식 · 학사일정
-    ok(H.querySelectorAll('.h-four .h-card').length === 4 && /출석/.test(H.querySelector('.h-att').textContent) && /현장체험학습/.test(H.querySelector('.h-evs').textContent) && /D-2/.test(H.querySelector('.h-evs').textContent), '홈: 출석·시간표·급식·학사일정 네 칸 (일정은 D-day 와 함께)');
+    ok(H.querySelectorAll('.h-four .h-card').length === 5 && H.querySelector('.h-four #hWork') && /출석/.test(H.querySelector('.h-att').textContent) && /현장체험학습/.test(H.querySelector('.h-evs').textContent) && /D-2/.test(H.querySelector('.h-evs').textContent), '홈: 출석·✅ 오늘 할 일·시간표·급식·학사일정 (일정은 D-day 와 함께)');
     ok(/이번 주 특이사항/.test(H.querySelector('.h-att').textContent) && (H.querySelector('#hWeekNone') || H.querySelectorAll('.h-week .h-wd').length === 5), '출석 칸: 이번 주 특이사항(없으면 "없음", 있으면 월~금)');
     const offNow = tw.offDay(tw.todayStr(), db.data.meta || {});
     ok(offNow || (H.querySelectorAll('.h-tt li').length === 4 && H.querySelector('.h-tt li.none') && /미역국/.test(H.querySelector('.h-meal').textContent)), '오늘 시간표(빈 교시 표시)·급식이 보임');
@@ -1251,7 +1251,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     H.querySelector('.h-att').click(); await tick(60);
     ok(tw.T.page === 'att', '출석 칸 → 출석부');
     // 🧭 메뉴(2026-12-12): 위 = 홈 + 묶음 5개. 묶음을 누르면 둘째 줄에 하위 메뉴가 뜨고 첫 메뉴가 바로 열린다
-    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 3, '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일]에 불 + 하위 메뉴(체크보드·모둠 점수·출석부)');
+    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 4 && D2.querySelector('#subnav [data-sk="work"]'), '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일]에 불 + 하위 메뉴(체크보드·모둠 점수·출석부·내 업무)');
     D2.querySelector('#subnav [data-sk="score"]').click(); await tick(60);
     ok(tw.T.page === 'score' && D2.querySelector('#subnav [data-sk="score"].on'), '하위 메뉴에서 옆 메뉴로');
     tw.T.go('home'); await tick(60);
@@ -2262,6 +2262,83 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const hm = tw.document.getElementById('hMood');
     ok(hm && /감정 출석 1/.test(hm.textContent) && /속상함/.test(hm.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기');
     await tw.T.FB.set('mood', null); await tick(60);
+  }
+
+  // ㊱ 🗂️ 내 업무: 📥 업무 넣기(가짜 Gemini) → 이름·전화번호 가리기 → 미리보기(학생 일정은 꺼 둠) → 저장 → 홈 오늘 할 일·달력 보라색·끝냄·이미 있음·학생 못 읽음
+  console.log('㊱ 내 업무(교사 할 일·일정)');
+  {
+    const PT = tw.PORTAL, d0 = today, dLate = PT.addDays(d0, -1), dSoon = PT.addDays(d0, 3);
+    const nm = Object.values(db.data.roster).find((r) => r && r.name && r.name.length >= 2).name;
+    await tw.T.save('tsecret/gemini', 'AIzaTESTKEY_0123456789abcdefghij'); await tick(40);
+    let body = '', calls = 0;
+    const AI = [{ kind: 'task', title: '교과 세특 입력', date: dLate, time: '16:30', what: '2학기 교과 세특', how: '업무관리 메신저', to: '교무부' },
+      { kind: 'task', title: '방과후 수요조사 회신', date: dSoon, what: '수요조사서', how: '에듀파인 공문', to: '방과후 담당' },
+      { kind: 'ev', title: '교직원 회의', date: d0, time: '15:00', place: '도서실' },
+      { kind: 'stu', title: '겨울방학식', date: dSoon }];
+    tw.fetch = async (url, opt) => { calls++; body = String(opt && opt.body || ''); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: AI }) }] } }] }) }; };
+    tw.T.go('work'); await tick(80);
+    ok(/내 업무/.test(tw.document.getElementById('p-work').textContent) && tw.document.querySelector('#p-work #wkImp'), '🗂️ 내 업무 화면 · 📥 업무 넣기 단추');
+    const mk = tw.T.workMask(nm + ' 어머니 010-1234-5678 상담');
+    ok(mk.text.indexOf(nm) < 0 && /○○/.test(mk.text) && /0\*\*-\*\*\*\*-\*\*\*\*/.test(mk.text) && mk.n === 2, '가리기: 학생 이름 → ○○ · 전화번호 가림');
+    tw.T.workImport(); await tick(30);
+    let md = tw.document.querySelector('.modal');
+    fire(md.querySelector('#wiTa'), '[교무부] ' + nm + ' 관련 상담 기록 포함. 교과 세특 입력 마감, 회의 15시 도서실, 방학식 안내 010-9876-5432');
+    md.querySelector('#wiAi').click(); await tick(300);
+    ok(calls === 1 && body.indexOf(nm) < 0 && /○○/.test(body) && body.indexOf('9876-5432') < 0, 'AI 로 보낸 글에 학생 이름·전화번호가 없음');
+    const its = md.querySelectorAll('.wk-it');
+    ok(its.length === 4 && its[3].classList.contains('off') && !its[0].classList.contains('off'), '미리보기 4개 · 학생 일정은 기본으로 꺼 둠');
+    const c3 = md.querySelector('.wk-it:nth-child(4) [data-f="on"]'); c3.checked = true; c3.dispatchEvent(new tw.Event('change')); await tick(20);
+    md = tw.document.querySelector('.modal');
+    ok(/고른 4개 저장/.test(md.querySelector('#wiSave').textContent), '학생 일정을 고르면 저장 4개');
+    const evN0 = Object.keys((db.data.portal || {}).events || {}).length;
+    md.querySelector('#wiSave').click(); await tick(200);
+    const TK = db.data.tasks || {}, L = Object.values(TK);
+    ok(L.length === 3 && L.some((t) => t.k === 'ev' && t.place === '도서실' && t.time === '15:00') && L.some((t) => t.k === 'task' && t.to === '교무부' && t.how === '업무관리 메신저' && t.date === dLate), '업무 3개 저장(제출처·방법·기한·장소)');
+    ok(Object.keys(db.data.portal.events || {}).length === evN0 + 1 && Object.values(db.data.portal.events).some((e) => e.title === '겨울방학식'), '학생 일정은 학급 달력(portal/events)으로');
+    const src = Object.values(db.data.tsrc || {})[0];
+    ok(src && src.text.indexOf(nm) >= 0 && L.every((t) => t.src), '원문은 가리기 전 글로 선생님만 보는 곳(tsrc)에');
+    let r1 = false, r2 = false, w1 = false;
+    await db.client('stuUID1').get('tasks').catch(() => { r1 = true; });
+    await db.client('stuUID1').get('tsrc').catch(() => { r2 = true; });
+    await db.client('stuUID1').set('tasks/zz', { k: 'task', title: 'x', at: 1 }).catch(() => { w1 = true; });
+    ok(r1 && r2 && w1, '학생은 업무·원문을 못 읽고 못 씀');
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules;
+    ok(R.tasks && /hosts/.test(R.tasks['.read']) && /task\|ev/.test(R.tasks.$id['.validate']) && R.tsrc && /hosts/.test(R.tsrc['.read']), '규칙: tasks·tsrc 는 선생님만');
+    tw.T.go('home'); await tick(100);
+    const hw = tw.document.getElementById('hWork');
+    ok(hw && /교과 세특 입력/.test(hw.textContent) && /교직원 회의/.test(hw.textContent) && /기한 지남 1/.test(hw.textContent) && /1일 지남/.test(hw.textContent), '🏠 홈 오늘 할 일: 기한 지남·오늘 일정·이번 주');
+    const lateId = Object.keys(TK).find((k) => TK[k].title === '교과 세특 입력');
+    ok(tw.T.menuGroups().find((g) => g.g === 'daily').items.find((x) => x.k === 'work').nb === 1, '메뉴 빨간 숫자 = 기한 지남 + 오늘까지');
+    const cb = hw.querySelector('[data-wdone="' + lateId + '"]'); cb.checked = true; cb.dispatchEvent(new tw.Event('change')); await tick(150);
+    ok(db.data.tasks[lateId].done > 0 && !/교과 세특 입력/.test(tw.document.getElementById('hWork').textContent), '홈에서 체크 → 끝낸 일(칸에서 빠짐)');
+    tw.T.portalOpen('cal'); await tick(100);
+    const tk = Array.from(tw.document.querySelectorAll('#p-portal .cal-cell em.tk')).map((e) => e.textContent).join('|');
+    ok(/교직원 회의/.test(tk) && !/교과 세특/.test(tk), '📅 달력에 업무가 보라색(끝낸 일은 빠짐)');
+    tw.T.workOpen(lateId); await tick(30);
+    md = tw.document.querySelector('.modal');
+    ok(/교무부/.test(md.textContent) && /업무관리 메신저/.test(md.textContent) && /제출처/.test(md.textContent), '자세히: 제출 내용·방법·제출처');
+    const sd = md.querySelector('#wkSrc'); sd.open = true; sd.dispatchEvent(new tw.Event('toggle')); await tick(80);
+    ok(sd.querySelector('pre').textContent.indexOf(nm) >= 0, '📄 원문 보기');
+    md.querySelector('#wdD').click(); await tick(120);
+    ok(!db.data.tasks[lateId].done, '↩️ 다시 할 일로');
+    tw.T.workImport(); await tick(30);
+    md = tw.document.querySelector('.modal'); fire(md.querySelector('#wiTa'), '같은 쪽지'); md.querySelector('#wiAi').click(); await tick(300);
+    md = tw.document.querySelector('.modal');
+    ok(md.querySelectorAll('.wk-it.off').length === 4 && /이미 있음/.test(md.textContent) && md.querySelector('#wiSave').disabled, '같은 쪽지를 또 넣으면 모두 이미 있음(꺼 둠)');
+    click(tw, '.modal [data-close]'); await tick(20);
+    tw.T.workEdit(null, 'ev'); await tick(20);
+    md = tw.document.querySelector('.modal'); fire(md.querySelector('#we_title'), '학년 협의회'); md.querySelector('#weS').click(); await tick(80);
+    ok(Object.keys(db.data.tasks).length === 3, '교사 일정은 날짜 없이 저장 안 됨');
+    fire(md.querySelector('#we_date'), dSoon); md.querySelector('#weS').click(); await tick(120);
+    ok(Object.values(db.data.tasks).some((t) => t.title === '학년 협의회' && t.k === 'ev' && t.date === dSoon), '＋ 직접 넣기(교사 일정)');
+    tw.T.go('work'); await tick(60);
+    tw.document.querySelector('#p-work #wkSeg [data-v="ev"]').click(); await tick(60);
+    ok(/학년 협의회/.test(tw.document.getElementById('p-work').textContent) && /교직원 회의/.test(tw.document.getElementById('p-work').textContent), '🧑‍🏫 교사 일정 보기');
+    tw.document.querySelector('#p-work #wkSeg [data-v="task"]').click(); await tick(40);
+    tw.document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
+    await tw.T.FB.update('', { tasks: null, tsrc: null }); await tick(40);
+    const ev2 = Object.entries(db.data.portal.events || {}).find(([k, e]) => e.title === '겨울방학식'); if (ev2) await tw.T.FB.set('portal/events/' + ev2[0], null);
+    await tick(40);
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

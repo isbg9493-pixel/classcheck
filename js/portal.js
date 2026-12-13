@@ -120,7 +120,7 @@
       const ev = by[d] || [], off = opt.off ? opt.off(d) : null;
       const cls = 'cal-cell' + (d === opt.today ? ' today' : '') + (d === opt.sel ? ' sel' : '') + (d < (opt.today || '') ? ' past' : '') + (i === 0 || (off && i !== 6) ? ' sun' : i === 6 ? ' sat' : '') + (ev.length ? ' has' : '');
       return '<button type="button" class="' + cls + '" data-day="' + d + '"' + (off && i > 0 && i < 6 ? ' title="' + escH(off) + '"' : '') + '><b>' + Number(d.slice(8)) + '</b>' +
-        ev.slice(0, 2).map((e) => '<em>' + escH((e.icon || '📌') + ' ' + e.title) + '</em>').join('') + (ev.length > 2 ? '<em class="more">+' + (ev.length - 2) + '</em>' : '') + '</button>';
+        ev.slice(0, 2).map((e) => '<em' + (e.tk ? ' class="tk"' : '') + '>' + escH((e.icon || '📌') + ' ' + e.title) + '</em>').join('') + (ev.length > 2 ? '<em class="more">+' + (ev.length - 2) + '</em>' : '') + '</button>';
     }).join('')).join('');
     return '<div class="cal"><div class="cal-head">' + head + '</div><div class="cal-grid">' + body + '</div></div>';
   }
