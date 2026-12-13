@@ -176,7 +176,7 @@
     bk('games', 'bank/games');
     bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
     // 🏫 학급 포털(오늘·우리 반·내 기록) — js/s-portal.js. 못 불러와도 체크보드는 그대로
-    if (window.SP) SP.start({ FB, S, render: renderAll, bankCtx: () => bankCtx(),
+    if (window.SP) SP.start({ FB, S, render: renderAll, badges: clsBadge, bankCtx: () => bankCtx(),
       go: (t) => { S.tab = t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); },
       boards: () => visibleBoards().map((b) => ({ b, done: isDone(b), icon: iconOf(b, isDone(b)) })) });
   }
@@ -224,6 +224,17 @@
   }
   const isDone = (b) => { const c = cellScore(b, S.mine[b.bid], b.daily ? S.today : null); return c.max > 0 && c.got === c.max; };
 
+  /** 🏫 우리 반 새 소식 숫자만 고치기 (위 탭 줄 + 폰 아래 메뉴) — 보고 있는 보드 화면은 다시 그리지 않는다 */
+  function clsBadge() {
+    const n = window.SP && SP.badge ? SP.badge() : 0;
+    [document.querySelector('#tabs .tab[data-t="cls"]'), document.querySelector('#bnav [data-n="cls"]')].forEach((el) => {
+      if (!el) return;
+      let c = el.querySelector('.cnt');
+      if (!n) { if (c) c.remove(); return; }
+      if (!c) { c = document.createElement('span'); c.className = 'cnt left'; el.appendChild(c); }
+      c.textContent = n;
+    });
+  }
   function renderAll() {
     if (!S.sid || !$('tabs') || S.boards === null) return;   // 보드를 아직 못 받았으면 기다린다
     if (document.querySelector('.modal-bg')) return;          // 증빙 창을 쓰는 중이면 다시 그리지 않는다

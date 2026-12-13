@@ -21,14 +21,21 @@
   function start(ctx) {
     C = ctx; P.err = false;
     const S = C.S;
-    const on = (k, p, mine) => S.offs.push(C.FB.on(p, (v) => { P[k] = v || {}; if (TABS[S.tab]) C.render(); },
-      () => { if (!mine) { P.err = true; if (TABS[S.tab]) C.render(); } }));
+    const on = (k, p, mine) => S.offs.push(C.FB.on(p, (v) => { P[k] = v || {}; refresh(); },
+      () => { if (!mine) { P.err = true; refresh(); } }));
     on('tt', 'portal/tt'); on('meal', 'portal/meal'); on('events', 'portal/events'); on('jobs', 'portal/jobs'); on('votes', 'portal/votes');
     // 📌 게시판 · 🤝 짝 매칭(내 낱말만) · 💬 채팅(내 방 목록) — 규칙이 옛것이어도 다른 화면은 그대로(mine=1: 오류 안내 안 띄움)
     P.rooms = {}; P.roomOff = {};
     on('notice', 'portal/notice', 1); on('ncmt', 'portal/ncmt', 1); on('match', 'portal/match', 1); on('matchw', 'portal/matchw/' + S.sid, 1);
-    S.offs.push(C.FB.on('portal/chatIdx/' + S.sid, (v) => { P.chatIdx = v || {}; syncRooms(); if (TABS[S.tab]) C.render(); }, () => {}));
+    S.offs.push(C.FB.on('portal/chatIdx/' + S.sid, (v) => { P.chatIdx = v || {}; syncRooms(); refresh(); }, () => {}));
     on('jobdone', 'portal/jobdone/' + S.sid, 1); on('inbox', 'portal/inbox/' + S.sid, 1); on('suggest', 'portal/suggest/' + S.sid, 1); on('cast', 'portal/cast/' + S.sid, 1);
+  }
+
+  /** 새 소식이 왔을 때: 포털 탭(오늘·우리 반·내 기록)을 보고 있으면 다시 그리고, 다른 탭(체크보드 등)을 보고 있으면
+   *  그 화면은 건드리지 않고 🏫 우리 반 숫자만 고친다 (2026-12-13 — 전에는 체크보드를 보는 동안 새 공지 숫자가 안 떴다) */
+  function refresh() {
+    if (TABS[C.S.tab]) C.render();
+    else if (C.badges) C.badges();
   }
 
   /* ---------- 작은 도구 ---------- */
@@ -350,7 +357,7 @@
     Object.keys(P.roomOff).forEach((rid) => { if (!P.chatIdx[rid]) { P.roomOff[rid](); delete P.roomOff[rid]; delete P.rooms[rid]; } });
     Object.keys(P.chatIdx).forEach((rid) => {
       if (P.roomOff[rid]) return;
-      const off = C.FB.on('portal/chat/' + rid, (v) => { if (v) P.rooms[rid] = v; else delete P.rooms[rid]; if (TABS[C.S.tab]) C.render(); }, () => { delete P.rooms[rid]; });
+      const off = C.FB.on('portal/chat/' + rid, (v) => { if (v) P.rooms[rid] = v; else delete P.rooms[rid]; refresh(); }, () => { delete P.rooms[rid]; });
       P.roomOff[rid] = off; C.S.offs.push(off);
     });
   }

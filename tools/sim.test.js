@@ -1803,6 +1803,13 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       tw.T.portalOpen('notice'); await tick(100);
       const NT = () => db.data.portal.notice || {};
       const putFiles = async (files) => { const inp = td.querySelector('.modal-bg #nF'); Object.defineProperty(inp, 'files', { value: files, configurable: true }); inp.dispatchEvent(new tw.Event('change')); await tick(150); };
+      // 학생은 체크보드 탭을 보고 있는 중 (새 공지가 와도 숫자가 떠야 함 — 2026-12-13)
+      const bt0 = pb.document.querySelector('#tabs .tab.bt[data-t]') || pb.document.querySelector('#tabs .tab.bt');
+      if (bt0) { bt0.click(); await tick(80); }
+      const onBoardTab = !!pb.document.querySelector('#tabs .tab.bt.on');
+      const clsCnt = () => { const c = pb.document.querySelector('#tabs .tab[data-t="cls"] .cnt'); return c ? Number(c.textContent) : 0; };
+      const cnt0 = clsCnt();
+      const mark0 = pb.document.getElementById('view') || pb.document.querySelector('main'); if (mark0) mark0.dataset.simMark = '1';
       q('#nAdd').click(); await tick(40);
       td.querySelector('.modal-bg #nT').value = '현장체험학습 안내'; td.querySelector('.modal-bg #nX').value = '도시락과 물을 챙겨요.';
       td.querySelector('.modal-bg .nLn').value = '신청서'; td.querySelector('.modal-bg .nLu').value = 'forms.gle/abc';
@@ -1813,6 +1820,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(N0 && N0.title === '현장체험학습 안내' && N0.pin === true && N0.links.l1.u === 'https://forms.gle/abc' && N0.files.f1.n === '안내문.txt' && /^data:text\/plain/.test(db.data.pfile[nid].f1) && !td.querySelector('.modal-bg'), '글 올리기: 제목·내용·링크(주소 다듬기)·파일·고정');
       q('#nAdd').click(); await tick(40); td.querySelector('.modal-bg #nT').value = '나쁜 링크'; td.querySelector('.modal-bg .nLu').value = 'javascript:alert(1)'; td.querySelector('.modal-bg #nS').click(); await tick(80);
       ok(Object.keys(NT()).length === 1 && !!td.querySelector('.modal-bg'), '이상한 주소는 저장 안 됨'); closeM(tw); await tick(40);
+      ok(onBoardTab && clsCnt() === cnt0 + 1 && !!pb.document.querySelector('#tabs .tab.bt.on') && (!mark0 || mark0.dataset.simMark === '1'), '체크보드를 보는 중에 새 공지 → 🏫 우리 반 숫자 +1 (보드 화면은 그대로)');
       click(pb, '.tab[data-t="home"]'); await tick(80);
       ok(/새 공지: 현장체험학습 안내/.test(txt(pb)), '학생 🏠 오늘: 새 공지 알림');
       await sSec(pb, 'notice');
