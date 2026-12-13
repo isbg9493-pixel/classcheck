@@ -44,7 +44,7 @@
     const rooms = Object.values(p.chat || {}), votes = Object.values(p.votes || {}).filter((v) => v && v.open === true).length;
     const evs = Object.values(p.events || {}).filter((e) => e && e.date >= day).length;
     const th = meta.thub || {}, hc = (meta.hub || {}).code;
-    const ext = [['writing', '✍️', '마음 쑥쑥 글쓰기', '../mindwriting/?teacher=1'], ['bell', '🔔', '골든벨 진행', '../goldenbell/host.html'], ['island', '🏝️', '몽몽 카드섬 현황판', '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '')], ['team', '🎉', '와글와글 팀게임 진행', '../teamgamewagle/host.html']]
+    const ext = [['writing', '✍️', '마음 쑥쑥 글쓰기', '../maeumwriting/?teacher=1'], ['bell', '🔔', '골든벨 진행', '../goldenbell/host.html'], ['island', '🏝️', '몽몽 카드섬 현황판', '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '')], ['team', '🎉', '와글와글 팀게임 진행', '../teamgamewagle/host.html']]
       .filter((a) => th[a[0]] !== false).map((a) => ({ k: 'x-' + a[0], i: a[1], n: a[2], href: a[3], st: '새 탭으로 열려요' }));
     return [
       { g: 'daily', i: '✅', n: '매일', items: [

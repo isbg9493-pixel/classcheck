@@ -356,7 +356,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   await db.client('evil').update('', { 'pins/s01': '9999', 'pinset/s01': true, 'bind/evil': { s: 's01', p: '9999' } }).catch(() => { denied = true; });
   ok(denied && db.data.pins.s01 === '2580', '이미 정한 PIN은 다른 기기가 못 바꿈');
   ok(sw.document.querySelectorAll('#tabs .tab').length === 5, '탭 5개 (보드 3 + 우리 모둠 + MKL)');
-  ok(sw.document.querySelectorAll('#hub .hub-btn').length === 4 && /mindwriting/.test(sw.document.querySelector('#hub .hub-btn').href), '🚀 바로가기 3개(글쓰기·몽몽 카드섬·골든벨 연습·팀게임)');
+  ok(sw.document.querySelectorAll('#hub .hub-btn').length === 4 && /maeumwriting/.test(sw.document.querySelector('#hub .hub-btn').href), '🚀 바로가기 3개(글쓰기·몽몽 카드섬·골든벨 연습·팀게임)');
   // 우유 (매일)
   click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(40);
   ok(/🐄/.test(sw.document.getElementById('bc').textContent), '체크 전 🐄');
