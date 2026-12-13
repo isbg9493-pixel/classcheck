@@ -182,6 +182,8 @@ function makeDB() {
       }
       return false;
     }
+    // 💭 감정 출석: 학생은 자기 칸만 쓰기(읽기는 교사만) — 마음 쑥쑥 글쓰기가 체크보드 로그인으로 씀 (database.rules.json 과 같게)
+    if (k[0] === 'mood' && k.length === 3) return me(k[2]) && !!getAt('roster/' + k[2]) && (v == null || (/^(red|yellow|blue|green)$/.test(v.c) && typeof v.e === 'string' && v.e.length <= 12 && typeof v.at === 'number' && (v.i == null || (v.i >= 1 && v.i <= 5)) && (v.r == null || String(v.r).length <= 300) && Object.keys(v).every((x) => ['c', 'e', 'i', 'r', 'at'].indexOf(x) >= 0)));
     return false;
   }
   function canRead(uid, p) {
@@ -2230,6 +2232,36 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]').click(); await tick(150);
     ok(db.data.bank.orders[sidX][dj[0]].played === true, '✓ 틀었어요 기록');
     await tw.T.FB.update('', { ['bank/games/smith/on']: true, ['bank/ledger/' + sidX + '/zbg']: null }); await tick(80);
+  }
+
+  // ㉟ 💭 감정 출석(마음 쑥쑥 글쓰기 → mood): 학생 기기가 자기 칸만 씀 · 교사 출석부·홈에 감정·이유 · 학생은 못 읽음
+  console.log('㉟ 감정 출석 → 출석부');
+  {
+    const b1 = Object.entries(db.data.bind || {}).find(([u, b]) => b && b.s && b.p === (db.data.pins || {})[b.s]);
+    const [uid1, bd1] = b1, me1 = bd1.s, other = Object.keys(db.data.roster).find((x) => x !== me1 && db.data.roster[x].active !== false);
+    const sc1 = db.client(uid1);
+    await sc1.set('mood/' + today + '/' + me1, { c: 'blue', e: '속상함', i: 4, r: '친구랑 다퉈서 속상해요', at: Date.now() }); await tick(120);
+    ok(((db.data.mood || {})[today] || {})[me1] && db.data.mood[today][me1].e === '속상함', '학생 기기가 자기 감정 출석을 씀');
+    let w1 = false; await sc1.set('mood/' + today + '/' + other, { c: 'green', e: '편안함', at: 1 }).catch(() => { w1 = true; });
+    let w2 = false; await sc1.set('mood/' + today + '/' + me1, { c: 'pink', e: 'x', at: 1 }).catch(() => { w2 = true; });
+    let w3 = false; await sc1.get('mood').catch(() => { w3 = true; });
+    let w4 = false; await sc1.get('mood/' + today + '/' + me1).catch(() => { w4 = true; });
+    ok(w1 && w2 && w3 && w4, '남의 칸 쓰기·이상한 값·감정 출석 읽기(내 것도) → 모두 거절');
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.mood;
+    ok(R && /hosts/.test(R['.read']) && /bind/.test(R.$day.$sid['.write']) && /red\|yellow\|blue\|green/.test(R.$day.$sid['.validate']), '규칙: mood 는 교사만 읽기 · 학생은 자기 칸만');
+    tw.T.go('att'); click(tw, '#p-att .seg [data-v="day"]'); await tick(100);
+    const pg = tw.document.getElementById('p-att'), cell = pg.querySelector('.att-stu[data-s="' + me1 + '"] .md');
+    ok(cell && /😢 속상함/.test(cell.textContent) && /다퉈서/.test(cell.textContent) && cell.classList.contains('care'), '출석부 칸: 😢 속상함 · 이유 · 마음 살피기 테두리');
+    ok(/감정 출석 1\//.test(pg.textContent) && /마음 살피기/.test(pg.textContent), '출석부 위: 💭 감정 출석 수 · 🫂 마음 살피기');
+    ok(pg.querySelector('.att-stu[data-s="' + other + '"] .md.none'), '아직 안 한 학생: 💭 아직');
+    pg.querySelector('.att-stu[data-s="' + me1 + '"]').click(); await tick(60);
+    const mb = tw.document.querySelector('.modal .md-box');
+    ok(mb && /속상함/.test(mb.textContent) && /강하게/.test(mb.textContent) && /다퉈서/.test(mb.textContent), '학생 창 맨 위: 감정·강도·이유');
+    click(tw, '.modal [data-close], .modal .x'); tw.document.querySelectorAll('.modal').forEach((m) => m.remove()); await tick(20);
+    tw.T.go('home'); await tick(80);
+    const hm = tw.document.getElementById('hMood');
+    ok(hm && /감정 출석 1/.test(hm.textContent) && /속상함/.test(hm.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기');
+    await tw.T.FB.set('mood', null); await tick(60);
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

@@ -22,6 +22,8 @@
       const attList = st.map((s) => ({ s, a: attOf(T.d.att, s.sid, day) })).filter((x) => x.a);
       const absent = attList.filter((x) => x.a.t === 'abs');
       const here = st.filter((s) => !absentOn(T.d.att, s.sid, day));
+      // 💭 감정 출석(마음 쑥쑥 글쓰기 → mood): 기록한 수 · 마음 살피기(화남·슬픔 강하게 이상)
+      const md = st.map((s) => ({ s, m: moodOf(T.d.mood, s.sid, day) })), mdN = md.filter((x) => x.m).length, mdCare = md.filter((x) => moodCare(x.m));
 
       // ----- 보드: 보관·마감·예약 전·날짜 지난 알림장은 빼고 -----
       const boards = Object.keys(B).map((k) => Object.assign({ bid: k }, B[k]))
@@ -57,7 +59,7 @@
       Object.entries(bank.orders || {}).forEach(([sid, os]) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') waits.push(sid); }));
       const goal = bank.goal && bank.goal.title ? bank.goal : null;
       const noPin = T.d.pinset ? st.filter((s) => !(T.d.pinset || {})[s.sid]) : [];
-      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+      const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급 포털', T.arcDenied && '📚 점수 기록'].filter(Boolean);
 
       // ----- ① 지금 처리할 일: 선생님이 눌러 줘야 하는 것만. 없으면 이 줄이 통째로 안 보인다 -----
       const alerts = [];
@@ -88,7 +90,8 @@
       }).join('');
       const sumW = [['abs', '결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']].filter((x) => cntW[x[0]]).map((x) => x[1] + ' ' + cntW[x[0]]).join(' · ');
       const cAtt = '<button class="h-card h-att" data-go="att"><div class="h-att-l"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +
-        (attList.length ? '<div class="h-whos">' + attRows + '</div>' : '<p class="h-ok">오늘 모두 출석했어요</p>') + '</div>' +
+        (attList.length ? '<div class="h-whos">' + attRows + '</div>' : '<p class="h-ok">오늘 모두 출석했어요</p>') +
+        (mdN ? '<p class="h-mood" id="hMood">💭 감정 출석 <b>' + mdN + '</b>/' + st.length + (mdCare.length ? ' · <span class="md-care">🫂 ' + mdCare.map((x) => esc(x.s.name) + ' ' + esc(moodLabel(x.m))).join(', ') + '</span>' : '') + '</p>' : '') + '</div>' +
         '<div class="h-att-r"><h3>이번 주 특이사항 <small>' + (anyW ? esc(sumW) : '') + '</small></h3>' + (anyW ? '<div class="h-week">' + weekCols + '</div>' : '<p class="h-ok" id="hWeekNone">이번 주 특이사항 없음</p>') + '</div></button>';
       const tt = PORTAL.ttOf(P.tt, sd);
       const cTt = '<button class="h-card" data-pv="tt"><h3>🗓️ ' + when + ' 시간표</h3>' + (tt.length ? '<ol class="h-tt">' + tt.map((x) => {

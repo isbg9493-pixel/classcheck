@@ -23,6 +23,7 @@
   // 자주 쓰는 사유 — 누르면 사유 글과 사유 종류를 함께 채운다(선생님이 고칠 수 있음)
   const QUICK = [['감기·발열', 'sick'], ['병원 진료', 'sick'], ['교외체험학습', 'ok'], ['가족 경조사', 'ok'], ['가정 사정', 'etc']];
   const att = () => T.d.att || {};
+  const mood = () => T.d.mood || {};
   const dLabel = (d) => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일(' + WD[new Date(d + 'T00:00:00').getDay()] + ')';
   /** 주말·공휴일·선생님이 정한 쉬는 날 (meta.allowOff 와 상관없이 '학교 안 가는 날'인지만 본다) */
   const offOf = (d) => offDay(d, Object.assign({}, T.d.meta || {}, { allowOff: false }));
@@ -59,13 +60,17 @@
       return '<button class="att-stu' + (x ? ' t-' + x.t + (x.r === 'ok' ? ' r-ok' : '') : '') + '" data-s="' + s.sid + '">' +
         '<span class="no">' + s.no + '</span><span class="nm">' + esc(s.name) + '</span>' +
         '<span class="st">' + (x ? T_ICON[x.t] + ' ' + esc(attLabel(x)) : '✅ 출석') + '</span>' +
-        (x && x.why ? '<small class="why">' + esc(x.why) + '</small>' : '') + '</button>';
+        (x && x.why ? '<small class="why">' + esc(x.why) + '</small>' : '') +
+        moodTag(s.sid, day) + '</button>';
     }).join('');
     const list = st.filter((s) => attOf(att(), s.sid, day));
+    const moodN = st.filter((s) => moodOf(mood(), s.sid, day)).length, care = st.filter((s) => moodCare(moodOf(mood(), s.sid, day)));
     el.innerHTML = '<div class="card">' + head +
       '<p class="muted small">' + esc(dLabel(day)) + (day === todayStr() ? ' (오늘)' : '') + (off ? ' · 🌙 <b>' + esc(off) + '</b> (학교 안 가는 날)' : '') + '</p>' +
       '<div class="row att-sum"><span class="chip">재적 ' + st.length + '명</span><span class="chip ok">출석 ' + present + '명</span>' +
       TK.map((k) => (cnt[k] ? '<span class="chip att-' + k + '">' + T_ICON[k] + ' ' + ATT_T[k][0] + ' ' + cnt[k] + '</span>' : '')).join('') +
+      (moodN || care.length ? '<span class="chip md-chip" title="마음 쑥쑥 글쓰기에서 오늘 마음을 기록한 학생">💭 감정 출석 ' + moodN + '/' + st.length + '</span>' : '') +
+      (care.length ? '<span class="chip md-care" title="화남·슬픔이 강하게 이상">🫂 마음 살피기 ' + care.map((s) => esc(s.name)).join(', ') + '</span>' : '') +
       '<span class="grow"></span><button class="btn sm ghost" id="aToday"' + (day === todayStr() ? ' disabled' : '') + '>오늘로</button></div>' +
       '<p class="hint small muted">아무것도 안 누르면 <b>출석</b>이에요. 결석·지각·조퇴·결과인 학생만 눌러서 종류와 사유를 적어 주세요. 🤒 결석한 학생은 그날 <b>모둠 점수 계산에서 빠져요</b>(지각·조퇴는 그대로).</p>' +
       '<div class="att-grid">' + cards + '</div>' +
@@ -76,6 +81,22 @@
     $('aToday').onclick = () => { day = todayStr(); T.render(); };
     el.querySelectorAll('.att-stu[data-s], .att-row[data-s]').forEach((b) => { b.onclick = () => attModal(b.dataset.s, day); });
     wireDel(el);
+  }
+
+  /** 💭 칸 아래 감정 한 줄 (감정 출석 안 했으면 흐리게 '💭 –') */
+  function moodTag(sid, d) {
+    if (T.moodDenied) return '';
+    const m = moodOf(mood(), sid, d);
+    if (!m) return Object.keys(mood()[d] || {}).length ? '<small class="md none">💭 아직</small>' : '';
+    return '<small class="md md-' + m.c + (moodCare(m) ? ' care' : '') + '" title="' + esc(moodLevel(m) + (m.r ? ' · ' + m.r : '')) + '">' + esc(moodLabel(m)) + (m.r ? ' · ' + esc(m.r) : '') + '</small>';
+  }
+  /** 학생 창 맨 위: 오늘 마음 (강도·이유 모두 — 선생님만 봄) */
+  function moodBox(sid, d) {
+    const m = moodOf(mood(), sid, d); if (!m) return '';
+    const t = m.at ? new Date(m.at) : null;
+    return '<div class="md-box md-' + m.c + '"><b>💭 ' + esc(moodLabel(m)) + '</b>' + (moodLevel(m) ? ' <span class="muted small">' + esc(moodLevel(m)) + '</span>' : '') +
+      (t ? ' <span class="muted small">' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + ' 기록</span>' : '') +
+      (m.r ? '<p>' + esc(m.r) + '</p>' : '<p class="muted small">이유는 적지 않았어요.</p>') + '<small class="muted">마음 쑥쑥 글쓰기에서 학생이 기록 · 선생님만 봐요</small></div>';
   }
 
   /* ---------- 한 학생 · 한 날 적기 ---------- */
@@ -92,7 +113,7 @@
     // 같이 넣은 기간(g)의 날들 — 기간 고치기·한 번에 지우기용
     const grp = old && old.g ? Object.keys(att()).filter((x) => ((att()[x] || {})[sid] || {}).g === old.g).sort() : [];
     const from0 = grp.length > 1 ? grp[0] : d, until0 = grp.length > 1 ? grp[grp.length - 1] : d;
-    const m = T.modal('<h3>' + s.no + '번 ' + esc(s.name) + ' <small class="muted">' + esc(dLabel(d)) + '</small></h3>' +
+    const m = T.modal('<h3>' + s.no + '번 ' + esc(s.name) + ' <small class="muted">' + esc(dLabel(d)) + '</small></h3>' + moodBox(sid, d) +
       '<div class="field"><span>구분</span><div class="seg wide" id="at"><button data-t="">✅ 출석</button>' + TK.map((k) => '<button data-t="' + k + '">' + T_ICON[k] + ' ' + ATT_T[k][0] + '</button>').join('') + '</div></div>' +
       '<div id="more">' +
       '<div class="field"><span>사유</span><div class="seg wide" id="ar">' + RK.map((k) => '<button data-r="' + k + '">' + ATT_R[k][0] + '</button>').join('') + '</div></div>' +

@@ -227,7 +227,7 @@
 
   function start() {
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -282,6 +282,8 @@
         if (k === 'scoreArc') { T.d.scoreArc = undefined; T.arcDenied = true; return; }
         // 📋 출석부가 막히면 = 보안 규칙이 옛것(att 경로 없음). 출석부만 안내하고 점수는 결석 없이 계산
         if (k === 'att') { T.d.att = {}; T.attDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
+        // 💭 감정 출석이 막히면 = 규칙이 옛것(mood 경로 없음). 출석부는 그대로, 감정만 안 보임
+        if (k === 'mood') { T.d.mood = {}; T.moodDenied = true; T.render(); return; }
         // 🙅 해당 없는 학생 목록이 막히면 = 규칙이 옛것. 해당 없음 없이 계산(모두 채울 칸에 들어감)
         // 🏫 학급 포털이 막히면 = 규칙이 옛것(portal 경로 없음). 포털만 안내하고 나머지는 그대로
         if (k === 'portal') { T.d.portal = {}; T.portalDenied = true; T.render(); return; }

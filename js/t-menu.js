@@ -32,7 +32,7 @@
     const waits = [];
     Object.entries((T.d.bank || {}).orders || {}).forEach(([sid, os]) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') waits.push(sid); }));
     const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0, chat: 0 };
-    const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+    const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급', T.arcDenied && '📚 점수 기록'].filter(Boolean);
     return { ask, askBid, waits, praise: pc.praise, box: pc.box, chat: pc.chat || 0, denied };
   };
 

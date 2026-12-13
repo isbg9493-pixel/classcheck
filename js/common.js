@@ -224,6 +224,19 @@
   /** 결석한 날인가 — 결석이면 그날 모둠 점수 계산(채울 칸·채운 칸)에서 그 학생을 뺀다. 지각·조퇴·결과는 그대로 센다 */
   function absentOn(att, sid, day) { const x = attOf(att, sid, day); return !!x && x.t === 'abs'; }
 
+  /* ---------- 💭 감정 출석 (2026-12-13, mood/{날짜}/{sid} = {c, e, i?, r?, at}) ----------
+   * 마음 쑥쑥 글쓰기에서 학생이 오늘 마음을 기록하면, 체크보드에 연결된 학생 기기가 여기에 적는다(교사만 읽음).
+   * c 계열(red 화남·yellow 신남·blue 슬픔·green 평온) · e 감정 낱말 · i 강도 1~5 · r 이유 글 */
+  const MOOD_C = { red: ['😠', '화남'], yellow: ['😆', '신남'], blue: ['😢', '슬픔'], green: ['😌', '평온'] };
+  const MOOD_I = ['아주 약하게', '약하게', '보통', '강하게', '아주 강하게'];
+  function moodOf(mood, sid, day) { const x = (((mood || {})[day]) || {})[sid]; return x && MOOD_C[x.c] ? x : null; }
+  /** '😢 속상함' */
+  function moodLabel(x) { return x ? MOOD_C[x.c][0] + ' ' + (x.e || MOOD_C[x.c][1]) : ''; }
+  /** 강도 글 ('강하게') — 없으면 '' */
+  function moodLevel(x) { const i = Number(x && x.i); return i >= 1 && i <= 5 ? MOOD_I[i - 1] : ''; }
+  /** 마음을 살펴볼 학생: 화남·슬픔 계열이 '강하게' 이상 */
+  function moodCare(x) { return !!x && (x.c === 'red' || x.c === 'blue') && Number(x.i) >= 4; }
+
   /* ---------- 👑 모둠장 (2026-12-13) ---------- */
   /** 모둠 안 번호 순서(1번, 2번 …): group.ord('s01,s05,…') 가운데 지금 모둠원만, 순서에 없는 모둠원은 출석번호순으로 뒤에 */
   function groupOrd(g, roster) {
@@ -434,7 +447,7 @@
     return out;
   }
 
-  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, MOOD_C, MOOD_I, moodOf, moodLabel, moodLevel, moodCare, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);
