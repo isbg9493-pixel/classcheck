@@ -213,18 +213,29 @@
     el.querySelectorAll('[data-nf]').forEach((b) => (b.onclick = () => { const [id, k] = b.dataset.nf.split('/'); T.fileOpen(id, k, ((D().notice[id] || {}).files || {})[k] || {}); }));
     // 💬 댓글: 가리기(학생에게는 '선생님이 가린 댓글' — 원문은 남음)·지우기·선생님 댓글
     el.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = () => { const [id, cid] = b.dataset.ch.split('/'), c = ((D().ncmt || {})[id] || {})[cid]; if (c) up({ ['portal/ncmt/' + id + '/' + cid + '/hid']: c.hid ? null : true }); }));
-    el.querySelectorAll('[data-cx2]').forEach((b) => (b.onclick = async () => { if (await ask('이 댓글을 지울까요?', '지우기', true)) up({ ['portal/ncmt/' + b.dataset.cx2]: null }, '지웠어요.'); }));
-    el.querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => {
-      const id = b.dataset.cw, m = T.modal('<h3>💬 선생님 댓글</h3><textarea id="tcT" rows="3" maxlength="300" style="width:100%" placeholder="주소를 쓰면 누를 수 있는 링크가 돼요"></textarea><div class="row end" style="margin-top:10px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="tcS">올리기</button></div>');
-      m.querySelector('#tcS').onclick = () => { const t = m.querySelector('#tcT').value.trim().slice(0, 300); if (!t) return; up({ ['portal/ncmt/' + id + '/' + PORTAL.newId()]: { s: 't', t, at: T.FB.now() } }); m.close(); };
+    el.querySelectorAll('[data-cx2]').forEach((b) => (b.onclick = async () => {
+      // 댓글을 지우면 거기 달린 답글도 함께(맨 위 댓글이 없는 답글만 남지 않게)
+      const [id, cid] = b.dataset.cx2.split('/'), all = (D().ncmt || {})[id] || {}, kids = Object.keys(all).filter((k) => all[k] && all[k].r === cid);
+      if (!(await ask(kids.length ? '이 댓글과 달린 답글 ' + kids.length + '개를 지울까요?' : '이 댓글을 지울까요?', '지우기', true))) return;
+      const u = { ['portal/ncmt/' + id + '/' + cid]: null }; kids.forEach((k) => (u['portal/ncmt/' + id + '/' + k] = null)); up(u, '지웠어요.');
     }));
+    el.querySelectorAll('[data-ctog]').forEach((b) => (b.onclick = () => { cOpen[b.dataset.ctog] = !cOpen[b.dataset.ctog]; noticeSec(el); }));
+    const tWrite = (id, rid, to) => {
+      const m = T.modal('<h3>' + (rid ? '↪ ' + esc(nm(to)) + '에게 답글' : '💬 선생님 댓글') + '</h3><textarea id="tcT" rows="3" maxlength="300" style="width:100%" placeholder="주소를 쓰면 누를 수 있는 링크가 돼요"></textarea><div class="row end" style="margin-top:10px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="tcS">올리기</button></div>');
+      m.querySelector('#tcS').onclick = () => { const t = m.querySelector('#tcT').value.trim().slice(0, 300); if (!t) return; const v = { s: 't', t, at: T.FB.now() }; if (rid) v.r = rid; cOpen[id] = true; up({ ['portal/ncmt/' + id + '/' + PORTAL.newId()]: v }); m.close(); };
+    };
+    el.querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => tWrite(b.dataset.cw)));
+    el.querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => { const [id, rid, to] = b.dataset.cr.split('/'); tWrite(id, rid, to); }));
   }
-  /** 글 아래 댓글 줄 (교사용: 가리기·지우기 단추) */
+  const cOpen = {};   // 펼쳐 둔 글의 댓글 (다시 그려도 그대로)
+  /** 글 아래 댓글 (교사용: 가리기·지우기·답글). 학생 화면처럼 접어 두고 [💬 댓글 n개 보기]로 펼침 */
   function cmtHtml(p) {
-    const all = (D().ncmt || {})[p.id] || {}, cs = Object.keys(all).map((k) => Object.assign({ cid: k }, all[k])).sort((a, b) => a.at - b.at);
-    return '<div class="cmts">' + (p.cmt === false ? '<span class="chip">댓글 받지 않음</span>' : '') + cs.map((c) => '<div class="cmt' + (c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '"><b>' + esc(nm(c.s)) + '</b><span>' + PORTAL.linkify(c.t) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) + (c.hid ? ' · 가림' : '') +
-      ' <button class="x" data-ch="' + p.id + '/' + c.cid + '">' + (c.hid ? '다시 보이기' : '가리기') + '</button><button class="x" data-cx2="' + p.id + '/' + c.cid + '">지우기</button></small></div>').join('') +
-      '<button class="btn sm ghost" data-cw="' + p.id + '">💬 선생님 댓글</button></div>';
+    const all = (D().ncmt || {})[p.id] || {}, cs = PORTAL.cmtTree(all), n = cs.length, open = !!cOpen[p.id];
+    const one = (c) => '<div class="cmt' + (c.re ? ' re' : '') + (c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '">' + (c.re ? '<i>↪</i>' : '') + '<b>' + esc(nm(c.s)) + '</b><span>' + PORTAL.linkify(c.t) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) + (c.hid ? ' · 가림' : '') +
+      ' <button class="x" data-cr="' + p.id + '/' + c.root + '/' + c.s + '">답글</button><button class="x" data-ch="' + p.id + '/' + c.cid + '">' + (c.hid ? '다시 보이기' : '가리기') + '</button><button class="x" data-cx2="' + p.id + '/' + c.cid + '">지우기</button></small></div>';
+    return '<div class="cmts">' + (p.cmt === false ? '<span class="chip">댓글 받지 않음</span>' : '') +
+      (n ? '<button class="cmt-tog" data-ctog="' + p.id + '">💬 댓글 ' + n + '개 ' + (open ? '접기 ▴' : '보기 ▾') + '</button>' : '') +
+      (open ? cs.map(one).join('') : '') + '<button class="btn sm ghost" data-cw="' + p.id + '">💬 선생님 댓글</button></div>';
   }
   /** 붙인 파일 열기: 사진은 창으로, 그 밖은 내려받기 (학생 화면도 같은 방식 — s-portal.js) */
   T.fileOpen = (id, k, meta) => T.FB.get('pfile/' + id + '/' + k).then((d) => {

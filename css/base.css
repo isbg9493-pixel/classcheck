@@ -201,3 +201,6 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 .cmt .x{margin-left:6px;padding:0;border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer}
 .cmt-more{padding:2px 0;border:0;background:none;color:var(--pri);font-size:13px;cursor:pointer}
 .cmt a,.msg a,.post-list p a,.pv-list p a{color:var(--pri);text-decoration:underline;word-break:break-all}
+/* 💬 게시판 댓글 접기·답글 (2026-12-14) */
+.cmt-tog{padding:4px 0;border:0;background:none;color:var(--pri);font-weight:700;font-size:14px;cursor:pointer}
+.cmt.re{margin-left:22px;border-radius:14px}.cmt.re>i{font-style:normal;color:var(--sub)}

@@ -313,26 +313,32 @@
       Object.keys(p.links || {}).sort().map((k) => p.links[k]).filter((l) => l && PORTAL.cleanUrl(l.u)).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(PORTAL.cleanUrl(l.u)) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
       Object.keys(p.files || {}).sort().map((k) => '<button class="btn sm" data-nf="' + p.id + '/' + k + '">' + (p.files[k].img ? '🖼️ ' : '📎 ') + esc(p.files[k].n) + ' <small>' + PORTAL.fileSize(p.files[k].size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p) + '</li>').join('') + '</ul>';
   }
-  /** 글 아래 댓글: 우리 반 모두가 본다(실명). 3개가 넘으면 최근 3개만 보이고 [이전 댓글 보기] */
+  /** 글 아래 댓글: 우리 반 모두가 본다(실명). 2026-12-14: 처음엔 접어 두고 [💬 댓글 n개 보기]를 눌러야 펼침,
+   *  댓글마다 [답글](한 단계 — 답글에 단 답글도 맨 위 댓글 아래로 모임, `r` = 맨 위 댓글 id) */
+  const who = (s) => s === 't' ? '선생님' : ((C.S.roster[s] || {}).name || '친구');
   function cmtHtml(p) {
-    const all = (P.ncmt || {})[p.id] || {}, cs = Object.keys(all).map((k) => Object.assign({ cid: k }, all[k])).sort((a, b) => a.at - b.at);
-    const show = (P.cmtAll && P.cmtAll[p.id]) ? cs : cs.slice(-3);
-    const who = (s) => s === 't' ? '선생님' : ((C.S.roster[s] || {}).name || '친구');
-    const one = (c) => '<div class="cmt' + (c.s === C.S.sid ? ' me' : c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '"><b>' + esc(who(c.s)) + '</b><span>' + (c.hid ? '선생님이 가린 댓글이에요.' : PORTAL.linkify(c.t)) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) + '</small></div>';
-    return '<div class="cmts">' + (cs.length > show.length ? '<button class="cmt-more" data-cmore="' + p.id + '">이전 댓글 ' + (cs.length - show.length) + '개 보기</button>' : '') + show.map(one).join('') +
-      (p.cmt === false ? '' : '<button class="btn sm ghost" data-cw="' + p.id + '">💬 댓글 쓰기</button>') + '</div>';
+    const all = (P.ncmt || {})[p.id] || {}, cs = PORTAL.cmtTree(all), n = Object.keys(all).length, can = p.cmt !== false;
+    if (!n) return '<div class="cmts">' + (can ? '<button class="btn sm ghost" data-cw="' + p.id + '">💬 댓글 쓰기</button>' : '') + '</div>';
+    const open = !!(P.cmtOpen && P.cmtOpen[p.id]);
+    const one = (c, root) => '<div class="cmt' + (c.re ? ' re' : '') + (c.s === C.S.sid ? ' me' : c.s === 't' ? ' tch' : '') + (c.hid ? ' hid' : '') + '">' + (c.re ? '<i>↪</i>' : '') + '<b>' + esc(who(c.s)) + '</b><span>' + (c.hid ? '선생님이 가린 댓글이에요.' : PORTAL.linkify(c.t)) + '</span><small>' + esc(PORTAL.chatTime(c.at, today())) +
+      (can && !c.hid ? ' <button class="x" data-cr="' + p.id + '/' + root + '/' + c.s + '">답글</button>' : '') + '</small></div>';
+    return '<div class="cmts"><button class="cmt-tog" data-ctog="' + p.id + '">💬 댓글 ' + n + '개 ' + (open ? '접기 ▴' : '보기 ▾') + '</button>' +
+      (open ? cs.map((c) => one(c, c.root)).join('') + (can ? '<button class="btn sm ghost" data-cw="' + p.id + '">💬 댓글 쓰기</button>' : '') : '') + '</div>';
+  }
+  /** 댓글·답글 쓰기 창 (rid 가 있으면 그 댓글에 단 답글) */
+  function cmtWrite(id, rid, to) {
+    const m = modal('<h3>' + (rid ? '↪ ' + esc(who(to)) + '에게 답글' : '💬 댓글 쓰기') + '</h3><p class="small muted">' + esc((P.notice[id] || {}).title || '') + '</p><textarea id="cmT" rows="3" maxlength="300" placeholder="하고 싶은 말 (주소를 쓰면 누를 수 있는 링크가 돼요)"></textarea>' +
+      '<p class="small muted">댓글은 내 이름으로 우리 반 모두에게 보여요. 올린 뒤에는 고치거나 지울 수 없어요.</p><div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="cmS">올리기</button></div>');
+    m.querySelector('#cmS').onclick = () => {
+      const t = m.querySelector('#cmT').value.trim().slice(0, 300); if (!t) { toast('댓글을 써 주세요.'); return; }
+      const v = { s: C.S.sid, t, at: C.FB.now() }; if (rid) v.r = rid;
+      C.FB.set('portal/ncmt/' + id + '/' + PORTAL.newId(), v).then(() => { (P.cmtOpen = P.cmtOpen || {})[id] = true; m.close(); C.render(); }, () => toast('올리지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
+    };
   }
   bind.notice = () => {
-    view().querySelectorAll('[data-cmore]').forEach((b) => (b.onclick = () => { (P.cmtAll = P.cmtAll || {})[b.dataset.cmore] = true; C.render(); }));
-    view().querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => {
-      const id = b.dataset.cw;
-      const m = modal('<h3>💬 댓글 쓰기</h3><p class="small muted">' + esc((P.notice[id] || {}).title || '') + '</p><textarea id="cmT" rows="3" maxlength="300" placeholder="하고 싶은 말 (주소를 쓰면 누를 수 있는 링크가 돼요)"></textarea>' +
-        '<p class="small muted">댓글은 내 이름으로 우리 반 모두에게 보여요. 올린 뒤에는 고치거나 지울 수 없어요.</p><div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="cmS">올리기</button></div>');
-      m.querySelector('#cmS').onclick = () => {
-        const t = m.querySelector('#cmT').value.trim().slice(0, 300); if (!t) { toast('댓글을 써 주세요.'); return; }
-        C.FB.set('portal/ncmt/' + id + '/' + PORTAL.newId(), { s: C.S.sid, t, at: C.FB.now() }).then(() => m.close(), () => toast('올리지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
-      };
-    }));
+    view().querySelectorAll('[data-ctog]').forEach((b) => (b.onclick = () => { const o = (P.cmtOpen = P.cmtOpen || {}); o[b.dataset.ctog] = !o[b.dataset.ctog]; C.render(); }));
+    view().querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => cmtWrite(b.dataset.cw)));
+    view().querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => { const [id, rid, to] = b.dataset.cr.split('/'); cmtWrite(id, rid, to); }));
     view().querySelectorAll('[data-nf]').forEach((b) => (b.onclick = () => {
       const [id, k] = b.dataset.nf.split('/'), meta = ((P.notice[id] || {}).files || {})[k] || {};
       b.disabled = true;

@@ -509,7 +509,10 @@
             ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && !data.exists() && newData.exists() && newData.child('s').val() === root.child('bind/' + auth.uid + '/s').val() && !newData.child('hid').exists() && root.child('portal/notice/' + $nid + '/title').exists() && root.child('portal/notice/' + $nid + '/cmt').val() !== false",
             ".validate": "newData.hasChildren(['s', 't', 'at']) && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 300 && newData.child('at').isNumber() && (data.exists() || (newData.child('at').val() > now - 120000 && newData.child('at').val() < now + 120000))",
             "$o": {
-              ".validate": "$o.matches(/^(s|t|at|hid)$/)"
+              ".validate": "$o.matches(/^(s|t|at|hid|r)$/)"
+            },
+            "r": {
+              ".validate": "newData.isString() && root.child('portal/ncmt/' + $nid + '/' + newData.val() + '/s').exists() && !root.child('portal/ncmt/' + $nid + '/' + newData.val() + '/r').exists()"
             }
           }
         }

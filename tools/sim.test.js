@@ -134,7 +134,7 @@ function makeDB() {
       }
       if (k[1] === 'chat' && k.length === 4 && k[3] === 'lastAt') { const r = getAt('portal/chat/' + k[2]); return !!okMe && !!r && r.st === 'open' && (r.m || {})[my] === true && typeof v === 'number' && v <= db.now + 120000; }
       // 💬 게시판 댓글: 있는 글(댓글 받는 글)에 내 이름으로 새 댓글만 — 고치기·지우기·가림 표시 못 함
-      if (k[1] === 'ncmt' && k.length === 4) { const n0 = getAt('portal/notice/' + k[2]); return !!okMe && getAt(p) == null && !!v && !!n0 && !!n0.title && n0.cmt !== false && v.s === my && Object.keys(v).every((x) => ['s', 't', 'at'].indexOf(x) >= 0) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 300 && typeof v.at === 'number' && v.at > db.now - 120000 && v.at < db.now + 120000; }
+      if (k[1] === 'ncmt' && k.length === 4) { const n0 = getAt('portal/notice/' + k[2]); return !!okMe && getAt(p) == null && !!v && !!n0 && !!n0.title && n0.cmt !== false && v.s === my && Object.keys(v).every((x) => ['s', 't', 'at', 'r'].indexOf(x) >= 0) && (v.r == null || (typeof v.r === 'string' && !!getAt('portal/ncmt/' + k[2] + '/' + v.r + '/s') && getAt('portal/ncmt/' + k[2] + '/' + v.r + '/r') == null)) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 300 && typeof v.at === 'number' && v.at > db.now - 120000 && v.at < db.now + 120000; }
       if (k[1] === 'chatIdx' && k.length === 4) return !!act(k[2]) && ((v === true && (after('portal/chat/' + k[3]) || {}).by === k[2]) || (v == null && after('portal/chat/' + k[3]) == null));
       return false;
     }
@@ -1845,10 +1845,24 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       const c1 = Object.keys(CM())[0];
       ok(c1 && CM()[c1].s === B.sid && !pb.document.querySelector('.modal-bg') && pb.document.querySelector('.cmt.me a[href="https://example.com/map"][target="_blank"]') && pb.document.querySelector('.cmt.me b').textContent === B.name, '학생 댓글: 내 이름으로 올라가고 주소는 새 탭 링크');
       await sSec(pa, 'notice');
-      ok(pa.document.querySelector('.cmt a[href="https://example.com/map"]') && !pa.document.querySelector('.cmt.me'), '다른 학생에게도 댓글이 보임');
+      ok(!pa.document.querySelector('.cmt') && /댓글 1개 보기/.test(pa.document.querySelector('[data-ctog="' + nid + '"]').textContent), '다른 학생 화면: 댓글은 접혀 있고 [💬 댓글 1개 보기]');
+      pa.document.querySelector('[data-ctog="' + nid + '"]').click(); await tick(40);
+      ok(pa.document.querySelector('.cmt a[href="https://example.com/map"]') && !pa.document.querySelector('.cmt.me'), '누르면 펼쳐짐 — 다른 학생에게도 댓글이 보임');
+      // ↪ 답글: A 가 B 의 댓글에 답글 → B 댓글 바로 아래(들여쓰기)
+      pa.document.querySelector('[data-cr^="' + nid + '/' + c1 + '/"]').click(); await tick(40);
+      ok(/에게 답글/.test(pa.document.querySelector('.modal-bg h3').textContent), '답글 창');
+      pa.document.querySelector('.modal-bg #cmT').value = '고마워!'; pa.document.querySelector('.modal-bg #cmS').click(); await tick(150);
+      const rp1 = Object.keys(CM()).find((k) => CM()[k].r === c1);
+      ok(rp1 && CM()[rp1].s === A.sid && pa.document.querySelector('.cmt.re.me') && pa.document.querySelector('.cmt.re.me').previousElementSibling.textContent.indexOf('example.com') >= 0, '답글: r = 댓글 id, 그 댓글 바로 아래에 들여서');
+      ok(pa.document.querySelectorAll('[data-cr^="' + nid + '/' + c1 + '/"]').length === 2, '답글에 다는 답글 단추도 맨 위 댓글로 모임');
+      ok(await den(fa.set('portal/ncmt/' + nid + '/zr1', { s: A.sid, t: '답글의 답글', at: db.now, r: rp1 })) && await den(fa.set('portal/ncmt/' + nid + '/zr2', { s: A.sid, t: '없는 댓글', at: db.now, r: 'nope' })), '규칙: 답글의 답글(두 단계)·없는 댓글에 답글 거절');
       ok(await den(fb2.set('portal/ncmt/' + nid + '/' + c1 + '/t', '고침')) && await den(fb2.remove('portal/ncmt/' + nid + '/' + c1)) && await den(fb2.set('portal/ncmt/' + nid + '/zz1', { s: A.sid, t: '남인 척', at: db.now })) && await den(fb2.set('portal/ncmt/' + nid + '/zz2', { s: B.sid, t: '가림 표시', at: db.now, hid: true })) && await den(fb2.set('portal/ncmt/nopost/zz3', { s: B.sid, t: '없는 글', at: db.now })) && await den(fb2.set('portal/ncmt/' + nid + '/zz4', { s: B.sid, t: 'x'.repeat(301), at: db.now })), '규칙: 댓글 고치기·지우기·남인 척·가림 표시·없는 글·너무 긴 글 거절');
+      await tw.T.FB.remove('portal/ncmt/' + nid + '/' + rp1); await tick(40);
       tw.T.portalOpen('notice'); await tick(100);
-      ok(q('#p-portal .cmt a[href="https://example.com/map"]') && q('[data-ch="' + nid + '/' + c1 + '"]'), '선생님 게시판에 댓글·가리기 단추');
+      ok(!q('#p-portal .cmt') && q('#p-portal [data-ctog="' + nid + '"]'), '선생님 게시판도 댓글은 접혀 있음');
+      q('#p-portal [data-ctog="' + nid + '"]').click(); await tick(60);
+      ok(q('#p-portal .cmt a[href="https://example.com/map"]') && q('[data-ch="' + nid + '/' + c1 + '"]'), '펼치면 선생님 게시판에 댓글·가리기 단추');
+      if (!pb.document.querySelector('.cmt')) { pb.document.querySelector('[data-ctog="' + nid + '"]').click(); await tick(40); }
       q('[data-ch="' + nid + '/' + c1 + '"]').click(); await tick(100);
       ok(CM()[c1].hid === true && /선생님이 가린 댓글/.test(pb.document.querySelector('.cmt').textContent) && !pb.document.querySelector('.cmt a'), '가리기 → 학생에게는 가린 댓글로(원문은 남음)');
       q('[data-ch="' + nid + '/' + c1 + '"]').click(); await tick(100);
@@ -1856,9 +1870,14 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(Object.values(CM()).some((c) => c.s === 't') && /선생님/.test(pb.document.querySelector('.cmt.tch b').textContent), '선생님 댓글');
       for (let i = 0; i < 3; i++) await fa.set('portal/ncmt/' + nid + '/more' + i, { s: A.sid, t: '댓글 ' + i, at: db.now + i });
       await tick(100);
-      ok(pb.document.querySelectorAll('.post-list .cmt').length === 3 && /이전 댓글 2개/.test(pb.document.querySelector('[data-cmore]').textContent), '댓글이 많으면 최근 3개 + [이전 댓글 보기]');
-      pb.document.querySelector('[data-cmore]').click(); await tick(60);
-      ok(pb.document.querySelectorAll('.post-list .cmt').length === 5, '[이전 댓글 보기] → 모두');
+      ok(pb.document.querySelectorAll('.post-list .cmt').length === 5, '펼쳐 둔 댓글은 새 댓글이 와도 펼친 채로 모두');
+      // 선생님 답글 → 그 댓글을 지우면 답글도 함께
+      q('[data-cr="' + nid + '/more0/' + A.sid + '"]').click(); await tick(40); td.querySelector('.modal-bg #tcT').value = '좋아요'; td.querySelector('.modal-bg #tcS').click(); await tick(120);
+      const tr = Object.keys(CM()).find((k) => CM()[k].r === 'more0' && CM()[k].s === 't');
+      ok(tr && q('#p-portal .cmt.re.tch'), '선생님 답글');
+      q('[data-cx2="' + nid + '/more0"]').click(); await confirmAsk(tw); await tick(100);
+      ok(!CM().more0 && !CM()[tr], '댓글 지우기 → 달린 답글도 함께');
+      await fa.set('portal/ncmt/' + nid + '/more0', { s: A.sid, t: '댓글 0', at: db.now }); await tick(60);
       // 댓글 받지 않는 글
       q('#p-portal [data-ne="' + nid + '"]').click(); await tick(40); td.querySelector('.modal-bg #nCmt').checked = false; td.querySelector('.modal-bg #nS').click(); await tick(200);
       ok(NT()[nid].cmt === false && !pb.document.querySelector('[data-cw]') && pb.document.querySelectorAll('.post-list .cmt').length === 5 && await den(fb2.set('portal/ncmt/' + nid + '/zz5', { s: B.sid, t: '막힌 글', at: db.now })), '학생 댓글 끄기 → 쓰기 단추 없음·규칙도 거절(있던 댓글은 남음)');
