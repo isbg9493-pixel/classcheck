@@ -274,7 +274,86 @@
     return out;
   }
 
-  const api = { cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
+  /* ================= 🎁 마니또 (2026-12-15) =================
+   * '한 바퀴 원': 참여 학생을 한 줄로 이어 A→B→C→…→A. 서로가 서로의 마니또(A↔B)가 되는 일이 없고,
+   * 중간에 한 명이 빠져도 그 학생 앞뒤만 이으면 된다(다른 학생 짝은 그대로).
+   * maniw = {giver: {to: receiver}}  (giver 가 receiver 를 몰래 챙긴다)
+   */
+  const MANI_MISSIONS = [
+    '친구에게 먼저 밝게 인사하기', '친구의 좋은 점 하나 찾아서 몰래 적어 두기', '친구가 들고 있는 짐 들어 주기',
+    '친구 책상 주변 쓰레기 몰래 치워 주기', '친구 이름을 불러 주며 칭찬 한마디 하기', '친구가 발표하면 크게 박수 쳐 주기',
+    '쉬는 시간에 친구에게 말 걸어 보기', '친구에게 비밀 쪽지 한 통 보내기', '친구가 모르는 것 친절하게 알려 주기',
+    '친구에게 연필이나 지우개 빌려주기', '급식 시간에 친구 옆에서 이야기 나누기', '친구가 좋아하는 것 알아내기',
+    '친구에게 고맙다고 말할 일 만들기', '친구와 같이 놀자고 먼저 말하기', '친구가 힘들어 보이면 괜찮은지 물어보기',
+    '친구 신발장이나 사물함 정리 몰래 도와주기', '친구에게 응원 한마디 하기', '친구에게 오늘의 좋은 소식 전해 주기',
+    '친구 그림이나 글을 보고 멋지다고 말하기', '크리스마스 카드에 들어갈 따뜻한 말 미리 생각하기'
+  ];
+  const maniKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+  /** 금지 짝 목록(['s01|s05', …] 또는 {id: 's01|s05'}) → 빠르게 찾는 표. 짝 금지는 양쪽 다(A가 B도, B가 A도 안 됨) */
+  function maniBanSet(bans) {
+    const out = {}; (Array.isArray(bans) ? bans : Object.values(bans || {})).forEach((x) => { const p = String(x || '').split('|'); if (p[0] && p[1] && p[0] !== p[1]) out[maniKey(p[0], p[1])] = true; });
+    return out;
+  }
+  /**
+   * 마니또 원 만들기. sids = 참여 학생, bans = 금지 짝. 돌려줌 = 원 순서 [a, b, c…] (a→b, b→c, …, 마지막→a) 또는 null(못 만듦)
+   * 3명 이상이어야 한다(2명이면 서로가 서로의 마니또가 됨). 무작위로 섞은 뒤 '금지 짝이 아닌 다음 사람'을 골라 가는 백트래킹.
+   */
+  function makeMani(sids, bans, rnd) {
+    const r = rnd || Math.random, n = sids.length; if (n < 3) return null;
+    const B = maniBanSet(bans), bad = (a, b) => !!B[maniKey(a, b)];
+    const shuf = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+    let steps = 0;
+    for (let tryN = 0; tryN < 30; tryN++) {
+      const order = shuf(sids), path = [order[0]], used = { [order[0]]: true };
+      const go = () => {
+        if (++steps > 200000) return false;
+        if (path.length === n) return !bad(path[n - 1], path[0]);
+        const last = path[path.length - 1];
+        for (const s of shuf(sids)) {
+          if (used[s] || bad(last, s)) continue;
+          used[s] = true; path.push(s);
+          if (go()) return true;
+          path.pop(); delete used[s];
+        }
+        return false;
+      };
+      if (go()) return path;
+      if (steps > 200000) break;
+    }
+    return null;
+  }
+  /** 원 순서 → maniw 값 {giver: {to, at}} */
+  function maniPairs(order, at) {
+    const w = {}; order.forEach((s, i) => (w[s] = { to: order[(i + 1) % order.length], at: at || 0 })); return w;
+  }
+  /** maniw 에서 원 순서 되찾기(시작 = first 또는 번호가 가장 앞인 학생). 끊겼거나 여러 고리면 ok:false */
+  function maniChain(maniw, first) {
+    const w = maniw || {}, ks = Object.keys(w).filter((k) => w[k] && w[k].to).sort();
+    if (!ks.length) return { order: [], ok: false };
+    const start = first && w[first] ? first : ks[0], order = [start], seen = { [start]: true };
+    let cur = w[start].to;
+    while (cur && cur !== start && !seen[cur] && w[cur]) { order.push(cur); seen[cur] = true; cur = w[cur].to; }
+    return { order, ok: cur === start && order.length === ks.length };
+  }
+  /** 누가 이 학생의 마니또인지 (receiver → giver) */
+  function maniGiverOf(maniw, sid) { const w = maniw || {}; return Object.keys(w).find((g) => w[g] && w[g].to === sid) || null; }
+  /** 한 학생을 원에서 빼기(전학·오래 결석): 그 학생을 챙기던 사람이 그 학생이 챙기던 친구를 이어받는다. 돌려줌 = update 할 조각 또는 null(3명 아래가 됨) */
+  function maniDrop(maniw, sid, at) {
+    const w = maniw || {}; if (!w[sid]) return null;
+    const g = maniGiverOf(w, sid), to = w[sid].to;
+    if (!g || !to || g === to || Object.keys(w).length <= 3) return null;
+    return { ['portal/maniw/' + sid]: null, ['portal/maniw/' + g]: { to, at: at || 0 } };
+  }
+  /** 오늘의 미션: 시작한 날부터 하루에 하나씩 차례로 (목록 끝에 가면 처음부터) */
+  function maniMission(list, startDay, day) {
+    const L = (list && list.length ? list : MANI_MISSIONS);
+    const n = Math.max(0, Math.round((toDate(day) - toDate(startDay)) / 86400000));
+    return L[n % L.length];
+  }
+  /** 선생님이 고친 미션 글(한 줄에 하나) → 목록. 비면 기본 목록 */
+  const maniMissions = (txt) => { const l = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60); return l.length ? l : MANI_MISSIONS; };
+
+  const api = { MANI_MISSIONS, maniBanSet, makeMani, maniPairs, maniChain, maniGiverOf, maniDrop, maniMission, maniMissions, cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

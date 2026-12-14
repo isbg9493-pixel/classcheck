@@ -15,12 +15,12 @@
   'use strict';
   // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
   const $ = (id) => { const pg = document.getElementById('p-settings'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'tsrc', 'chatmsg', 'pfile'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'tsrc', 'chatmsg', 'pfile', 'maniImg'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
-  const SIDE = ['chatmsg', 'pfile'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다
+  const SIDE = ['chatmsg', 'pfile', 'maniImg'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다 (🎁 마니또 사진 maniImg: 규칙을 새로 게시하기 전에는 막혀 있어서 함께 넣으면 전체가 실패)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal', 'tasks', 'tsrc'].indexOf(k) < 0);   // 🗂️ 내 업무는 선생님 것이라 새 학년에도 남김
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
-  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt'];
+  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행']];
@@ -207,7 +207,12 @@
     // 채팅 글·게시판 파일(chatmsg·pfile)은 따로: 예전 규칙에서는 통째로 쓰기가 막혀 있어, 같이 넣으면 불러오기 전체가 실패한다
     if (T.wipeTalk) await T.wipeTalk();
     const up = {}; KEYS.filter((k) => SIDE.indexOf(k) < 0).forEach((k) => { up[k] = j.data[k] == null ? null : j.data[k]; });
-    T.upd('', up, '백업을 불러왔어요.').then(() => { const s = {}; SIDE.forEach((k) => { if (j.data[k] != null) s[k] = j.data[k]; }); return Object.keys(s).length ? T.FB.update('', s).catch(() => toast('채팅 글·게시판 파일은 불러오지 못했어요. 보안 규칙을 새로 게시한 뒤 다시 해 주세요.')) : null; }).catch(() => {});
+    T.upd('', up, '백업을 불러왔어요.').then(async () => {
+      // 하나씩 따로 쓴다 — 하나가 막혀도(옛 규칙) 나머지는 들어가게
+      const bad = [];
+      for (const k of SIDE) { if (j.data[k] == null) continue; try { await T.FB.update('', { [k]: j.data[k] }); } catch (e) { bad.push({ chatmsg: '채팅 글', pfile: '게시판 파일', maniImg: '마니또 사진' }[k] || k); } }
+      if (bad.length) toast(bad.join('·') + '은(는) 불러오지 못했어요. 보안 규칙을 새로 게시한 뒤 다시 해 주세요.');
+    }).catch(() => {});
   }
   async function resetAll() {
     if (!(await ask('새 학년 초기화: 명단·PIN·체크보드·증빙·모둠·자리·출석부·MKL 장부를 모두 지울까요?\n(MKL을 보관하려면 먼저 💰 MKL → 목표·시즌 → 시즌 종료를 해 두세요)\n교사 비밀번호·체크 종류·MKL 상점·📚 지난 점수 기록은 남아요. 되돌릴 수 없어요.', '다음 단계', true))) return;
@@ -216,6 +221,7 @@
     if (T.wipeTalk) await T.wipeTalk();   // 채팅 글·게시판 파일 먼저(방·글 목록이 남아 있을 때)
     const up = {}; RESET.filter((k) => SIDE.indexOf(k) < 0).forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; }); PORTAL_RESET.forEach((k) => { up['portal/' + k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
+    await T.FB.set('maniImg', null).catch(() => {});   // 🎁 마니또 사진 (옛 규칙이면 조용히 넘어감)
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});
   }

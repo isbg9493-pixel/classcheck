@@ -135,8 +135,31 @@ function makeDB() {
       if (k[1] === 'chat' && k.length === 4 && k[3] === 'lastAt') { const r = getAt('portal/chat/' + k[2]); return !!okMe && !!r && r.st === 'open' && (r.m || {})[my] === true && typeof v === 'number' && v <= db.now + 120000; }
       // 💬 게시판 댓글: 있는 글(댓글 받는 글)에 내 이름으로 새 댓글만 — 고치기·지우기·가림 표시 못 함
       if (k[1] === 'ncmt' && k.length === 4) { const n0 = getAt('portal/notice/' + k[2]); return !!okMe && getAt(p) == null && !!v && !!n0 && !!n0.title && n0.cmt !== false && v.s === my && Object.keys(v).every((x) => ['s', 't', 'at', 'r'].indexOf(x) >= 0) && (v.r == null || (typeof v.r === 'string' && !!getAt('portal/ncmt/' + k[2] + '/' + v.r + '/s') && getAt('portal/ncmt/' + k[2] + '/' + v.r + '/r') == null)) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 300 && typeof v.at === 'number' && v.at > db.now - 120000 && v.at < db.now + 120000; }
+      // 🎁 마니또 (database.rules.json 과 같게): 진행 중(on·guess)일 때 내가 원에 있으면 내 기록 새로 쓰기·지우기(쪽지 기록은 못 지움),
+      //   내가 챙기는 친구에게만 비밀 쪽지(새 글만, seen 없이), 받은 쪽지 읽음 표시, 추리는 guess 때만 원에 있는 다른 친구로
+      const mst = getAt('portal/mani/st'), live = mst === 'on' || mst === 'guess';
+      if (k[1] === 'manilog' && k.length === 4) {
+        if (!act(k[2]) || !live || !getAt('portal/maniw/' + k[2] + '/to')) return false;
+        const old = getAt(p);
+        if (v == null) return !!old && old.k !== 'note';
+        if (old != null) return false;
+        return Object.keys(v).every((x) => ['t', 'at', 'k', 'img', 'ms'].indexOf(x) >= 0) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 200 && typeof v.at === 'number' && (v.k == null || v.k === 'note') && (v.img == null || v.img === true) && (v.ms == null || (typeof v.ms === 'string' && v.ms.length <= 80));
+      }
+      if (k[1] === 'maniin' && k.length === 4) {
+        const my2 = (getAt('bind/' + uid) || {}).s;
+        if (!my2 || !act(my2) || !live || getAt(p) != null || !v || v.seen != null) return false;
+        return getAt('portal/maniw/' + my2 + '/to') === k[2] && Object.keys(v).every((x) => ['t', 'at'].indexOf(x) >= 0) && typeof v.t === 'string' && v.t.length >= 1 && v.t.length <= 200 && typeof v.at === 'number';
+      }
+      if (k[1] === 'maniin' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/maniin/' + k[2] + '/' + k[3]) != null && v === true;
+      if (k[1] === 'maniguess' && k.length === 3) return !!act(k[2]) && mst === 'guess' && (v == null || (typeof v === 'string' && v !== k[2] && !!getAt('portal/maniw/' + v)));
       if (k[1] === 'chatIdx' && k.length === 4) return !!act(k[2]) && ((v === true && (after('portal/chat/' + k[3]) || {}).by === k[2]) || (v == null && after('portal/chat/' + k[3]) == null));
       return false;
+    }
+    // 🎁 마니또 사진: 진행 중일 때 원에 있는 학생이 자기 칸에만 새로 쓰기·지우기
+    if (k[0] === 'maniImg' && k.length === 3) {
+      const mst = getAt('portal/mani/st');
+      if (!me(k[1]) || getAt('roster/' + k[1] + '/active') === false || !(mst === 'on' || mst === 'guess') || !getAt('portal/maniw/' + k[1] + '/to')) return false;
+      return v == null ? getAt(p) != null : getAt(p) == null && typeof v === 'string' && v.indexOf('data:image/') === 0 && v.length <= 700000;
     }
     // 💬 채팅 글: 열린 방의 멤버가 자기 이름으로 새 글만(고치기·지우기·가리기 표시 못 함)
     if (k[0] === 'chatmsg' && k.length === 3) {
@@ -196,6 +219,13 @@ function makeDB() {
     if (k[0] === 'pfile' && k.length >= 2) return true;
     if (k[0] === 'portal' && ['matchw', 'chatIdx'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if ((k[0] === 'portal' && k[1] === 'chat' && k[2]) || (k[0] === 'chatmsg' && k[1])) { const b = getAt('bind/' + uid) || {}, rid = k[0] === 'chatmsg' ? k[1] : k[2]; if (b.s && b.p === getAt('pins/' + b.s) && (getAt('portal/chat/' + rid + '/m') || {})[b.s] === true) return true; }
+    if (k[0] === 'portal' && k[1] === 'mani') return true;
+    if (k[0] === 'portal' && ['maniw', 'maniin', 'maniguess'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
+    // 🎁 내 마니또 기록·사진: 나 / 공개 뒤(mani/res)에는 그 학생이 챙겨 준 친구도
+    if ((k[0] === 'portal' && k[1] === 'manilog' && k[2]) || (k[0] === 'maniImg' && k[1] && k[2])) {
+      const who = k[0] === 'maniImg' ? k[1] : k[2], b = getAt('bind/' + uid) || {};
+      if (b.s && b.p === getAt('pins/' + b.s) && getAt('roster/' + b.s + '/active') !== false && (b.s === who || getAt('portal/mani/res/' + b.s) === who)) return true;
+    }
     if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
@@ -1885,6 +1915,131 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(!CM()[c1] && Object.keys(CM()).length === 4, '선생님이 댓글 하나 지우기');
       q('#p-portal [data-nx="' + nid + '"]').click(); await confirmAsk(tw); await tick(120);
       ok(!NT()[nid] && !(db.data.pfile || {})[nid] && !(db.data.portal.ncmt || {})[nid], '글 지우기 → 파일·댓글도 함께');
+    }
+    // ㊳ 🎁 마니또 (2026-12-15): 한 바퀴 원(참여 제외·금지 짝) → 학생에게 '내가 챙길 친구'(자기 것만) → 기록·사진·비밀 쪽지 → 추리 → 세리머니 → 공개(내 마니또가 해 준 일) → MKL → 지우기
+    console.log('㊳ 마니또');
+    {
+      const td = tw.document, q = (sel) => td.querySelector('#p-portal ' + sel), den2 = (pr) => pr.then(() => false, () => true);
+      const sSec = async (w, sct) => { click(w, '.tab[data-t="cls"]'); await tick(50); const b = w.document.querySelector('.p-nav [data-s="' + sct + '"]'); if (b) b.click(); await tick(60); };
+      tw.__fastPick = true;
+      ok(tw.T.menuGroups().find((g) => g.g === 'tools').items.some((it) => it.sec === 'mani'), '🎲 수업 도구 메뉴에 🎁 마니또');
+      tw.T.portalOpen('pick'); await tick(80);
+      ok(!!q('#toMani'), '🎲 뽑기 화면에 마니또 바로가기');
+      q('#toMani').click(); await tick(100);
+      ok(!!q('#mnGo') && q('#mnRev').value.slice(5) === '12-24', '준비 화면(공개 날짜 기본 12/24)');
+      const stAll = tw.T.students(), X = stAll.find((x) => x.sid !== A.sid && x.sid !== B.sid);
+      const inp = td.querySelector('#p-portal #mnIn input[value="' + X.sid + '"]'); inp.checked = false; inp.dispatchEvent(new tw.Event('change')); await tick(80);
+      ok(db.data.portal.manix.out[X.sid] === true, '🙅 참여 제외 저장');
+      q('#mnB1').value = A.sid; q('#mnB2').value = B.sid; q('#mnBAdd').click(); await tick(80);
+      ok(Object.values(db.data.portal.manix.ban || {}).indexOf(A.sid + '|' + B.sid) >= 0 && /✕/.test(q('.att-row').textContent), '🚫 금지 짝 저장');
+      await tw.T.FB.update('', { ['bank/daily/' + A.sid]: null, ['bank/daily/' + B.sid]: null }); await tick(40);   // 앞 시험의 하루 합계(학급 생활 상한 2)를 비우고 시작
+      q('#mnGo').click(); await confirmAsk(tw); await tick(150);
+      const W = () => (db.data.portal || {}).maniw || {}, w0 = W(), ch = PT.maniChain(w0);
+      ok(db.data.portal.mani.st === 'on' && Object.keys(w0).length === stAll.length - 1 && !w0[X.sid] && ch.ok, '뽑기: 제외 학생 빼고 한 바퀴 원(' + Object.keys(w0).length + '명)');
+      ok(w0[A.sid].to !== B.sid && w0[B.sid].to !== A.sid && Object.keys(w0).every((g) => w0[w0[g].to].to !== g && w0[g].to !== g), '금지 짝 없음 · 서로가 서로의 마니또 없음');
+      ok(!db.data.portal.mani.who[X.sid] && Object.keys(db.data.portal.mani.who).length === Object.keys(w0).length, '참여 학생 목록(짝은 공개 안 함)');
+      ok(!td.querySelector('#p-portal .mani-row .to:not(.muted)') && td.querySelectorAll('#p-portal .mani-row').length === Object.keys(w0).length, '선생님 화면: 짝은 가려 둠');
+      q('#mnShow').click(); await tick(60);
+      ok(td.querySelector('#p-portal .mani-row .to:not(.muted)'), '👀 선생님만 보기');
+      q('#mnShow').click(); await tick(40);
+      // --- 학생 A ---
+      const toA = w0[A.sid].to, gB = PT.maniGiverOf(w0, B.sid), nm = (s) => db.data.roster[s].name;
+      click(pa, '.tab[data-t="home"]'); await tick(80);
+      ok(pa.document.querySelector('.todo.mani') && /마니또 미션/.test(txt(pa)) && pa.document.querySelector('.todo.mani').textContent.indexOf(nm(toA)) < 0, '학생 🏠 오늘: 마니또 미션(친구 이름은 안 보임)');
+      await sSec(pa, 'mani');
+      ok(pa.document.querySelector('.p-nav button').dataset.s === 'mani' && /눌러서 보기/.test(pa.document.getElementById('mnName').textContent), '🏫 우리 반 맨 앞 🎁 마니또 · 이름은 눌러야 보임');
+      pa.document.getElementById('mnName').click(); await tick(40);
+      ok(pa.document.getElementById('mnName').textContent.indexOf(nm(toA)) >= 0, '누르면 내가 챙길 친구 이름');
+      ok(await den2(fa.get('portal/maniw/' + B.sid)) && await den2(fa.get('portal/maniw')) && await den2(fa.set('portal/maniw/' + A.sid, { to: B.sid, at: 1 })) && await den2(fa.get('portal/manilog/' + B.sid)) && await den2(fa.get('portal/manix')), '규칙: 남의 짝·기록·조건은 못 읽고 내 짝도 못 바꿈');
+      ok(await den2(fa.set('portal/maniguess/' + A.sid, B.sid)), '규칙: 추리는 추리 시간에만');
+      pa.document.getElementById('mnLog').click(); await tick(40);
+      pa.document.getElementById('mlT').value = '아침에 먼저 인사했어요'; pa.document.getElementById('mlMs').checked = true; pa.document.getElementById('mlS').click(); await tick(150);
+      const LA = () => Object.entries(((db.data.portal || {}).manilog || {})[A.sid] || {}), ledA = () => Object.values((db.data.bank.ledger || {})[A.sid] || {}).filter((e) => e.ref === 'mani');
+      ok(LA().length === 1 && LA()[0][1].ms && LA()[0][1].t === '아침에 먼저 인사했어요' && ledA().length === 1 && ledA()[0].app === 'class', '✏️ 기록(오늘의 미션 함께) → MKL +1 (학급 생활)');
+      await fa.update('', { ['portal/manilog/' + A.sid + '/ph1']: { t: '사물함 정리', at: db.now, img: true }, ['maniImg/' + A.sid + '/ph1']: 'data:image/jpeg;base64,AAAA' }); await tick(80);
+      ok(LA().length === 2 && db.data.maniImg[A.sid].ph1 && ledA().length === 1, '📷 사진 기록 · 같은 날 MKL 은 한 번');
+      ok(await den2(fa.set('maniImg/' + B.sid + '/x', 'data:image/jpeg;base64,AA')) && await den2(fa.set('maniImg/' + A.sid + '/y', 'http://x')) && await den2(fa.set('portal/manilog/' + A.sid + '/ph1', { t: '고침', at: 1 })), '규칙: 남의 칸·사진 아닌 글·기록 고치기 거절');
+      pa.document.getElementById('mnNote').click(); await tick(40);
+      pa.document.getElementById('mnT').value = '늘 응원할게!'; pa.document.getElementById('mnS').click(); await tick(150);
+      const inTo = Object.values(((db.data.portal.maniin || {})[toA]) || {}), noteA = LA().find(([k, v]) => v.k === 'note');
+      ok(inTo.length === 1 && inTo[0].t === '늘 응원할게!' && !inTo[0].from && noteA, '💌 비밀 쪽지: 이름 없이 친구에게 · 내 기록에도');
+      ok(await den2(fa.set('portal/maniin/' + B.sid + '/x', { t: '가짜', at: 1 })) && await den2(fa.set('portal/manilog/' + A.sid + '/' + noteA[0], null)), '규칙: 내가 챙기지 않는 친구에게 쪽지 거절 · 쪽지 기록은 못 지움');
+      await sSec(pa, 'mani');
+      ok(pa.document.querySelectorAll('.mani-log li').length >= 3 && pa.document.querySelector('[data-mdel]'), '내 기록 목록(지우기는 활동 기록만)');
+      // --- B 의 마니또(gB)가 B 에게 쪽지 → B 화면 ---
+      const oldG = { pin: (db.data.pins || {})[gB], set: (db.data.pinset || {})[gB] };
+      await tw.T.FB.update('', { ['pins/' + gB]: '8642', ['pinset/' + gB]: true, 'bind/stuPG': { s: gB, p: '8642' } });
+      const fg = db.client('stuPG');
+      await fg.update('', { ['portal/maniin/' + B.sid + '/g1']: { t: '체육 시간 멋졌어', at: db.now }, ['portal/manilog/' + gB + '/g1']: { t: '체육 시간 멋졌어', at: db.now, k: 'note' } });
+      await fg.update('', { ['portal/manilog/' + gB + '/g2']: { t: 'B 책상 정리해 줌', at: db.now } }); await tick(100);
+      click(pb, '.tab[data-t="home"]'); await tick(80);
+      ok(/비밀 쪽지가 1통/.test(txt(pb)) && pb.document.querySelector('.tab[data-t="cls"] .cnt'), '학생 B 🏠 오늘: 마니또 쪽지 왔어요 + 탭 숫자');
+      await sSec(pb, 'mani'); await tick(1700);
+      ok(/체육 시간 멋졌어/.test(txt(pb)) && db.data.portal.maniin[B.sid].g1.seen === true && txt(pb).indexOf(nm(gB) + '의') < 0, '받은 쪽지(보낸 사람 모름) → 열어 보면 읽음');
+      // --- 선생님: 한 학생 기록 보기 ---
+      q('[data-mv="' + A.sid + '"]').click(); await tick(60);
+      ok(/아침에 먼저 인사했어요/.test(td.querySelector('.modal-bg').textContent) && td.querySelector('.modal-bg [data-mi="ph1"]'), '선생님: 학생 기록 보기(사진 단추)');
+      td.querySelector('.modal-bg [data-mi="ph1"]').click(); await tick(60);
+      ok(td.querySelector('.modal-bg #mi_ph1 img'), '사진 불러오기');
+      td.querySelector('.modal-bg [data-close]').click(); await tick(40);
+      // --- 🔍 추리 ---
+      q('#mnGuess').click(); await confirmAsk(tw); await tick(100);
+      ok(db.data.portal.mani.st === 'guess', '🔍 추리 시작');
+      await sSec(pb, 'mani');
+      ok(pb.document.getElementById('mnG') && ![...pb.document.querySelectorAll('#mnG option')].some((o) => o.value === B.sid || o.value === X.sid), '추리 목록: 나와 참여 안 한 학생은 없음');
+      pb.document.getElementById('mnG').value = gB; pb.document.getElementById('mnGS').click(); await tick(100);
+      ok(db.data.portal.maniguess[B.sid] === gB, '학생 B 추리 저장');
+      ok(await den2(fa.set('portal/maniguess/' + A.sid, A.sid)) && await den2(fa.set('portal/maniguess/' + A.sid, X.sid)) && await den2(fa.set('portal/maniguess/' + B.sid, A.sid)), '규칙: 나·참여 안 한 학생·남의 추리 거절');
+      const wrong = Object.keys(w0).find((s) => s !== A.sid && s !== PT.maniGiverOf(w0, A.sid));
+      await fa.set('portal/maniguess/' + A.sid, wrong); await tick(60);
+      // --- 🎉 세리머니 → 공개 ---
+      q('#mnCer').click(); await tick(60);
+      const steps = Object.keys(w0).length;
+      for (let i = 0; i < steps; i++) {
+        const go = td.querySelector('.modal-bg #mcGo'); if (!go) break; go.click(); await tick(150);
+        if (i === 0) ok(td.querySelector('.modal-bg .pick-roll b.fin') && /몰래 한 일/.test(td.querySelector('.modal-bg').textContent), '세리머니: 두구두구 → 마니또 이름 · 한 일 수');
+        td.querySelector('.modal-bg #mcN').click(); await tick(40);
+      }
+      ok(td.querySelector('.modal-bg .mani-ring') && td.querySelectorAll('.modal-bg .mani-ring b').length === steps + 1 && db.data.portal.mani.st === 'guess', '세리머니 끝: 원 전체 · 아직 학생 화면엔 비공개');
+      td.querySelector('.modal-bg #mcPub').click(); await tick(150);
+      const res = db.data.portal.mani.res;
+      ok(db.data.portal.mani.st === 'open' && res[B.sid] === gB && Object.keys(res).length === steps, '📣 학생 화면에도 공개 (res)');
+      td.querySelector('.modal-bg [data-close]').click(); await tick(60);
+      await sSec(pb, 'mani'); await tick(120);
+      ok(pb.document.querySelector('.mani-hero.open b').textContent === nm(gB) && /추리 성공/.test(txt(pb)) && /B 책상 정리해 줌/.test(txt(pb)), '학생 B: 내 마니또 · 추리 성공 · 해 준 일 타임라인');
+      ok(!(await den2(fb2.get('portal/manilog/' + gB))) && await den2(fb2.get('portal/manilog/' + A.sid === gB ? X.sid : A.sid)), '규칙: 공개 뒤 내 마니또 기록만 읽힘');
+      await sSec(pa, 'mani');
+      ok(/아쉬워요/.test(txt(pa)) && pa.document.querySelector('.mani-hero.open'), '학생 A: 추리 실패 표시');
+      ok(await den2(fa.set('portal/manilog/' + A.sid + '/late', { t: '늦은 기록', at: db.now })), '규칙: 공개 뒤에는 기록 못 씀');
+      // --- 💰 추리 성공 MKL ---
+      tw.T.portalOpen('mani'); await tick(80);
+      q('#mnGb').click(); await confirmAsk(tw); await tick(120);
+      const gbB = Object.values(db.data.bank.ledger[B.sid] || {}).filter((e) => e.ref === 'mani:guess');
+      ok(db.data.portal.mani.gb === true && gbB.length === 1 && gbB[0].amt === 2 && !Object.values(db.data.bank.ledger[A.sid] || {}).some((e) => e.ref === 'mani:guess') && !q('#mnGb'), '💰 맞힌 학생만 +2 (한 번)');
+      // --- 원에서 빼기(전학) 는 계산만 확인 ---
+      const drop = PT.maniDrop(w0, B.sid, 1);
+      ok(drop && drop['portal/maniw/' + gB].to === w0[B.sid].to, '원에서 빼기: 앞 사람이 뒤 친구를 이어받음');
+      // --- 모두 지우기 ---
+      q('#mnEnd').click(); await confirmAsk(tw); await tick(150);
+      ok(!db.data.portal.mani && !db.data.portal.maniw && !db.data.portal.manilog && !db.data.portal.maniin && !db.data.maniImg && db.data.portal.manix.out[X.sid], '모두 지우기(조건은 남음)');
+      await sSec(pa, 'jobs');
+      ok(!pa.document.querySelector('.p-nav [data-s="mani"]'), '학생 화면에서 🎁 마니또가 사라짐');
+      await tw.T.FB.update('', { 'portal/manix': null, 'bind/stuPG': null, ['pins/' + gB]: oldG.pin == null ? null : oldG.pin, ['pinset/' + gB]: oldG.set == null ? null : oldG.set }); await tick(60);
+      if (process.env.DUMP) {   // 화면 점검용 (마니또 진행 중)
+        const dir = process.env.DUMP, sv = (w, name) => fs.writeFileSync(path.join(dir, name + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));
+        tw.T.portalOpen('mani'); await tick(80); sv(tw, 'tp-mani-setup');
+        q('#mnGo').click(); await confirmAsk(tw); await tick(150);
+        const w1 = W(), toA1 = w1[A.sid].to;
+        await fa.update('', { ['portal/manilog/' + A.sid + '/d1']: { t: '아침에 먼저 인사하고 지우개를 주워 줬어요', at: db.now, ms: '친구에게 먼저 밝게 인사하기' }, ['portal/manilog/' + A.sid + '/d2']: { t: '오늘 발표 멋졌어!', at: db.now + 1, k: 'note' }, ['portal/maniin/' + toA1 + '/d2']: { t: '오늘 발표 멋졌어!', at: db.now + 1 } });
+        await tick(80); tw.T.portalOpen('mani'); await tick(80); sv(tw, 'tp-mani');
+        click(pa, '.tab[data-t="home"]'); await tick(60); sv(pa, 'sp-home-mani');
+        await sSec(pa, 'mani'); sv(pa, 'sp-mani');
+        q('#mnCer').click(); await tick(60); sv(tw, 'tp-mani-cer0'); td.querySelector('.modal-bg #mcGo').click(); await tick(150); sv(tw, 'tp-mani-cer1');
+        for (let i = 0; i < 40 && td.querySelector('.modal-bg #mcN'); i++) { td.querySelector('.modal-bg #mcN').click(); await tick(20); const g2 = td.querySelector('.modal-bg #mcGo'); if (g2) { g2.click(); await tick(120); } }
+        sv(tw, 'tp-mani-cer2'); td.querySelector('.modal-bg #mcPub').click(); await tick(150); td.querySelector('.modal-bg [data-close]').click();
+        await sSec(pa, 'mani'); await tick(100); sv(pa, 'sp-mani-open');
+        await tw.T.FB.update('', { 'portal/mani': null, 'portal/maniw': null, 'portal/manilog': null, 'portal/maniin': null, 'portal/maniguess': null, 'portal/manix': null }); await tick(60);
+      }
     }
     if (process.env.DUMP) {
       const dir = process.env.DUMP, save = (w, name) => fs.writeFileSync(path.join(dir, name + '.html'), '<!doctype html>' + w.document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="css\//g, 'href="' + path.join(__dirname, '..', 'css') + '/'));

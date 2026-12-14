@@ -403,3 +403,6 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .bg-mate small{opacity:.5;margin-right:2px}
 .bg-mate.on{background:var(--ink,#1f2a44);color:#fff;border-color:var(--ink,#1f2a44)}
 .bg-line{display:block;font-weight:400;opacity:.8}
+/* 🎁 마니또 오늘 할 일 칸 */
+.todo.mani{border-color:#c0392b;background:#fff4f4}
+.todo.mani.done{border-color:var(--ok);background:var(--ok-soft)}

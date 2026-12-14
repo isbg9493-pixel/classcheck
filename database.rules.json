@@ -516,6 +516,60 @@
             }
           }
         }
+      },
+      "mani": {
+        ".read": "auth != null"
+      },
+      "maniw": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false"
+        }
+      },
+      "manilog": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false || (auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && root.child('portal/mani/res/' + root.child('bind/' + auth.uid + '/s').val()).val() === $sid)",
+          "$id": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && (root.child('portal/mani/st').val() === 'on' || root.child('portal/mani/st').val() === 'guess') && root.child('portal/maniw/' + $sid + '/to').exists() && ((!data.exists() && newData.exists()) || (!newData.exists() && data.child('k').val() !== 'note'))",
+            ".validate": "newData.hasChildren(['t', 'at']) && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 200 && newData.child('at').isNumber() && (!newData.child('k').exists() || newData.child('k').val() === 'note') && (!newData.child('img').exists() || newData.child('img').val() === true) && (!newData.child('ms').exists() || (newData.child('ms').isString() && newData.child('ms').val().length <= 80))",
+            "$o": {
+              ".validate": "$o.matches(/^(t|at|k|img|ms)$/)"
+            }
+          }
+        }
+      },
+      "maniin": {
+        "$to": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $to && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $to).val() && root.child('roster/' + $to).exists() && root.child('roster/' + $to + '/active').val() !== false",
+          "$id": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && !data.exists() && newData.exists() && (root.child('portal/mani/st').val() === 'on' || root.child('portal/mani/st').val() === 'guess') && root.child('portal/maniw/' + root.child('bind/' + auth.uid + '/s').val() + '/to').val() === $to && !newData.child('seen').exists()",
+            ".validate": "newData.hasChildren(['t', 'at']) && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 200 && newData.child('at').isNumber()",
+            "$o": {
+              ".validate": "$o.matches(/^(t|at|seen)$/)"
+            },
+            "seen": {
+              ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $to && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $to).val() && root.child('roster/' + $to).exists() && root.child('roster/' + $to + '/active').val() !== false && data.parent().exists()",
+              ".validate": "newData.val() === true"
+            }
+          }
+        }
+      },
+      "maniguess": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && root.child('portal/mani/st').val() === 'guess'",
+          ".validate": "newData.isString() && newData.val() !== $sid && root.child('portal/maniw/' + newData.val()).exists()"
+        }
+      }
+    },
+    "maniImg": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$sid": {
+        "$id": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false || (auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('roster/' + root.child('bind/' + auth.uid + '/s').val() + '/active').val() !== false && root.child('portal/mani/res/' + root.child('bind/' + auth.uid + '/s').val()).val() === $sid)",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && (root.child('portal/mani/st').val() === 'on' || root.child('portal/mani/st').val() === 'guess') && root.child('portal/maniw/' + $sid + '/to').exists() && ((!data.exists() && newData.exists()) || !newData.exists())",
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 700000"
+        }
       }
     },
     "tsecret": {

@@ -6,6 +6,7 @@
  *   💬 채팅방    : 명단 학생끼리 실명 채팅. 선생님이 멤버를 정해 열거나 학생 신청을 승인.
  *                  선생님은 멤버 목록에 없어도 모든 방을 언제나 본다(학생 화면에 그 사실을 알려 둔다).
  *                  닫기(기록은 남음)·메시지 가리기·선생님으로 말하기·지우기
+ *   🎁 마니또    : 한 바퀴 원으로 뽑기(참여 제외·금지 짝) → 활동 기록·사진·비밀 쪽지 → 추리 → 공개 세리머니 (아래 '마니또' 설명)
  *   📌 게시판    : 공지 글(제목·내용·링크 3·파일 3). 파일은 한 개 1MB 까지 — 무료 Firebase 에는 파일 저장소가 없어 DB(pfile)에 넣는다
  *
  * 데이터: portal/match · portal/matchw/{sid} · portal/chat/{rid} · portal/chatIdx/{sid}/{rid} · chatmsg/{rid}/{mid}
@@ -61,10 +62,12 @@
         : '<p class="small muted">[시작]을 누르면 출석한 학생 기기(🏠 오늘)에 낱말이 하나씩 떠요. 같은 낱말을 가진 친구를 찾아 짝이 돼요. 남의 낱말은 볼 수 없어요.</p>' +
           '<div class="row wrap tool-row"><span class="small">한 묶음에</span><div class="seg sm" id="mtN">' + [2, 3, 4].map((n) => '<button data-n="' + n + '" class="' + (mSize === n ? 'on' : '') + '">' + n + '명</button>').join('') + '</div>' +
           '<button class="btn primary" id="mtGo"' + (pr.length < 2 ? ' disabled' : '') + '>🤝 시작</button></div>' +
-          '<p class="small muted">학생 수가 딱 안 나눠지면 남는 학생은 다른 묶음에 한 명씩 들어가요(혼자 남지 않게).</p>');
+          '<p class="small muted">학생 수가 딱 안 나눠지면 남는 학생은 다른 묶음에 한 명씩 들어가요(혼자 남지 않게).</p>') +
+      '<hr><div class="row between"><h3>🎁 마니또 <small class="muted">' + esc(T.maniInfo()) + '</small></h3><button class="btn sm primary" id="toMani">🎁 마니또 열기</button></div>';
     el.querySelectorAll('#pkN [data-n]').forEach((b) => (b.onclick = () => { pickN = Number(b.dataset.n); T.render(); }));
     $('pkSkip').onchange = (e) => { pickSkip = e.target.checked; T.render(); };
     $('pkGo').onclick = () => drawPick(pool);
+    $('toMani').onclick = () => T.portalOpen('mani');
     if ($('pkReset')) $('pkReset').onclick = () => { store.del(usedKey()); lastPick = []; T.render(); };
     if (!on) {
       el.querySelectorAll('#mtN [data-n]').forEach((b) => (b.onclick = () => { mSize = Number(b.dataset.n); T.render(); }));
@@ -297,6 +300,196 @@
     };
   }
 
+  /* ================= 🎁 마니또 (2026-12-15) =================
+   * 한 바퀴 원(A→B→C→…→A)으로 뽑는다 — 서로가 서로의 마니또가 되지 않고, 한 명이 빠져도 앞뒤만 이으면 된다(PORTAL.makeMani).
+   *   준비: 공개 날짜 · 🙅 참여 제외 · 🚫 짝 금지(양쪽 다) · 📝 오늘의 미션 목록 → portal/manix (선생님만)
+   *   진행(st on): 학생 기기에 '내가 몰래 챙길 친구'(portal/maniw/{sid} — 자기 것만 읽힘) → 활동 기록·사진·비밀 쪽지
+   *   🔍 추리(st guess): 학생이 '내 마니또는 누구일까?'를 고름(maniguess)
+   *   🎉 공개(st open): 세리머니(원을 따라 한 명씩) → mani/res {받은 친구: 마니또} 를 올리면 학생 화면에도 공개 + 내 마니또가 해 준 일 타임라인
+   * 짝은 교실 TV 에 비칠 수 있어 기본으로 가려 둔다([👀 선생님만 보기]).
+   */
+  let maniShow = false;
+  const MX = () => D().manix || {};
+  const defRev = () => { const t = today(), y = Number(t.slice(0, 4)); return t <= y + '-12-24' ? y + '-12-24' : (y + 1) + '-12-24'; };
+  const maniOrder = () => { const w = D().maniw || {}, first = T.students(true).map((s) => s.sid).find((s) => w[s]); return PORTAL.maniChain(w, first); };
+  const logsOf = (sid) => Object.keys((D().manilog || {})[sid] || {}).map((k) => Object.assign({ id: k }, D().manilog[sid][k])).sort((a, b) => a.at - b.at);
+  const maniStat = { on: ['ok', '진행 중'], guess: ['warn', '🔍 추리 중'], open: ['pri', '🎉 공개함'] };
+  T.maniInfo = () => { const M = D().mani; return M && M.at ? (maniStat[M.st] || maniStat.on)[1] + ' · 공개 ' + PORTAL.shortDay(M.rev || defRev()) : '한 바퀴 원으로 뽑아요'; };
+
+  function maniSec(el) {
+    const M = D().mani, X = MX();
+    if (!M || !M.at) return maniSetup(el, X);
+    const w = D().maniw || {}, parts = T.students(true).filter((s) => w[s.sid]), ch = maniOrder(), st = M.st || 'on';
+    const G = D().maniguess || {}, res = M.res || {}, gone = parts.filter((s) => s.active === false);
+    const mis = PORTAL.maniMission(PORTAL.maniMissions(M.miss), PORTAL.ymd(new Date(M.at)), today());
+    const cnt = (sid) => { const L = logsOf(sid); return { act: L.filter((x) => x.k !== 'note').length, note: L.filter((x) => x.k === 'note').length, img: L.filter((x) => x.img).length, last: L.length ? L[L.length - 1].at : 0 }; };
+    const none = parts.filter((s) => s.active !== false && !logsOf(s.sid).length);
+    const guessN = parts.filter((s) => G[s.sid]).length, right = parts.filter((s) => G[s.sid] && G[s.sid] === PORTAL.maniGiverOf(w, s.sid));
+    const dd = PORTAL.dday(M.rev || defRev(), today());
+    el.innerHTML = '<div class="row between"><h3>🎁 마니또 <span class="chip ' + (maniStat[st] || maniStat.on)[0] + '">' + (maniStat[st] || maniStat.on)[1] + '</span></h3><small class="muted">' + parts.length + '명 · 공개 ' + esc(PORTAL.shortDay(M.rev || defRev())) + (dd && st !== 'open' ? ' (' + dd + ')' : '') + '</small></div>' +
+      (st !== 'open' ? '<p class="mani-mis"><b>📝 오늘의 미션</b> ' + esc(mis) + '</p>' : '') +
+      (!ch.ok ? '<p class="small warn-text">⚠️ 원이 이어지지 않았어요. [모두 지우기] 뒤 다시 뽑아 주세요.</p>' : '') +
+      (gone.length ? '<p class="small warn-text">⚠️ 전학 처리된 학생이 원에 있어요: ' + gone.map((s) => esc(s.name) + ' <button class="btn sm" data-mdrop="' + s.sid + '">원에서 빼기</button>').join(' ') + '</p>' : '') +
+      '<div class="row wrap tool-row">' +
+      (st === 'on' ? '<button class="btn warn" id="mnGuess">🔍 추리 시작</button>' : '') +
+      (st === 'guess' ? '<button class="btn ghost" id="mnBack">추리 멈추기</button>' : '') +
+      '<button class="btn ok" id="mnCer">🎉 ' + (st === 'open' ? '세리머니 다시 보기' : '공개 세리머니') + '</button>' +
+      (st !== 'open' ? '<button class="btn" id="mnShow">' + (maniShow ? '🙈 가리기' : '👀 선생님만 보기') + '</button><button class="btn" id="mnMis">📝 미션 고치기</button>' : '') +
+      (st === 'open' && right.length && !M.gb ? '<button class="btn primary" id="mnGb">💰 추리 성공 ' + right.length + '명 +2씩</button>' : '') +
+      (st === 'on' && !Object.keys(D().manilog || {}).length ? '<button class="btn ghost" id="mnRe">다시 뽑기</button>' : '') +
+      '<button class="btn ghost" id="mnEnd">모두 지우기</button></div>' +
+      (st === 'guess' || (st === 'open' && guessN) ? '<p class="small">🔍 추리한 학생 ' + guessN + ' / ' + parts.length + '명' + (st === 'open' ? ' · 맞힌 학생 ' + right.length + '명' + (M.gb ? ' (💰 MKL 줌)' : '') : ' · 정답은 공개할 때 알려 줘요') + '</p>' : '') +
+      (none.length && st !== 'open' ? '<p class="small muted">아직 기록이 없는 학생: ' + none.map((s) => esc(s.name)).join(', ') + '</p>' : '') +
+      '<div class="mani-tbl">' + parts.map((s) => {
+        const c = cnt(s.sid), to = w[s.sid].to, gs = G[s.sid];
+        return '<button class="mani-row' + (s.active === false ? ' gone' : '') + '" data-mv="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
+          (maniShow || st === 'open' ? '<span class="to">→ ' + esc(T.name(to)) + '</span>' : '<span class="to muted">→ 🤫</span>') +
+          '<small>✏️ ' + c.act + ' · 💌 ' + c.note + (c.img ? ' · 📷 ' + c.img : '') + (c.last ? ' · ' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(c.last)))) : '') + '</small>' +
+          (st === 'open' && gs ? '<small>' + (gs === PORTAL.maniGiverOf(w, s.sid) ? '🎯 추리 성공' : '🔍 ' + esc(T.name(gs)) + '라고 추리') + '</small>' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<p class="small muted">줄을 누르면 그 학생의 활동 기록(사진·쪽지)을 봐요. 학생은 기록을 남기면 하루 한 번 🏫 학급 생활 MKL +1 을 받아요.</p>';
+    const go = (o, msg) => up(o, msg);
+    if ($('mnGuess')) $('mnGuess').onclick = async () => { if (await ask('추리를 시작할까요?\n학생 화면에 "내 마니또는 누구일까?"가 열려요. 활동 기록·쪽지는 계속할 수 있어요.', '추리 시작')) go({ 'portal/mani/st': 'guess' }, '🔍 추리를 열었어요.'); };
+    if ($('mnBack')) $('mnBack').onclick = () => go({ 'portal/mani/st': 'on' }, '추리를 멈췄어요. 고른 답은 남아 있어요.');
+    $('mnCer').onclick = maniCeremony;
+    if ($('mnShow')) $('mnShow').onclick = () => { maniShow = !maniShow; T.render(); };
+    if ($('mnMis')) $('mnMis').onclick = maniMisEdit;
+    if ($('mnGb')) $('mnGb').onclick = async () => {
+      if (!(await ask('내 마니또를 맞힌 ' + right.length + '명에게 MKL +2씩 줄까요?\n' + right.map((s) => s.name).join(', '), '주기'))) return;
+      const now = T.FB.now(), o = { 'portal/mani/gb': true };
+      right.forEach((s) => (o['bank/ledger/' + s.sid + '/' + BANK.newId()] = { app: 'teacher', amt: 2, why: '🎁 내 마니또를 맞혔어요', at: now, day: BANK.dayOf(new Date(now)), dn: BANK.dayNo(now), ref: 'mani:guess' }));
+      go(o, '💰 MKL 을 줬어요.');
+    };
+    if ($('mnRe')) $('mnRe').onclick = async () => { if (await ask('다시 뽑을까요? 학생들의 짝이 모두 바뀌어요.', '다시 뽑기')) go({ 'portal/mani': null, 'portal/maniw': null, 'portal/maniin': null, 'portal/maniguess': null }, '처음으로 돌아왔어요. 조건을 확인하고 다시 뽑아 주세요.'); };
+    $('mnEnd').onclick = async () => {
+      if (!(await ask('마니또를 모두 지울까요?\n짝·활동 기록·사진·쪽지·추리가 모두 사라져요. (참여 제외·금지 짝·미션 목록은 남아요)', '모두 지우기', true))) return;
+      maniShow = false;
+      go({ 'portal/mani': null, 'portal/maniw': null, 'portal/manilog': null, 'portal/maniin': null, 'portal/maniguess': null, maniImg: null }, '지웠어요.');
+    };
+    el.querySelectorAll('[data-mdrop]').forEach((b) => (b.onclick = async () => {
+      const sid = b.dataset.mdrop, o = PORTAL.maniDrop(D().maniw, sid, T.FB.now());
+      if (!o) { toast('원에 남는 학생이 3명보다 적어져서 뺄 수 없어요.'); return; }
+      const g = PORTAL.maniGiverOf(D().maniw, sid);
+      o['portal/mani/who/' + sid] = null; o['portal/mani/n'] = Object.keys(D().maniw || {}).length - 1;
+      if (await ask(T.name(sid) + ' 학생을 원에서 뺄까요?\n' + T.name(g) + ' 학생이 이제 ' + T.name(o['portal/maniw/' + g].to) + ' 학생을 챙겨요. (다른 학생 짝은 그대로)', '빼기')) go(o, '원에서 뺐어요.');
+    }));
+    el.querySelectorAll('[data-mv]').forEach((b) => (b.onclick = () => maniView(b.dataset.mv)));
+  }
+
+  /** 규칙 확인: 새 규칙(2026-12-15)에만 maniImg 가 있다 — 옛 규칙이면 학생이 짝을 못 읽으므로 뽑기 전에 알린다 (한 번만 물어봄) */
+  let maniRule = null;
+  const maniRuleCheck = () => { if (maniRule !== null) return; maniRule = 'wait'; T.FB.get('maniImg/_check').then(() => { maniRule = true; }, () => { maniRule = false; }).then(() => T.render()); };
+  /** 뽑기 전: 공개 날짜 · 참여 제외 · 금지 짝 · 미션 → [🎁 마니또 뽑기] */
+  function maniSetup(el, X) {
+    maniRuleCheck();
+    const st = T.students(), out = X.out || {}, inS = st.filter((s) => !out[s.sid]);
+    const bans = Object.keys(X.ban || {}).map((k) => ({ k, p: String(X.ban[k]).split('|') })).filter((b) => b.p[0] && b.p[1]);
+    const opt = '<option value="">학생</option>' + st.map((s) => '<option value="' + s.sid + '">' + s.no + ' ' + esc(s.name) + '</option>').join('');
+    el.innerHTML = '<h3>🎁 마니또 뽑기 <small class="muted">한 바퀴 원으로 — 서로가 서로의 마니또가 되지 않아요</small></h3>' +
+      (maniRule === false ? '<p class="warn-text small">🔐 마니또를 쓰려면 먼저 ⚙️ 설정 → 🔐 보안 규칙 [📋 규칙 복사] → Firebase 에 새로 게시해 주세요. (지금 규칙으로는 학생이 자기 짝을 못 봐요)</p>' : '') +
+      '<p class="small muted">뽑으면 학생 기기 🏫 우리 반 → 🎁 마니또에 "내가 몰래 챙길 친구"가 떠요. 남의 짝은 볼 수 없어요. 매일 미션을 하고 기록(사진)·비밀 쪽지를 남기고, 공개 날 세리머니로 원을 따라 한 명씩 밝혀요.</p>' +
+      '<label class="field"><span>📅 공개 날짜</span><input type="date" id="mnRev" value="' + esc(X.rev || defRev()) + '"></label>' +
+      '<div class="row between"><span class="small"><b>🙅 참여할 학생</b> ' + inS.length + '명 (누르면 빠져요 — 오래 결석하는 학생 등)</span></div>' +
+      '<div class="mem-pick" id="mnIn">' + st.map((s) => '<label class="' + (out[s.sid] ? '' : 'on') + '"><input type="checkbox" value="' + s.sid + '"' + (out[s.sid] ? '' : ' checked') + '><span>' + s.no + ' ' + esc(s.name) + '</span></label>').join('') + '</div>' +
+      '<div class="field"><span>🚫 짝 금지 (서로 상대를 뽑지 않아요)</span><div class="att-row">' + (bans.length ? bans.map((b) => '<span class="chip">' + esc(T.name(b.p[0])) + ' ✕ ' + esc(T.name(b.p[1])) + ' <button class="x" data-mbx="' + b.k + '">✕</button></span>').join('') : '<span class="small muted">없음</span>') + '</div>' +
+      '<div class="row wrap tool-row"><select id="mnB1">' + opt + '</select><span>✕</span><select id="mnB2">' + opt + '</select><button class="btn sm" id="mnBAdd">＋ 금지 짝</button></div></div>' +
+      '<div class="row wrap tool-row"><button class="btn sm ghost" id="mnMis">📝 오늘의 미션 목록 (' + PORTAL.maniMissions(X.miss).length + '개)</button></div>' +
+      '<div class="row wrap tool-row"><button class="btn primary" id="mnGo"' + (inS.length < 3 ? ' disabled' : '') + '>🎁 마니또 뽑기</button>' + (inS.length < 3 ? '<span class="small warn-text">3명 이상이어야 해요.</span>' : '') + '</div>';
+    $('mnRev').onchange = (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) up({ 'portal/manix/rev': e.target.value }); };
+    el.querySelectorAll('#mnIn input').forEach((x) => (x.onchange = () => { x.parentNode.classList.toggle('on', x.checked); up({ ['portal/manix/out/' + x.value]: x.checked ? null : true }); }));
+    el.querySelectorAll('[data-mbx]').forEach((b) => (b.onclick = () => up({ ['portal/manix/ban/' + b.dataset.mbx]: null })));
+    $('mnBAdd').onclick = () => {
+      const a = $('mnB1').value, b = $('mnB2').value;
+      if (!a || !b || a === b) { toast('서로 다른 두 학생을 골라 주세요.'); return; }
+      if (bans.some((x) => (x.p[0] === a && x.p[1] === b) || (x.p[0] === b && x.p[1] === a))) { toast('이미 있는 금지 짝이에요.'); return; }
+      up({ ['portal/manix/ban/' + PORTAL.newId()]: a + '|' + b });
+    };
+    $('mnMis').onclick = maniMisEdit;
+    $('mnGo').onclick = async () => {
+      const ids = inS.map((s) => s.sid), order = PORTAL.makeMani(ids, X.ban);
+      if (!order) { toast('조건이 너무 많아서 원을 만들 수 없어요. 금지 짝을 줄여 주세요.'); return; }
+      const rev = /^\d{4}-\d{2}-\d{2}$/.test($('mnRev').value) ? $('mnRev').value : defRev();
+      if (!(await ask(ids.length + '명으로 마니또를 뽑을까요?\n공개 날짜: ' + PORTAL.dayLabel(rev) + '\n뽑은 뒤에는 학생 기기에 바로 떠요.', '뽑기'))) return;
+      const at = T.FB.now(), v = { at, st: 'on', rev, n: ids.length, who: {} };
+      ids.forEach((x) => (v.who[x] = true));   // 누가 참여하는지만(짝은 아님) — 학생 추리 목록용
+      if (X.miss) v.miss = X.miss;
+      maniShow = false;
+      up({ 'portal/mani': v, 'portal/maniw': PORTAL.maniPairs(order, at), 'portal/maniin': null, 'portal/maniguess': null }, '🎁 마니또를 뽑았어요! 학생 화면에 "내가 몰래 챙길 친구"가 떠요.');
+    };
+  }
+
+  /** 📝 오늘의 미션 목록 고치기 (한 줄에 하나, 비우면 기본 목록) — 시작한 날부터 하루에 하나씩 차례로 */
+  function maniMisEdit() {
+    const X = MX(), M = D().mani;
+    const cur = (M && M.at ? M.miss : X.miss) || PORTAL.MANI_MISSIONS.join('\n');
+    const m = T.modal('<h3>📝 오늘의 미션 목록</h3><p class="small muted">한 줄에 하나씩. 시작한 날부터 하루에 하나씩 차례로 나와요(끝까지 가면 처음부터). 비우면 기본 목록.</p>' +
+      '<textarea id="mmT" rows="12" style="width:100%">' + esc(cur) + '</textarea>' +
+      '<div class="row end" style="margin-top:10px"><button class="btn ghost" id="mmDef">기본 목록으로</button><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="mmS">저장</button></div>', 'wide');
+    m.querySelector('#mmDef').onclick = () => { m.querySelector('#mmT').value = PORTAL.MANI_MISSIONS.join('\n'); };
+    m.querySelector('#mmS').onclick = () => {
+      const l = m.querySelector('#mmT').value.split('\n').map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 60), t = l.join('\n');
+      const v = l.length && t !== PORTAL.MANI_MISSIONS.join('\n') ? t : null, o = { 'portal/manix/miss': v };
+      if (D().mani && D().mani.at) o['portal/mani/miss'] = v;
+      up(o, '저장했어요.').then(() => m.close(), () => {});
+    };
+  }
+
+  /** 한 학생의 활동 기록 보기 (사진은 누를 때 불러옴, 알맞지 않은 기록은 지우기) */
+  function maniView(sid) {
+    const w = D().maniw || {}, to = (w[sid] || {}).to, inN = Object.keys((D().maniin || {})[sid] || {}).length;
+    const m = T.modal('<h3>🎁 ' + esc(T.name(sid)) + '의 마니또 활동</h3><p class="small">몰래 챙기는 친구: <b>' + esc(T.name(to)) + '</b> · 이 학생이 받은 비밀 쪽지 ' + inN + '통</p><div id="mvL"></div><div class="row end" style="margin-top:10px"><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    const draw = () => {
+      const L = logsOf(sid);
+      m.querySelector('#mvL').innerHTML = L.length ? '<ul class="mani-log">' + L.map((x) => '<li' + (x.k === 'note' ? ' class="note"' : '') + '><small>' + esc(PORTAL.chatTime(x.at, today())) + (x.k === 'note' ? ' · 💌 비밀 쪽지' : '') + (x.ms ? ' · 📝 ' + esc(x.ms) : '') + '</small><p>' + esc(x.t) + '</p>' +
+        '<div class="row">' + (x.img ? '<button class="btn sm" data-mi="' + x.id + '">📷 사진 보기</button>' : '') + '<button class="btn sm ghost" data-mx="' + x.id + '">🗑</button></div><div class="mi" id="mi_' + x.id + '"></div></li>').join('') + '</ul>' : '<p class="muted small">아직 기록이 없어요.</p>';
+      m.querySelectorAll('[data-mi]').forEach((b) => (b.onclick = () => T.FB.get('maniImg/' + sid + '/' + b.dataset.mi).then((d) => { m.querySelector('#mi_' + b.dataset.mi).innerHTML = d ? '<img class="att-img" src="' + d + '" alt="">' : '<p class="small muted">사진을 찾지 못했어요.</p>'; b.remove(); }, () => toast('사진을 읽지 못했어요. 보안 규칙을 새로 게시해 주세요.'))));
+      m.querySelectorAll('[data-mx]').forEach((b) => (b.onclick = async () => { if (await ask('이 기록을 지울까요? (사진도 함께)', '지우기', true)) up({ ['portal/manilog/' + sid + '/' + b.dataset.mx]: null, ['maniImg/' + sid + '/' + b.dataset.mx]: null }, '지웠어요.').then(draw, () => {}); }));
+    };
+    draw();
+  }
+
+  /** 🎉 공개 세리머니: 원을 따라 한 명씩 — "철수의 마니또는…?" → 두구두구 → 마니또 이름(추리가 맞았는지·해 준 일 수) → "그럼 영희의 마니또는?" */
+  function maniCeremony() {
+    const M = D().mani || {}, w = D().maniw || {}, ch = maniOrder();
+    if (!ch.order.length) return;
+    // 받은 친구 차례: 첫 학생 → 그 학생의 마니또 → 그 마니또의 마니또 … (원을 거꾸로 돈다 — 방금 밝혀진 마니또가 다음 주인공)
+    const rec = [ch.order[0]]; for (let i = ch.order.length - 1; i > 0; i--) rec.push(ch.order[i]);
+    const G = D().maniguess || {};
+    let i = 0, shown = false, tm = 0;
+    const m = T.modal('<div class="mani-cer" id="mcS"></div>', 'wide mani-cer-m', () => clearInterval(tm));
+    const S = m.querySelector('#mcS');
+    const draw = () => {
+      if (i >= rec.length) {
+        S.innerHTML = '<p class="muted">우리 반 마니또 원</p><div class="mani-ring">' + ch.order.concat(ch.order[0]).map((s) => '<b>' + esc(T.name(s)) + '</b>').join('<i>→</i>') + '</div>' +
+          '<p>' + rec.length + '명이 서로를 몰래 챙겼어요. 고마운 마음을 전해 볼까요? 🎄</p>' +
+          '<div class="row center">' + ((D().mani || {}).st === 'open' ? '<span class="chip ok">학생 화면에도 공개됨</span>' : '<button class="btn ok" id="mcPub">📣 학생 화면에도 공개</button>') + '<button class="btn primary" data-close>닫기</button></div>';
+        if (m.querySelector('#mcPub')) m.querySelector('#mcPub').onclick = () => {
+          const res = {}; Object.keys(w).forEach((g) => { if (w[g] && w[g].to) res[w[g].to] = g; });
+          up({ 'portal/mani/st': 'open', 'portal/mani/res': res, 'portal/mani/openAt': T.FB.now() }, '🎉 학생 화면에도 공개했어요. 학생은 "내 마니또가 해 준 일"을 볼 수 있어요.').then(draw, () => {});
+        };
+        if (window.SFX && SFX.fanfare) SFX.fanfare();
+        return;
+      }
+      const r = rec[i], g = PORTAL.maniGiverOf(w, r), gs = G[r], acts = logsOf(g).filter((x) => x.k !== 'note').length, notes = logsOf(g).filter((x) => x.k === 'note').length;
+      S.innerHTML = '<p class="muted">' + (i + 1) + ' / ' + rec.length + '</p><h2 class="jua">🎁 <b>' + esc(T.name(r)) + '</b>의 마니또는…?</h2>' +
+        (gs ? '<p class="small">' + esc(T.name(r)) + '의 추리: <b>' + esc(T.name(gs)) + '</b></p>' : '') +
+        '<div class="pick-roll" id="mcR">' + (shown ? '<b class="fin">' + esc(T.name(g)) + '</b>' : '<b>?</b>') + '</div>' +
+        (shown ? (gs ? '<p class="mani-hit">' + (gs === g ? '🎯 추리 성공!' : '아쉬워요! 정답은 ' + esc(T.name(g))) + '</p>' : '') + '<p class="small">' + esc(T.name(g)) + '이(가) 몰래 한 일 ' + acts + '가지' + (notes ? ' · 비밀 쪽지 ' + notes + '통' : '') + '</p>' : '') +
+        '<div class="row center">' + (shown ? '<button class="btn primary" id="mcN">' + (i + 1 < rec.length ? '▶ 그럼 ' + esc(T.name(g)) + '의 마니또는?' : '▶ 마무리') + '</button>' : '<button class="btn ok" id="mcGo">🥁 두구두구 공개!</button>') + '<button class="btn ghost" data-close>닫기</button></div>';
+      if (m.querySelector('#mcN')) m.querySelector('#mcN').onclick = () => { i++; shown = false; draw(); };
+      if (m.querySelector('#mcGo')) m.querySelector('#mcGo').onclick = () => {
+        const roll = m.querySelector('#mcR'), pool = ch.order.filter((s) => s !== r); let n = 0;
+        m.querySelector('#mcGo').disabled = true;
+        tm = setInterval(() => {
+          n++;
+          if (n >= 16 || window.__fastPick) { clearInterval(tm); shown = true; if (window.SFX && SFX.fanfare) SFX.fanfare(); draw(); return; }
+          roll.innerHTML = '<b>' + esc(T.name(pool[Math.floor(Math.random() * pool.length)])) + '</b>'; if (window.SFX && SFX.pop) SFX.pop();
+        }, 90);
+      };
+    };
+    draw();
+  }
+
   /** 채팅 글·게시판 파일을 모두 지우기(새 학년 초기화·백업 불러오기 전) — 방·글마다 하나씩(위와 같은 까닭). 실패해도 넘어간다 */
   T.wipeTalk = async () => {
     const o = {};
@@ -305,5 +498,5 @@
     if (Object.keys(o).length) await T.FB.update('', o).catch(() => {});
   };
 
-  T.portalX = { secs: [['pick', '🎲 뽑기'], ['chat', '💬 채팅방'], ['notice', '📌 게시판']], render: { pick: pickSec, chat: chatSec, notice: noticeSec } };
+  T.portalX = { secs: [['pick', '🎲 뽑기'], ['mani', '🎁 마니또'], ['chat', '💬 채팅방'], ['notice', '📌 게시판']], render: { pick: pickSec, mani: maniSec, chat: chatSec, notice: noticeSec } };
 })();

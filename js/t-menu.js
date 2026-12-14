@@ -65,6 +65,7 @@
         { k: 'seats', i: '🪑', n: '자리 배치', p: 'seats', st: (T.d.seats || {})[T.M] ? '이 달 자리 저장됨' : '이 달 자리를 아직 안 정했어요' }] },
       { g: 'tools', i: '🎲', n: '수업 도구', items: [
         { k: 'pick', i: '🎲', n: '발표자 뽑기 · 짝 매칭', sec: 'pick', st: (p.match && p.match.at) ? '짝 매칭 진행 중' : '출석한 학생 중에서 뽑아요' },
+        { k: 'mani', i: '🎁', n: '마니또', sec: 'mani', st: T.maniInfo ? T.maniInfo() : '한 바퀴 원으로 뽑아요' },
         { k: 'kiosk', i: '🖥️', n: '칠판 모드', act: 'kiosk', st: '전자칠판에 체크보드만 띄워요' }].concat(ext) },
       { g: 'admin', i: '⚙️', n: '관리', items: [
         { k: 'roster', i: '👥', n: '명단·모둠', p: 'roster', st: '학생 ' + st.length + '명' },

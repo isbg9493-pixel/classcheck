@@ -204,3 +204,43 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 /* 💬 게시판 댓글 접기·답글 (2026-12-14) */
 .cmt-tog{padding:4px 0;border:0;background:none;color:var(--pri);font-weight:700;font-size:14px;cursor:pointer}
 .cmt.re{margin-left:22px;border-radius:14px}.cmt.re>i{font-style:normal;color:var(--sub)}
+/* 🎁 마니또 (2026-12-15) — 학생·교사 공용 */
+.mani-hero{position:relative;text-align:center;padding:18px 14px 14px;margin:4px 0 12px;border-radius:18px;background:linear-gradient(160deg,#fff4f4 0%,#fff 55%,#eef8f0 100%);border:2px dashed #e7b9b9}
+.mani-hero::before,.mani-hero::after{content:'🎄';position:absolute;top:10px;font-size:22px;opacity:.8}
+.mani-hero::before{left:14px}.mani-hero::after{content:'🎁';right:14px}
+.mani-hero p{margin:4px 0}
+.mani-name{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:200px;min-height:72px;margin:6px 0;padding:10px 22px;border:0;border-radius:16px;background:#c0392b;color:#fff;font-family:Jua,sans-serif;font-size:30px;cursor:pointer;box-shadow:0 4px 0 #8e2a20}
+.mani-name small{font-family:Pretendard,sans-serif;font-size:12px;opacity:.85}
+.mani-name:not(.on){background:repeating-linear-gradient(45deg,#c0392b 0 14px,#d4483a 14px 28px);font-size:22px}
+.mani-name:active{transform:translateY(3px);box-shadow:0 1px 0 #8e2a20}
+.mani-hero.open{background:linear-gradient(160deg,#fff7e0,#fff 60%,#ffeef0);border-color:#f2c14e}
+.mani-hero.open b{display:block;font-size:44px;color:#c0392b;font-weight:400;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+.mani-mis{margin:10px 0;padding:12px 14px;border-radius:14px;background:#f1f8f2;border-left:5px solid #2e8b57}
+.mani-mis b{color:#1f6b42}.mani-mis p{margin:4px 0 0;font-weight:700}
+.mani-act{gap:8px;margin:8px 0 6px}
+.mani-guess{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--warn-soft)}
+.mani-guess select{min-width:160px}
+.mani-log{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.mani-log li{padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+.mani-log li.note{background:#fff6f8;border-color:#f3c6d0}
+.mani-log li.new{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+.mani-log li p{margin:4px 0;white-space:pre-wrap;word-break:break-word}
+.mani-log li small{color:var(--sub)}
+.mani-log .row{gap:6px;flex-wrap:wrap}
+.mani-log .att-img,.mph .att-img{max-height:50vh;margin:8px 0 0}
+.mani-mine{margin:10px 0}.mani-mine summary{cursor:pointer;padding:6px 0}
+/* 교사 화면: 참여 학생 표 · 세리머니 */
+.mani-tbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:12px 0}
+.mani-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.mani-row:hover{border-color:var(--pri)}
+.mani-row .to{font-weight:700;color:#c0392b}.mani-row .to.muted{color:var(--sub)}
+.mani-row small{color:var(--sub)}
+.mani-row.gone{opacity:.55;border-style:dashed}
+.mani-cer{text-align:center;padding:18px 0 8px}
+.mani-cer h2{font-size:clamp(28px,5vw,52px);font-weight:400;margin:6px 0}
+.mani-cer h2 b{color:#c0392b;font-weight:400}
+.mani-cer .row.center{justify-content:center;gap:10px;margin-top:14px}
+.mani-hit{font-family:Jua,sans-serif;font-size:clamp(22px,3.4vw,34px);color:#2e8b57;margin:4px 0}
+.mani-ring{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;margin:12px 0;font-family:Jua,sans-serif;font-size:clamp(20px,2.6vw,30px)}
+.mani-ring b{font-weight:400;padding:4px 12px;border-radius:12px;background:#fff4f4;border:1.5px solid #e7b9b9}
+.mani-ring i{font-style:normal;color:#c0392b}
