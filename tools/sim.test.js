@@ -2341,6 +2341,26 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tick(40);
   }
 
+  // ㊲ 📅 할 일 기한 바로잡기: AI 가 기한을 비우거나·기간 시작 날·쪽지 보낸 날을 골라도 원문 줄에서 끝 날로
+  console.log('㊲ 할 일 기한 바로잡기');
+  {
+    const line = '◁ [제출] 2026학년도 정보통신윤리교육 실적(2차) 제출 안내(수정) (12/8/박광호) 12/15(화)~12.23.(수) 교육행정데이터 통합관리시스템 제출';
+    const want = tw.PORTAL.dueOf(line, today), st0 = tw.PORTAL.parseDate('12/15', today), sent = tw.PORTAL.parseDate('12/8', today);
+    const AI2 = [{ kind: 'task', title: '정보통신윤리교육 실적(2차) 제출', date: '', how: '교육행정데이터 통합관리시스템', line },
+      { kind: 'task', title: '정보통신윤리교육 실적 제출 B', date: st0, line },
+      { kind: 'task', title: '정보통신윤리교육 실적 제출 C', date: sent, line },
+      { kind: 'task', title: '정보통신윤리교육 실적(2차) 제출 안내', date: '' }];   // line 없음 → 제목 낱말로 원문 줄 찾기
+    tw.fetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: AI2 }) }] } }] }) });
+    tw.T.workImport(); await tick(30);
+    const md = tw.document.querySelector('.modal');
+    fire(md.querySelector('#wiTa'), '쪽지함\n' + line + '\n다른 안내');
+    md.querySelector('#wiAi').click(); await tick(300);
+    const ds = [...md.querySelectorAll('.wk-it [data-f="date"]')].map((x) => x.value);
+    ok(want && want.date === ds[0] && ds.every((x) => x === want.date), '기한 없음·시작 날·보낸 날·line 없음 → 모두 끝 날(' + (want && want.date) + ')  ' + ds.join(','));
+    ok([...md.querySelectorAll('.wk-it [data-f="what"]')].some((x) => /부터 제출/.test(x.value)), '시작 날은 "○부터 제출"로 내용 칸에');
+    md.querySelector('[data-close]').click(); await tick(30);
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

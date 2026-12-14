@@ -156,6 +156,33 @@
     return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d && y >= 2000 && y <= 2100 ? ymd(dt) : null;
   }
   /**
+   * 🗂️ 쪽지·공문 한 줄에서 '제출 기한' 날짜 고르기 (2026-12-14) — AI 가 기한을 못 찾았거나 기간의 시작 날을 골랐을 때 고쳐 주려고
+   *  예) '◁ [제출] … 안내(수정) (12/8/박광호) 12/15(화)~12.23.(수) 교육행정데이터 통합관리시스템 제출' → 끝 날 2026-12-23
+   *  - '(12/8/박광호)' 처럼 날짜/이름이 함께 든 괄호는 쪽지를 보낸 날·보낸 사람이라 뺀다
+   *  - 날짜 모양: 12/23 · 12.23. · 12월 23일 · 2026.12.23. · 2026-12-23 (요일 괄호는 무시)
+   *  - 기간(A~B, A-B)이 있으면 끝 날 B, 없으면 '까지' 바로 앞 날짜, 그것도 없으면 마지막 날짜
+   * @returns {{date: string, start?: string}|null}
+   */
+  function dueOf(text, today) {
+    let s = String(text || '').replace(/\(\s*\d{1,2}\s*[./]\s*\d{1,2}\s*[./][^)]*[^\d\s./)][^)]*\)/g, ' ')   // (12/8/박광호) 보낸 날·사람
+      .replace(/\((?:월|화|수|목|금|토|일)\)/g, '')   // 요일
+      .replace(/(\d{4})-(\d{1,2})-(\d{1,2})/g, '$1.$2.$3.');   // 2026-12-23 → 2026.12.23.
+    const D = '(?:(\\d{4})\\s*[./년-]\\s*)?(\\d{1,2})\\s*(?:[./]|월\\s*)\\s*(\\d{1,2})\\s*(?:일|\\.)?';
+    const pick = (m, i) => { const y = m[i], mo = m[i + 1], d = m[i + 2]; return y ? parseDate(y + '-' + mo + '-' + d, today) : parseDate(mo + '/' + d, today); };
+    const rng = new RegExp(D + '\\s*[~∼～-]\\s*' + D);
+    let x = rng.exec(s);
+    if (x) {
+      const a = pick(x, 1), b = pick(x, 4);
+      if (a && b) return { date: b < a ? a : b, start: a };
+    }
+    const all = []; const re = new RegExp(D, 'g'); let m;
+    while ((m = re.exec(s))) { const v = pick(m, 1); if (v) all.push({ v, end: re.lastIndex }); }
+    if (!all.length) return null;
+    const until = all.find((a) => /^\s*(?:\d{1,2}\s*:\s*\d{2}\s*)?(?:까지|한|마감)/.test(s.slice(a.end, a.end + 12)));
+    return { date: (until || all[all.length - 1]).v };
+  }
+
+  /**
    * 표 글(탭·쉼표로 나눈 줄들) → [{date, title, icon, dd, line, err?}]
    *  첫 줄이 머리글(날짜·일정…)이면 이름으로 열을 찾고, 아니면 1열 날짜 · 2열 일정 · 3열 아이콘 · 4열 D-day.
    *  아이콘이 비면 일정 이름으로 짐작한다. D-day 열이 N·X·아니오·false·0 이면 학생 화면 D-day 에 안 보임.
@@ -234,7 +261,7 @@
     a.download = name || '파일'; document.body.appendChild(a); a.click(); a.remove();
   }
 
-  const api = { ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
+  const api = { dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

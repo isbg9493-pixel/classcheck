@@ -194,6 +194,26 @@
     return v;
   }
 
+  /**
+   * 📅 할 일 기한 바로잡기 (2026-12-14) — AI 가 기한을 비워 두거나, 제출 기간의 시작 날·쪽지 보낸 날을 기한으로 고를 때가 있었다.
+   *   예) '(12/8/박광호) 12/15(화)~12.23.(수) … 제출' → 기한 12/23 (12/15 는 '부터', 12/8 은 보낸 날)
+   *   그 항목의 원문 줄(AI 가 준 line, 없으면 제목 낱말이 가장 많이 겹치는 줄)을 PORTAL.dueOf 로 다시 읽는다.
+   */
+  function fixDue(v, x, text) {
+    let line = String((x && x.line) || '').trim();
+    if (!line) {
+      const words = String(v.title || '').split(/[\s,·()\[\]]+/).filter((w) => w.length >= 2);
+      let best = 0;
+      String(text || '').split(/\r?\n/).forEach((l) => { const n = words.filter((w) => l.indexOf(w) >= 0).length; if (n > best && n >= 2) { best = n; line = l; } });
+    }
+    const due = line && PORTAL.dueOf(line, today());
+    if (!due) return;
+    const sent = [];   // 쪽지 머리 '(12/8/이름)' 의 날짜 = 보낸 날
+    line.replace(/\(\s*(\d{1,2})\s*[./]\s*(\d{1,2})\s*[./][^)]*\)/g, (a, mo, d) => { const t = PORTAL.parseDate(mo + '/' + d, today()); if (t) sent.push(t); return a; });
+    if (!v.date || v.date === due.start || sent.indexOf(v.date) >= 0) v.date = due.date;
+    if (due.start && due.start !== v.date && !/부터/.test(v.what || '')) v.what = (PORTAL.shortDay(due.start) + '부터 제출' + (v.what ? ' · ' + v.what : '')).slice(0, LIM.what);
+  }
+
   /* ---------- 📥 업무 넣기 ---------- */
   /** 보내기 전 가리기: 명단의 학생 이름(긴 이름부터) → ○○, 전화번호 → 010-****-**** */
   function mask(text) {
@@ -287,7 +307,7 @@
 [자료]에서 아래 세 가지를 뽑는다.
 1) "task" 교사가 해야 할 일(제출·작성·입력·확인·신청·회신·준비·지도 등)
    title: 무엇을 하는지 짧게(30자 안, '○○ 제출', '○○ 입력', '○○ 회신' 처럼)
-   date: 기한 'YYYY-MM-DD'('~까지'의 날짜). 기한이 없으면 ""
+   date: 기한 'YYYY-MM-DD'('~까지'의 날짜). 제출 기간이 '12/15~12/23'처럼 주어지면 끝 날(12/23)이 기한이고, 시작 날은 what 에 '12/15부터 제출'처럼 적는다. 기한이 없으면 ""
    time: 기한 시각 'HH:MM'(24시간). 없으면 ""
    what: 제출·작성할 내용과 서류(100자 안)
    how: 제출 방법(예: 에듀파인 공문, 업무관리 메신저, 이메일, 구글 폼, NEIS, 종이 직접 제출). 없으면 ""
@@ -300,11 +320,14 @@
 규칙
 - 자료에 있는 것만 뽑는다. 날짜·제출처를 지어내지 않는다.
 - ${gr ? gr + '학년이 아닌 다른 학년만의 일, ' : ''}다른 업무 담당자만의 일이 분명하면 넣지 않는다. 모든 교사·모든 담임 대상이거나 애매하면 넣는다.
-- 기간 일정(예: 12/22~12/24)은 시작 날을 date 로, title 에 '(~12/24)'처럼 끝 날을 붙인다.
+- 일정(ev·stu)이 기간(예: 12/22~12/24)이면 시작 날을 date 로, title 에 '(~12/24)'처럼 끝 날을 붙인다. 할 일(task)은 위처럼 끝 날이 기한이다.
+- 쪽지 머리의 '(12/8/박광호)'처럼 날짜와 이름이 함께 든 괄호는 쪽지를 보낸 날·보낸 사람이다. 기한으로 쓰지 않는다.
+- 날짜는 12/23, 12.23., 12.23.(수), 12월 23일, 2026.12.23. 처럼 여러 모양으로 온다. 모두 날짜로 읽는다.
+- line: 그 항목을 뽑은 원문 줄을 그대로(120자 안) 적는다.
 - 같은 일을 두 번 넣지 않는다. 요일 표시는 무시한다. '○○'는 가려 둔 이름이니 그대로 둔다.
 
 JSON 으로만 답한다:
-{"items":[{"kind":"task","title":"","date":"","time":"","what":"","how":"","to":"","place":""}]}
+{"items":[{"kind":"task","title":"","date":"","time":"","what":"","how":"","to":"","place":"","line":""}]}
 
 [자료]
 ${text}`;
@@ -352,6 +375,7 @@ ${text}`;
           const k = /^(task|ev|stu)$/.test(x && x.kind) ? x.kind : 'task';
           const v = clean(Object.assign({}, x, { k: k === 'stu' ? 'ev' : k }));
           v.k = k; v.on = true;
+          if (k === 'task') fixDue(v, x, mk.text);
           return v;
         }).filter((v) => v.title);
         if (!items.length) { st.textContent = '할 일이나 일정을 찾지 못했어요. 글을 확인하고 한 번 더 눌러 보거나 [＋ 직접 넣기]를 써 주세요.'; aiB.disabled = false; return; }

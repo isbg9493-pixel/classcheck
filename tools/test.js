@@ -70,6 +70,18 @@ t('자리 → 모둠 (앞뒤 짝 4명)', () => {
   // 👑 모둠 안 번호 순서로 나온다 — 칠판을 볼 때  4 3 / 2 1  (앞줄 a b, 뒷줄 e f → 1번 f · 2번 e · 3번 b · 4번 a)
   assert.deepStrictEqual(g[0], ['f', 'e', 'b', 'a']);
 });
+t('🗂️ 쪽지 줄에서 제출 기한 고르기 (PORTAL.dueOf)', () => {
+  const P = require('../js/portal.js'), T0 = '2026-12-14';
+  const line = '◁ [제출] 2026학년도 정보통신윤리교육 실적(2차) 제출 안내(수정) (12/8/박광호) 12/15(화)~12.23.(수) 교육행정데이터 통합관리시스템 제출';
+  assert.deepStrictEqual(P.dueOf(line, T0), { date: '2026-12-23', start: '2026-12-15' });   // 기간이면 끝 날, 보낸 날(12/8)은 빼기
+  assert.deepStrictEqual(P.dueOf(line.replace('박광호', '○○'), T0), { date: '2026-12-23', start: '2026-12-15' });   // 이름을 가린 뒤에도
+  assert.strictEqual(P.dueOf('12월 18일(금)까지 교과 세특 입력', T0).date, '2026-12-18');
+  assert.strictEqual(P.dueOf('12.31.(목) 17:00까지 제출, 12/10 회의', T0).date, '2026-12-31');   // '까지' 앞 날짜
+  assert.strictEqual(P.dueOf('2026-12-23까지 제출', T0).date, '2026-12-23');
+  assert.strictEqual(P.dueOf('방학 중 1/5~1/9 방과후', T0).date, '2027-01-09');   // 1~2월은 다음 해
+  assert.strictEqual(P.dueOf('1~2학년 12/19까지', T0).date, '2026-12-19');
+  assert.strictEqual(P.dueOf('(12/9/김교무) 안내만', T0), null);
+});
 t('🪑 자리대로 모둠 안 번호 (뒷줄 오른쪽 = 1번)', () => {
   // 한 줄에 짝 2개(cols 2), 첫 줄이 칠판 쪽. 모둠 A = 왼쪽 세로줄 두 짝(4인), 모둠 B = 오른쪽 세로줄 세 줄에 5명(맨 앞은 혼자)
   const pairs = [['a4', 'a3'], ['b5', null], ['a2', 'a1'], ['b4', 'b3'], [null, null], ['b2', 'b1']];
