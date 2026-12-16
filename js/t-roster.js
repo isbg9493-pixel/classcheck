@@ -33,7 +33,7 @@
         // 명단
         '<div class="card">' +
         '<div class="row"><h2 class="grow">👥 학생 명단 <small class="muted">' + (all.length - outN) + '명</small></h2>' +
-        '<button class="btn primary sm" id="up">📤 명단 올리기</button><button class="btn sm" id="add">＋ 한 명</button><button class="btn sm" id="cards">🖨 PIN 카드</button></div>' +
+        '<button class="btn primary sm" id="up">📤 명단 올리기</button><button class="btn sm" id="add">＋ 한 명</button><button class="btn sm" id="cards">🖨 PIN 카드</button><button class="btn sm" id="rpPick">📄 학생 한 장 요약</button></div>' +
         (st.length ? '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>성별</th><th>PIN <button class="btn sm ghost" id="pinT" style="min-height:26px;padding:2px 8px">' + (showPin ? '가리기' : '보기') + '</button></th><th>' + esc(monthLabel(M)) + ' 모둠</th><th></th></tr></thead><tbody>' +
           st.map((s) => '<tr class="' + (s.active === false ? 'out' : '') + '"><td>' + s.no + '</td><td><b>' + esc(s.name) + '</b>' + (s.active === false ? ' <span class="chip">전학</span>' : '') + '</td>' +
             '<td class="g-' + s.g + '">' + genderLabel(s.g) + '</td><td class="mono">' + ((T.d.pinset || {})[s.sid] ? (showPin ? esc((T.d.pins || {})[s.sid] || '-') : '••••') : '<span class="chip warn">아직</span>') + '</td>' +
@@ -63,6 +63,7 @@
       $('up').onclick = uploadModal;
       $('add').onclick = () => editStudent(null);
       $('cards').onclick = printCards;
+      if ($('rpPick')) $('rpPick').onclick = () => T.studentReportPick && T.studentReportPick();
       if ($('so')) $('so').onclick = () => { showOut = !showOut; T.render(); };
       el.querySelectorAll('[data-e]').forEach((b) => { b.onclick = () => editStudent(b.dataset.e); });
       el.querySelectorAll('.gsel').forEach((s) => {

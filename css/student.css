@@ -418,3 +418,12 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .goal-ideas .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;cursor:pointer}
 .goal-res{display:flex;flex-direction:column;gap:8px;margin:10px 0}.goal-res .btn{min-height:52px;font-size:17px}
 .modal #glT,.modal #glM{width:100%;box-sizing:border-box;margin:6px 0 12px}
+
+/* 🚀 다른 앱에서 오늘 (2026-12-16) — 내 MKL 장부로 알아낸 '글쓰기·몽몽섬에서 오늘 한 것' */
+.oa-list{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.oa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:inherit;text-decoration:none}
+.oa b{flex:none}.oa em{font-style:normal;font-weight:700;font-size:14px;margin-left:auto;color:var(--main,#2f6fed)}
+.oa.all{background:#f1fbf4;border-color:#bfe6cb}.oa.all em{color:#1a8f4c}
+.oa-chips{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 220px;min-width:0}
+.oa-chips i{font-style:normal;font-size:13.5px;padding:3px 9px;border-radius:999px;background:var(--paper2,#f3efe6);color:var(--sub)}
+.oa-chips i.on{background:#dff4e6;color:#14693a;font-weight:700}

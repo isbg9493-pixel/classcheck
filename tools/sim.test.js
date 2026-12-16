@@ -2674,6 +2674,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(md && md.querySelector('#wkNext'), '◀ 앞 주로 넘기기');
     md.querySelector('[data-close]').click(); await tick(30);
     ok(await den(fg.get('portal/wgoal')) && await den(fg.get('att')), '학생은 반 전체 목표·출결을 못 읽음(신호판 재료는 교사만)');
+    // --- 📄 학생 한 장 요약 ---
+    const now0 = Date.now(), dn = Math.floor((now0 + 9 * 3600000) / 86400000);
+    await tw.T.FB.update('', { ['bank/ledger/' + Y.sid + '/rpA']: { app: 'writing', amt: 1, why: '🌱 오늘 마음', at: now0, day: day, dn: dn, ref: 'writing:mood:' + day }, ['bank/ledger/' + Y.sid + '/rpB']: { app: 'writing', amt: 2, why: '🌱 글 제출', at: now0, day: day, dn: dn, ref: 'writing:writing:' + day + '_diary' },
+      ['bank/ledger/' + Y.sid + '/rpC']: { app: 'wonri', amt: 3, why: '원정 응용', at: now0, day: day, dn: dn, ref: 'wonri:u1:use' }, ['att/' + d3[2] + '/' + Y.sid]: { t: 'late', r: 'sick', at: 1 } });
+    await tick(120);
+    const RD = tw.T.insight.reportData(Y.sid), RH = tw.T.insight.reportHtml(Y.sid);
+    ok(RD.att['질병지각'] === 1 && RD.act['✍️ 마음 기록'] === 1 && RD.act['✍️ 글 제출'] === 1 && RD.act['🧭 원정 응용 통과'] === 1 && RD.byApp.writing.sum === 3 && RD.goals.length === 1, '한 장 요약 계산: 출결·다른 앱 활동(장부)·앱별 MKL·주간 목표');
+    ok(RH.indexOf(Y.name) >= 0 && /평가 문장은 넣지 않았어요/.test(RH) && /지난주 목표/.test(RH) && /알림장 확인 퀴즈/.test(RH) && /maeumwriting/.test(RH) && RH.indexOf(X.name) < 0, '한 장: 그 학생 것만 · 평가 문장 없음 안내 · 다른 앱 링크');
+    tw.T.go('roster'); await tick(80);
+    click(tw, '#p-roster #rpPick'); await tick(40);
+    ok(tw.document.querySelectorAll('.modal [data-rp]').length === tw.T.students().length, '명단 → 📄 학생 한 장 요약 → 학생 고르기');
+    let wrote = ''; const open0 = tw.open; tw.open = () => ({ document: { write(x) { wrote += x; }, close() {} } });
+    tw.document.querySelector('.modal [data-rp="' + Y.sid + '"]').click(); await tick(60);
+    ok(wrote.indexOf(Y.name) >= 0 && /인쇄 · PDF로 저장/.test(wrote), '고르면 새 창에 한 장(인쇄 단추)');
+    if (process.env.DUMP) require('fs').writeFileSync(require('path').join(process.env.DUMP, 'tp-report.html'), wrote);
+    tw.open = () => null;
+    tw.document.querySelector('.modal [data-rp="' + Y.sid + '"]').click(); await tick(60);
+    ok([...tw.document.querySelectorAll('.modal .rp h1')].some((h) => h.textContent.indexOf(Y.name) >= 0), '팝업이 막힌 곳에서는 창 안에 보여 줌');
+    tw.open = open0;
+    tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+    // --- 학생 🏠 오늘: 다른 앱에서 오늘 한 일(내 장부로) ---
+    await tw.T.FB.update('', { ['bank/ledger/' + X.sid + '/oaA']: { app: 'writing', amt: 1, why: '🌱 오늘 마음', at: now0, day: day, dn: dn, ref: 'writing:mood:' + day }, ['bank/ledger/' + X.sid + '/oaB']: { app: 'writing', amt: 1, why: '🌱 어휘', at: now0 - 86400000 * 3, day: PT.addDays(day, -3), dn: dn - 3, ref: 'writing:vocab:' + PT.addDays(day, -3) } });
+    await tick(150); click(pg, '.tab[data-t="home"]'); await tick(100);
+    const oa = pg.document.querySelector('#view .oa');
+    ok(oa && oa.querySelectorAll('.oa-chips i.on').length === 1 && /오늘 마음 ✓/.test(oa.textContent) && /하러 가기/.test(oa.textContent) && /maeumwriting/.test(oa.getAttribute('href')), '🚀 다른 앱에서 오늘: 마음 ✓ · 나머지는 하러 가기(어제 한 것은 오늘로 안 침)');
     await tw.T.FB.update('', { 'boards/insD': null, 'boards/insM': null, 'days/insD': null, 'quizTry/insM': null });
   }
 

@@ -788,3 +788,6 @@ p.pr-todo { background: none; padding: 0; }
 .wk-grid section{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
 .wk-grid h4{margin:0 0 4px;font-size:15px}.wk-grid p{margin:2px 0}.wk-grid .big{font-size:26px}
 .h-alert .wk-bits>span{flex:0 0 auto;display:inline;min-width:0}
+
+/* 📄 학생 한 장 요약 — 학생 고르기 창 */
+.rp-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}

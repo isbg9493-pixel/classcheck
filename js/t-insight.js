@@ -118,9 +118,10 @@
     const sg = signals();
     T.modal('<h3>🫶 살펴볼 친구 ' + sg.length + '명</h3>' +
       '<p class="small muted">최근 기록에서 센 <b>사실</b>이에요. 까닭은 기록에 없으니 아이에게 살짝 물어봐 주세요. 학생 화면에는 보이지 않아요.</p>' +
-      (sg.length ? '<ul class="ins-list">' + sg.map((x) => '<li><b>' + name(x.s) + '</b><ul>' + x.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></li>').join('') + '</ul>' : '<p class="muted">지금은 눈에 띄는 기록이 없어요.</p>') +
+      (sg.length ? '<ul class="ins-list">' + sg.map((x) => '<li><b>' + name(x.s) + '</b> <button class="btn sm ghost" data-rp="' + x.s.sid + '">📄 한 장 요약</button><ul>' + x.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></li>').join('') + '</ul>' : '<p class="muted">지금은 눈에 띄는 기록이 없어요.</p>') +
       '<p class="small muted">기준: 사흘 연속 체크 없음 · 지난 7일 과제 2개 이상 미제출 · 알림장 퀴즈 4번 넘게 도전 · 감정 출석 세 번 연속 화남·슬픔 · 2주 결석 3일 이상</p>' +
-      '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide');
+      '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide')
+      .querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => T.studentReport(b.dataset.rp)));
   }
   function weekModal(mon) {
     const W = weekSummary(mon), has = W.days.length > 0;
@@ -145,4 +146,99 @@
     if (q('wkNext')) q('wkNext').onclick = () => go(7);
   }
   T.insightWeek = weekModal; T.insightCare = careModal;
+
+  /* ---------- 📄 학생 한 장 요약 (2026-12-16) ----------
+     상담·생활기록부 자료를 볼 때 한 학생의 기록을 한 장에: 출결 · 달마다 체크율 · 알림장 퀴즈 · 감정 출석 · 칭찬 · 1인 1역 · 주간 목표 · MKL(앱마다).
+     다른 앱(글쓰기·몽몽섬·골든벨·팀게임)의 활동은 그 앱이 체크보드 장부(bank/ledger)에 남긴 적립 줄로 '몇 번 했는지'만 센다 —
+     글 내용·정답률 같은 속 자료는 그 앱의 선생님 화면에 있다(아래 링크). **숫자와 원문만, 평가 문장은 만들지 않는다.** 선생님 기기에서만 만든다. */
+  const MC = { red: '😠 화남', yellow: '😆 신남', blue: '😢 슬픔', green: '😌 평온' };
+  const AT = { abs: '결석', late: '지각', early: '조퇴', out: '결과' }, AR = { sick: '질병', unexc: '미인정', etc: '기타', ok: '출석인정' };
+  const W_REF = { mood: '마음 기록', vocab: '오늘의 어휘', reading: '오늘의 독해', writing: '글 제출' };
+  function reportData(sid) {
+    const day = todayStr(), meta = T.d.meta || {}, s = T.students().find((x) => x.sid === sid) || Object.assign({ sid }, (T.d.roster || {})[sid]);
+    // 출결
+    const att = {}; let attN = 0;
+    Object.keys(T.d.att || {}).sort().forEach((d) => { const x = attOf(T.d.att, sid, d); if (!x) return; const k = AR[x.r] + AT[x.t]; att[k] = (att[k] || 0) + 1; attN++; });
+    // 달마다 체크율: 기록이 있는 첫날부터 오늘까지 학교 가는 날
+    const dates = Object.keys(T.d.att || {}).concat(boardsArr().map((b) => b.date).filter(Boolean));
+    Object.values(T.d.days || {}).forEach((o) => Object.keys(o || {}).forEach((d) => dates.push(d)));
+    const first = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= day).sort()[0] || day, months = {};
+    for (let d = first, i = 0; d <= day && i < 400; d = PORTAL.addDays(d, 1), i++) {
+      if (offDay(d, { off: meta.off })) continue;
+      const x = studentDay(T.d.boards, T.d.checks, T.d.days, sid, d, T.d.att, T.d.skip); if (!x.max) continue;
+      const m = months[d.slice(0, 7)] || (months[d.slice(0, 7)] = { got: 0, max: 0, days: 0 }); m.got += x.got; m.max += x.max; m.days++;
+    }
+    // 알림장 퀴즈
+    const memos = boardsArr().filter((b) => b.kind === 'memo' && published(b) && !isSkip(T.d.skip, b.bid, sid));
+    const tries = memos.map((b) => { const c = chkOf(b, sid); return c && c.d === true ? Number(c.n) || 0 : -1; });
+    const passed = tries.filter((n) => n >= 0), counted = tries.filter((n) => n > 0);
+    // 감정 출석
+    const mood = {}; let moodN = 0;
+    Object.keys(T.d.mood || {}).forEach((d) => { const m = moodOf(T.d.mood, sid, d); if (m) { mood[m.c] = (mood[m.c] || 0) + 1; moodN++; } });
+    // 칭찬 · 역할 · 목표 · 건의
+    const pr = Object.values(P().praise || {}).filter(Boolean), inbox = Object.values((P().inbox || {})[sid] || {}).filter(Boolean).sort((a, b) => b.at - a.at);
+    const goals = Object.keys((P().wgoal || {})[sid] || {}).sort().map((k) => Object.assign({ wk: k }, P().wgoal[sid][k]));
+    // MKL: 앱마다 합계·횟수 + 다른 앱 활동 횟수
+    const L = ((T.d.bank || {}).ledger || {})[sid] || {}, apps = (T.d.bank || {}).apps || {}, byApp = {}, act = {};
+    let bal = 0;
+    Object.keys(L).forEach((id) => {
+      const e = L[id]; if (!e) return; bal += Number(e.amt) || 0;
+      if (!(e.amt > 0) || L['u_' + id]) return;
+      const a = byApp[e.app] || (byApp[e.app] = { sum: 0, n: 0 }); a.sum += e.amt; a.n++;
+      const m = String(e.ref || '').match(/^writing:(mood|vocab|reading|writing):/); if (m) act['✍️ ' + W_REF[m[1]]] = (act['✍️ ' + W_REF[m[1]]] || 0) + 1;
+      if (/^wonri:.*:use/.test(e.ref || '')) act['🧭 원정 응용 통과'] = (act['🧭 원정 응용 통과'] || 0) + 1;
+      if (/^wonri:.*:deep/.test(e.ref || '')) act['🧭 원정 고난도 + 설명'] = (act['🧭 원정 고난도 + 설명'] || 0) + 1;
+      if (/^study:/.test(e.ref || '')) act['📚 몽몽 과목 하루 30개 완료'] = (act['📚 몽몽 과목 하루 30개 완료'] || 0) + 1;
+      if (e.app === 'goldenbell') act['🔔 골든벨 참가'] = (act['🔔 골든벨 참가'] || 0) + 1;
+      if (e.app === 'teamgame') act['🎉 팀게임 참가'] = (act['🎉 팀게임 참가'] || 0) + 1;
+    });
+    return { s, day, first, att, attN, months, memo: { all: memos.length, pass: passed.length, first: counted.filter((n) => n === 1).length, avg: counted.length ? Math.round((counted.reduce((a, b) => a + b, 0) / counted.length) * 10) / 10 : 0 },
+      mood, moodN, praise: { got: inbox.length, sent: pr.filter((p) => p.from === sid).length, texts: inbox.slice(0, 8) }, jobs: Object.keys((P().jobdone || {})[sid] || {}).length,
+      goals, suggest: Object.keys((P().suggest || {})[sid] || {}).length, byApp, act, bal, apps };
+  }
+  function reportHtml(sid) {
+    const R = reportData(sid), meta = T.d.meta || {}, e = esc;
+    const rows = (o, f) => Object.keys(o).map((k) => '<tr><th>' + e(k) + '</th><td>' + f(o[k], k) + '</td></tr>').join('');
+    const mon = Object.keys(R.months).sort();
+    const res = { yes: '😀 해냈어요', half: '🙂 절반쯤', no: '😅 아쉬웠어요' };
+    const hub = meta.hub || {};
+    return '<div class="rp"><header><h1>' + e((R.s.no || '') + '번 ' + (R.s.name || '')) + '</h1><p>' + e(meta.name || '우리 반') + ' · ' + e(R.first) + ' ~ ' + e(R.day) + ' 기록 · 뽑은 날 ' + e(R.day) + '</p>' +
+      '<p class="warn">선생님만 보는 자료예요. 기록에서 센 숫자와 원문만 담았고, 평가 문장은 넣지 않았어요.</p></header>' +
+      '<section><h2>📋 출결</h2>' + (R.attN ? '<table>' + rows(R.att, (v) => v + '번') + '</table>' : '<p>기록 없음(모두 출석)</p>') + '</section>' +
+      '<section><h2>✅ 체크 (달마다)</h2>' + (mon.length ? '<table><tr><th>달</th><th>채운 칸 / 채울 칸</th><th>비율</th><th>날 수</th></tr>' + mon.map((m) => { const x = R.months[m]; return '<tr><th>' + e(m) + '</th><td>' + x.got + ' / ' + x.max + '</td><td><span class="bar"><i style="width:' + Math.round((x.got / x.max) * 100) + '%"></i></span> ' + Math.round((x.got / x.max) * 100) + '%</td><td>' + x.days + '일</td></tr>'; }).join('') + '</table><p class="note">학교에 온 날, 이 학생이 채워야 할 칸 가운데 채운 칸(모둠 점수와 같은 계산 — 결석·해당 없음 제외)</p>' : '<p>기록 없음</p>') + '</section>' +
+      '<section><h2>📢 알림장 확인 퀴즈</h2><p>' + (R.memo.all ? '알림장 ' + R.memo.all + '개 가운데 통과 <b>' + R.memo.pass + '개</b>' + (R.memo.avg ? ' · 한 번에 통과 ' + R.memo.first + '개 · 평균 ' + R.memo.avg + '번째에 통과' : '') : '기록 없음') + '</p></section>' +
+      '<section><h2>💭 감정 출석</h2>' + (R.moodN ? '<p>기록 ' + R.moodN + '일 — ' + Object.keys(MC).filter((k) => R.mood[k]).map((k) => MC[k] + ' ' + R.mood[k] + '일').join(' · ') + '</p>' : '<p>기록 없음</p>') + '</section>' +
+      '<section><h2>💌 칭찬 · 🧹 역할 · 📮 건의</h2><p>받은 칭찬 <b>' + R.praise.got + '통</b> · 보낸 칭찬 <b>' + R.praise.sent + '통</b> · 역할을 한 날 ' + R.jobs + '일 · 건의함 글 ' + R.suggest + '개</p>' +
+        (R.praise.texts.length ? '<ul>' + R.praise.texts.map((x) => '<li>“' + e(x.text) + '” <small>— ' + e(x.from || '비밀 친구') + '</small></li>').join('') + '</ul>' : '') + '</section>' +
+      '<section><h2>🎯 주간 목표</h2>' + (R.goals.length ? '<ul>' + R.goals.map((g) => '<li><small>' + e(g.wk) + ' 주</small> ' + e(g.t) + (g.done ? ' → ' + res[g.done] + (g.memo ? ' “' + e(g.memo) + '”' : '') : '') + '</li>').join('') + '</ul>' : '<p>기록 없음</p>') + '</section>' +
+      '<section><h2>💰 MKL · 다른 앱 활동</h2><p>지금 잔액 <b>' + R.bal + '</b></p>' +
+        (Object.keys(R.byApp).length ? '<table><tr><th>어디서</th><th>모은 MKL</th><th>횟수</th></tr>' + Object.keys(R.byApp).sort((a, b) => R.byApp[b].sum - R.byApp[a].sum).map((a) => '<tr><th>' + e(BANK.appName(R.apps, a)) + '</th><td>' + R.byApp[a].sum + '</td><td>' + R.byApp[a].n + '번</td></tr>').join('') + '</table>' : '<p>기록 없음</p>') +
+        (Object.keys(R.act).length ? '<p class="note">장부로 센 활동 횟수: ' + Object.keys(R.act).map((k) => e(k) + ' ' + R.act[k] + '번').join(' · ') + '</p>' : '') +
+        '<p class="note">글 내용·문해력 영역·유형별 정답률은 각 앱 선생님 화면에 있어요: ' +
+        (hub.writing !== false ? '<a href="' + e(new URL('../maeumwriting/?teacher=1', location.href).href) + '" target="_blank" rel="noopener">✍️ 글쓰기(학생 요약 한 장)</a> · ' : '') +
+        '<a href="' + e(new URL('../monstudy/teacher.html' + (hub.code ? '?code=' + encodeURIComponent(hub.code) : ''), location.href).href) + '" target="_blank" rel="noopener">🏝️ 몽몽섬 현황판(유형별 정답률)</a></p></section></div>';
+  }
+  const RP_CSS = 'body{font-family:Pretendard,system-ui,sans-serif;color:#1b1f3b;margin:0;padding:24px;line-height:1.55}.rp{max-width:760px;margin:0 auto}h1{font-size:26px;margin:0}header p{margin:4px 0;color:#555}' +
+    '.warn{background:#fff4d6;border-radius:8px;padding:6px 10px;color:#7a5600!important;font-size:13px}section{margin-top:16px;break-inside:avoid}h2{font-size:17px;margin:0 0 6px;border-bottom:2px solid #e3e6ee;padding-bottom:3px}' +
+    'table{border-collapse:collapse;font-size:14px}th,td{border:1px solid #d5d9e4;padding:4px 10px;text-align:left}th{background:#f5f6fa;font-weight:600}ul{margin:4px 0;padding-left:20px;font-size:14px}p{margin:4px 0}' +
+    '.note{font-size:12.5px;color:#666}.bar{display:inline-block;width:90px;height:9px;background:#e9ecf3;border-radius:5px;vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:#2f6fed}' +
+    '.top{display:flex;gap:8px;justify-content:flex-end;max-width:760px;margin:0 auto 10px}.top button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #999;background:#fff;cursor:pointer}@media print{.top{display:none}body{padding:0}a{color:inherit;text-decoration:none}}';
+  /** 새 창(인쇄·PDF 로 저장)으로 연다. 팝업이 막히면 창 안에 보여 준다 */
+  function openReport(sid) {
+    const html = reportHtml(sid), s = (T.d.roster || {})[sid] || {};
+    let w = null; try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (w && w.document) {
+      w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc((s.no || '') + '번 ' + (s.name || '') + ' 한 장 요약') + '</title><style>' + RP_CSS + '</style></head><body><div class="top"><button onclick="print()">🖨️ 인쇄 · PDF로 저장</button><button onclick="close()">닫기</button></div>' + html + '</body></html>');
+      w.document.close();
+    } else T.modal('<style>' + RP_CSS.replace(/body\{[^}]*\}/, '') + '</style>' + html + '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide');
+  }
+  /** 학생 고르기 창 → 한 장 요약 */
+  function pickReport() {
+    const st = T.students();
+    const m = T.modal('<h3>📄 학생 한 장 요약</h3><p class="small muted">학생을 고르면 새 창에 한 장으로 열려요(인쇄·PDF 저장). 출결·체크율·알림장 퀴즈·감정 출석·칭찬·주간 목표·MKL — 숫자와 원문만 담아요.</p>' +
+      '<div class="rp-pick">' + st.map((s) => '<button class="btn" data-rp="' + s.sid + '">' + esc(s.no + ' ' + s.name) + '</button>').join('') + '</div><div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide');
+    m.querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => openReport(b.dataset.rp)));
+  }
+  T.insight.reportData = reportData; T.insight.reportHtml = reportHtml;
+  T.studentReport = openReport; T.studentReportPick = pickReport;
 })();

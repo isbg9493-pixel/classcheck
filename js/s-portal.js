@@ -122,6 +122,7 @@
       '<div class="hm-top"><h2 class="jua">' + esc(PORTAL.dayLabel(today())) + '</h2><p class="muted">' + esc(me.name || '') + (off ? ', 오늘은 쉬는 날이에요 (' + esc(off) + ')' : ', 오늘도 반가워요!') + '</p>' + (dd ? '<div class="dd-row">' + dd + '</div>' : '') + leadLine() + '</div>' +
       '<h3 class="sec">오늘 할 일</h3>' + (todo ? '<div class="todo-list">' + todo + '</div>' : '') +
       (allDone ? '<p class="b-foot ok">🎉 오늘 할 일을 모두 했어요!</p>' : '') + doneLine +
+      otherApps() +
       '<div class="hm-two"><section><h3 class="sec">🗓️ ' + when + ' 시간표</h3>' + ttHtml + '</section><section><h3 class="sec">🍚 ' + when + ' 급식</h3>' + mealHtml + '</section></div>');
     view().querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => C.go(x.dataset.go)));
     goalBind();
@@ -609,6 +610,30 @@
   }
 
   /* ---------- 📒 내 기록 ---------- */
+  /* ---------- 🚀 다른 앱 오늘 한 일 (2026-12-16) ----------
+     글쓰기·몽몽섬에서 오늘 한 것을 🏠 오늘에서 한눈에. **새로 주고받는 것이 없다** — 다른 앱이 MKL 을 적립하며 남긴 내 장부 줄
+     (bank/ledger, 이미 내 화면이 읽고 있음)의 ref 를 읽을 뿐이다: writing:mood|vocab|reading|writing:{날짜…} · wonri:… · study:… .
+     그래서 체크보드와 MKL 연결을 한 학생에게만 보이고, 장부에 없는 것은 '안 했다'가 아니라 '아직 기록 없음'으로만 보여 준다
+     (연결 전에 했거나 그 앱 MKL 이 꺼져 있으면 줄이 안 남는다). 학습지 저장소는 열쇠가 따로라 알 수 없어 넣지 않았다. */
+  const W_KINDS = [['mood', '💭', '오늘 마음'], ['vocab', '📖', '오늘의 어휘'], ['reading', '📚', '오늘의 독해'], ['writing', '✍️', '글쓰기']];
+  function otherApps() {
+    const S = C.S, L = (S.bank && S.bank.ledger) || {}, hub = S.meta.hub || {}, day = today();
+    const rows = Object.keys(L).map((k) => Object.assign({ id: k }, L[k])).filter((e) => e && e.amt > 0 && !L['u_' + e.id]);
+    const mine = (app) => rows.filter((e) => e.app === app), todayOf = (app) => mine(app).filter((e) => e.day === day);
+    let h = '';
+    if (hub.writing !== false && mine('writing').length) {   // 한 번이라도 적립한 적 있음 = 연결된 학생
+      const got = {}; todayOf('writing').forEach((e) => { const m = String(e.ref || '').match(/^writing:(mood|vocab|reading|writing):/); if (m) got[m[1]] = 1; });
+      const left = W_KINDS.filter((k) => !got[k[0]]).length;
+      h += '<a class="oa' + (left ? '' : ' all') + '" href="' + esc(new URL('../maeumwriting/', location.href).href) + '" target="_blank" rel="noopener"><b>✍️ 마음 쑥쑥 글쓰기</b><span class="oa-chips">' +
+        W_KINDS.map((k) => '<i class="' + (got[k[0]] ? 'on' : '') + '">' + k[1] + ' ' + k[2] + (got[k[0]] ? ' ✓' : '') + '</i>').join('') + '</span><em>' + (left ? '하러 가기 ›' : '오늘 다 했어요!') + '</em></a>';
+    }
+    const isl = todayOf('wonri').concat(todayOf('study'));
+    if (hub.island !== false && isl.length) {
+      h += '<div class="oa all"><b>🏝️ 몽몽 카드섬</b><span class="oa-chips">' + isl.slice(0, 4).map((e) => '<i class="on">' + esc(String(e.why || '').replace(/^🌱\s*/, '').slice(0, 18)) + ' ✓</i>').join('') + '</span></div>';
+    }
+    return h ? '<h3 class="sec">🚀 다른 앱에서 오늘</h3><div class="oa-list">' + h + '</div>' : '';
+  }
+
   /* ---------- 🎯 주간 목표 (2026-12-16) ----------
      월요일에 이번 주 목표 하나를 스스로 정하고, 목요일부터 되돌아본다(자기조절 연습).
      portal/wgoal/{내 sid}/{그 주 월요일} = {t, at, done?: yes|half|no, memo?, dAt?} — 나와 선생님만 본다.
