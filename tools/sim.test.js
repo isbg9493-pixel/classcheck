@@ -2578,6 +2578,36 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     md.querySelector('[data-close]').click(); await tick(30);
   }
 
+  console.log('㊴ 메뉴 줄이기(첫 주 모드) · 백업 알림');
+  {
+    const keys = () => tw.T.menuGroups().reduce((a, g) => a.concat(g.items.map((x) => x.k)), []);
+    await tw.T.FB.set('meta/tmenu', null); await tw.T.FB.set('meta/bkAt', null); await tick(60);
+    ok(keys().includes('mani') && keys().includes('bank'), '처음엔 모든 메뉴');
+    tw.T.go('home'); await tick(60);
+    const bk = tw.document.querySelector('#p-home [data-bk]');
+    ok(bk && /백업을 받은 적이 없어요/.test(bk.textContent), '홈: 백업한 적 없음 알림');
+    bk.click(); await tick(200);
+    const at = await tw.T.FB.get('meta/bkAt');
+    ok(at > Date.now() - 60000, '홈에서 바로 백업 → 백업한 때 기록');
+    tw.T.go('home'); await tick(60);
+    ok(!tw.document.querySelector('#p-home [data-bk]'), '백업한 뒤엔 알림 없음');
+    await tw.T.FB.set('meta/bkAt', Date.now() - 20 * 86400000); await tick(60); tw.T.go('home'); await tick(60);
+    ok(/백업한 지 20일/.test((tw.document.querySelector('#p-home [data-bk]') || {}).textContent || ''), '2주 넘으면 다시 알림');
+    await tw.T.FB.set('meta/bkAt', Date.now()); await tick(40);
+    tw.T.go('settings'); await tick(80);
+    click(tw, '#p-settings #tmFirst'); await tick(120);
+    ok(keys().filter((k) => !/^x-/.test(k)).join() === 'boards,score,att,notice,roster,settings', '🌱 첫 주 모드: 여섯 메뉴만(다른 앱 바로가기는 그대로)  ' + keys().join());
+    ok(!tw.T.menuGroups().some((g) => g.g === 'class') && !tw.document.querySelector('#gnav [data-g="class"]'), '빈 묶음(학급 운영)은 위 메뉴에서 사라짐');
+    tw.T.portalOpen('mani'); await tick(60);
+    ok(tw.T.page === 'portal', '숨긴 메뉴의 화면도 직접 열면 열림(길만 숨김)');
+    tw.T.go('settings'); await tick(80);
+    const cb = tw.document.querySelector('#p-settings [data-tm="bank"]'); cb.checked = true; cb.onchange(); await tick(100);
+    ok(keys().includes('bank') && !keys().includes('mani'), '하나만 다시 켜기');
+    ok(tw.document.querySelector('#p-settings [data-tm="boards"]').disabled && tw.document.querySelector('#p-settings [data-tm="settings"]').disabled, '체크보드·설정은 끌 수 없음');
+    tw.T.go('settings'); await tick(60); click(tw, '#p-settings #tmAll'); await tick(120);
+    ok(keys().includes('mani') && (await tw.T.FB.get('meta/tmenu')) == null, '모두 보이기');
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

@@ -643,8 +643,8 @@
       }).finally(() => { btn.disabled = false; aiBusy = null; });
       return aiBusy;
     };
-    m.querySelector('#aiQ').onclick = () => {
-      if (!quizEmpty() && !confirm('지금 퀴즈를 지우고 새로 만들까요?')) return;
+    m.querySelector('#aiQ').onclick = async () => {
+      if (!quizEmpty() && !(await ask('지금 퀴즈를 지우고 새로 만들까요?', '새로 만들기'))) return;
       runAi(false);
     };
     // 붙여 넣거나 다 쓰고 잠깐 멈추면(1.2초) 퀴즈가 비어 있을 때만 자동으로 만든다

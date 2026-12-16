@@ -73,6 +73,9 @@
       if (pc.box) alerts.push('<button class="h-alert warn" data-pv="box"><i>📮</i><span><b>건의함 새 글 ' + pc.box + '개</b><small>답장을 기다리고 있어요</small></span><em>›</em></button>');
       if (pc.praise) alerts.push('<button class="h-alert" data-pv="praise"><i>💌</i><span><b>새 칭찬 ' + pc.praise + '통</b><small>누가 누구에게 보냈는지 볼 수 있어요</small></span><em>›</em></button>');
       if (scored && !pubToday && !off) alerts.push('<button class="h-alert" data-go="score"><i>📣</i><span><b>오늘 모둠 점수를 아직 발표하지 않았어요</b><small>발표해야 학생 화면 🏆 우리 모둠에 보여요</small></span><em>›</em></button>');
+      // 💾 백업 알림(2026-12-16): 백업이 손으로 하는 일이라 잊기 쉽다 → 2주 넘게 안 했으면(또는 한 번도) 여기서 바로 받게
+      const bkAge = T.backupAge ? T.backupAge() : 0;
+      if (st.length && (bkAge < 0 || bkAge >= 14)) alerts.push('<button class="h-alert" data-bk="1"><i>💾</i><span><b>' + (bkAge < 0 ? '아직 백업을 받은 적이 없어요' : '백업한 지 ' + bkAge + '일 지났어요') + '</b><small>누르면 지금 백업 파일을 내려받아요 (명단·체크·사진·MKL 모두)</small></span><em>⬇</em></button>');
       if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
 
       // ----- ② 오늘 네 가지: 출석 · 시간표 · 급식 · 학사일정 (쉬는 날이면 시간표·급식은 다음 학교 가는 날 것) -----
@@ -113,6 +116,7 @@
 
       if (T.workBind) T.workBind(el);   // ✅ 오늘 할 일: 체크(끝냄)·자세히·업무 넣기 (t-work.js)
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
+      el.querySelectorAll('[data-bk]').forEach((x) => (x.onclick = () => { x.disabled = true; toast('백업 파일을 만드는 중이에요…'); T.backup().then(() => toast('백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요.'), () => toast('백업하지 못했어요. 설정 → 💾 데이터에서 다시 해 주세요.')); }));
       el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));
     },

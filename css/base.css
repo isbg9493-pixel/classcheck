@@ -277,3 +277,6 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 .post-list .post-h small{color:var(--sub);white-space:nowrap}
 .post-list p{white-space:pre-wrap;word-break:break-word;margin-top:6px}
 .post-list .t-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* ♿ 이 앱은 밝은 화면 하나만 있다 → 기기가 다크 모드여도 입력칸·스크롤바가 어둡게 바뀌지 않게 (2026-12-16) */
+:root{color-scheme:light}

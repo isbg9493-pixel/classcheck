@@ -1,0 +1,20 @@
+{
+  "name": "우리반 체크보드",
+  "short_name": "체크보드",
+  "display": "browser",
+  "background_color": "#2f6fed",
+  "theme_color": "#2f6fed",
+  "icons": [
+    {
+      "src": "icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

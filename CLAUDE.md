@@ -356,3 +356,14 @@ portal/maniguess/{sid}     sid  🔍 내 마니또 추리 — st guess 일 때�
 GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
 주소: `https://isbg9493-pixel.github.io/classcheck/` (학생) · `…/teacher.html` (교사) · `…/setup.html` (연결 안내)
 내 Firebase 연결 코드를 `js/config.js`의 `DEFAULT_FB`에 넣어 두면 QR 주소가 짧아진다.
+
+## 🧰 공용 도우미 `appkit.js` · 홈 화면 아이콘 · vendor (2026-12-16, 자체개발앱 공용 — rules-card.js 처럼 여러 앱이 같은 파일)
+- **확인·입력 창**: 브라우저 기본 `confirm`·`prompt` 대신 `await AK.confirm(글, {danger, ok, cancel})` · `await AK.prompt(글, {value, password})` · `await AK.alert(글)` — **부르는 함수는 async**. 새 코드에 기본 창을 쓰지 않는다(아이패드에서 투박하고 전체 화면이 풀림). 시험에서는 `window.__AK_AUTO = true`(늘 '예') 또는 AK 대역.
+- **새 버전 알림**: 서버 html 에 적힌 `appkit.js?v=` 가 지금 화면 것보다 새것이면 아래에 '🔄 새 버전이 나왔어요' 알약(누르면 새로 고침), 5분 넘게 덮어 두었다 다시 연 화면은 글을 쓰는 중이 아니면 저절로 새로 고침. **appkit.js 태그의 ?v 도 다른 파일과 함께 올려야 알림이 뜬다.** 방해하면 안 되는 화면은 `data-fresh="off"`.
+- **연결 끊김 띠**: 인터넷이 끊기면 위에 띠(`AK.net(false)` 로 앱이 직접 알릴 수도). 자기 띠(#conn)가 있는 화면은 `data-net="off"`.
+- **🏠 홈 화면 아이콘**: `icons/icon-180·512.png`(직접 그린 그림) + `manifest.webmanifest`. display 는 일부러 `browser`(홈 화면에 추가해도 사파리로 열림 — standalone 은 로그인·저장이 사파리와 따로 놀고 다른 앱으로 가는 새 탭이 겹친 창으로 열린다).
+- **📦 바깥 도구는 `vendor/` 에**(학교망이 외부 주소를 막아도 열리게, 같은 버전 파일 그대로): qrcode-generator 1.4.4 `qrcode-generator.js` · SheetJS 0.18.5 `xlsx.full.min.js`(명단·일정 올리기) · JSZip 3.10.1 · pdf.js 3.11.174 `pdf.min.js`·`pdf.worker.min.js`(내 업무 파일 읽기). 글꼴(Jua·Pretendard)과 Firebase SDK 는 그대로 CDN — 글꼴은 못 받아도 기기 글꼴로 보이고, Firebase 는 서버가 막히면 어차피 못 쓴다. 버전을 올릴 때는 파일을 바꿔 넣는다.
+- **♿** 밝은 화면 고정(`color-scheme:light`) · 기기의 '움직임 줄이기'를 따른다(css 끝).
+- 이 앱의 확인 창은 예전부터 자체 `ask(글, 단추, 위험)`(common.js)·`T.modal` — 그대로 쓴다(appkit 은 새 버전 알림만, `data-net="off"`).
+- 🧭 **선생님 메뉴 줄이기**(2026-12-16, 설정 카드 · t-menu.js `T.menuHidden`·`groups(all)`): `meta/tmenu/{메뉴 k} = false` 면 그 메뉴가 묶음에서 빠지고 빈 묶음은 위 메뉴에서 사라진다. [🌱 첫 주 모드] = `T.MENU_FIRST`(체크보드·모둠 점수·출석부·게시판·명단·설정)만 남김, [모두 보이기] = tmenu 지움. 체크보드·설정은 못 끈다. 길만 숨기는 것이라 홈의 칸·알림·`T.go`/`T.portalOpen` 으로는 열린다. 다른 앱 바로가기는 🚀 카드(thub)에서. **새 메뉴는 기본으로 보인다**(첫 주 모드를 쓰는 반에도) — 첫 주 모드에 넣을지는 MENU_FIRST 로.
+- 💾 **백업 알림**(2026-12-16): 백업하면 `meta/bkAt`(ms). 🏠 홈 처리할 일에 한 번도 안 했거나 14일 넘으면 [💾 백업한 지 n일] — 누르면 바로 내려받음(`T.backup`). 설정 💾 데이터에 마지막 백업 며칠 전. 자동 백업은 아니다(파일을 받을 곳이 없어서 — 선생님 기기에 내려받는 방식).

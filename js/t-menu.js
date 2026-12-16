@@ -37,7 +37,13 @@
   };
 
   /** 묶음 5개. 상태 한마디(st)는 그릴 때마다 계산한다 */
-  function groups() {
+  /** 🧭 메뉴 줄이기(2026-12-16): 설정에서 끈 메뉴(meta/tmenu/{k} = false)는 묶음에서 뺀다. all=true 면 끈 것도(설정 화면의 목록용).
+      체크보드·설정은 끌 수 없다(돌아올 길이 없어짐). 끈 화면도 홈의 칸·알림을 누르면 열린다 — 길만 숨기는 것 */
+  const KEEP = { boards: 1, settings: 1 };
+  T.menuHidden = (k) => !KEEP[k] && ((T.d.meta || {}).tmenu || {})[k] === false;
+  /** 🌱 첫 주 모드에 남기는 메뉴: 알림장·체크·점수·출석 + 게시판 + 명단·설정 */
+  T.MENU_FIRST = ['boards', 'score', 'att', 'notice', 'roster', 'settings'];
+  function groups(all) {
     const td = T.todo(), day = today(), st = T.students(), p = P(), meta = T.d.meta || {};
     const B = T.d.boards || {}, openB = Object.values(B).filter((b) => b && !b.archived && !b.closed).length;
     const att = Object.values((T.d.att || {})[day] || {}), abs = att.filter((a) => a && a.t === 'abs').length;
@@ -71,7 +77,9 @@
         { k: 'roster', i: '👥', n: '명단·모둠', p: 'roster', st: '학생 ' + st.length + '명' },
         { k: 'bank', i: '💰', n: 'MKL', p: 'bank', st: td.waits.length ? '구매 신청 ' + td.waits.length + '건' : '통장 · 상점 · 반 목표', nb: td.waits.length },
         { k: 'settings', i: '⚙️', n: '설정', p: 'settings', st: td.denied.length ? '⚠️ 보안 규칙을 새로 게시해 주세요' : '반 이름 · QR · 백업 · 보안 규칙', nb: td.denied.length ? 1 : 0 }] },
-    ].map((g) => Object.assign(g, { nb: g.items.reduce((a, x) => a + (x.nb || 0), 0) }));
+    ].map((g) => Object.assign(g, { items: all ? g.items : g.items.filter((x) => !T.menuHidden(x.k)) }))
+      .filter((g) => g.items.length)
+      .map((g) => Object.assign(g, { nb: g.items.reduce((a, x) => a + (x.nb || 0), 0) }));
   }
   T.menuGroups = groups;
 

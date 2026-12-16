@@ -241,7 +241,7 @@
   function loadXLSX() {
     if (window.XLSX) return Promise.resolve();
     return new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js';   // SheetJS 0.18.5 (저장소 안 파일)
       s.onload = res; s.onerror = () => rej(new Error('엑셀 도구를 불러오지 못했어요(인터넷 확인)'));
       document.head.appendChild(s);
     });

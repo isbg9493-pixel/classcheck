@@ -228,7 +228,7 @@
   }));
   /** hwpx·docx: 압축을 풀어 문단(p)마다 글자(t)를 모은다 */
   async function zipText(buf, re) {
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', () => !!window.JSZip);
+    await loadScript('vendor/jszip.min.js', () => !!window.JSZip);
     const zip = await window.JSZip.loadAsync(buf);
     const names = Object.keys(zip.files).filter((n) => re.test(n)).sort((a, b) => (Number((a.match(/(\d+)\.xml$/) || [])[1]) || 0) - (Number((b.match(/(\d+)\.xml$/) || [])[1]) || 0));
     const out = [];
@@ -247,8 +247,8 @@
   }
   async function pdfText(buf) {
     const V = '3.11.174';
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/pdf.min.js', () => !!window.pdfjsLib);
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/pdf.worker.min.js';
+    await loadScript('vendor/pdf.min.js', () => !!window.pdfjsLib);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';   // pdf.js 3.11.174 (저장소 안 파일)
     const doc = await window.pdfjsLib.getDocument({ data: buf }).promise, out = [];
     for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
       const tc = await (await doc.getPage(p)).getTextContent();

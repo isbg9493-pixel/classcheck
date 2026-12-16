@@ -69,6 +69,13 @@
             '<div class="row">' + sel('dhOpen', op) + '<span>부터</span>' + sel('dhClose', cl) + '<span>전까지</span><button class="btn sm primary" id="dhOk">저장</button></div></div>';
         })() +
         '</div>' +
+        // 🧭 메뉴 줄이기(2026-12-16): 기능이 많아져서 — 안 쓰는 메뉴를 숨기거나, 처음 쓰는 선생님은 '첫 주 모드'로 몇 개만
+        '<div class="card"><h2>🧭 선생님 메뉴 줄이기</h2>' +
+        '<p class="small muted">안 쓰는 메뉴는 꺼 두면 위 메뉴에서 사라져요. 기록은 그대로이고 다시 켜면 돌아와요. (학생 화면은 그대로 · 다른 앱 바로가기는 아래 🚀 카드에서)</p>' +
+        '<div class="row"><button class="btn sm primary" id="tmFirst">🌱 첫 주 모드 (체크·점수·출석·게시판·명단만)</button><button class="btn sm" id="tmAll">모두 보이기</button></div>' +
+        T.menuGroups(true).map((g) => '<div class="field"><span>' + g.i + ' ' + esc(g.n) + '</span>' + g.items.filter((x) => !x.href).map((x) =>
+          '<label class="row"><input type="checkbox" data-tm="' + x.k + '"' + (T.menuHidden(x.k) ? '' : ' checked') + (x.k === 'boards' || x.k === 'settings' ? ' disabled' : '') + '> ' + x.i + ' ' + esc(x.n) + '</label>').join('') + '</div>').join('') +
+        '</div>' +
         '<div class="card"><h2>🚀 다른 앱 바로가기</h2>' +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
@@ -95,7 +102,7 @@
         '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
         '<h3 class="sub">💾 데이터</h3><div class="row"><button class="btn" id="bk">⬇️ 백업 내려받기</button><label class="btn">⬆️ 백업 불러오기<input type="file" id="rs" accept=".json" hidden></label>' +
         '<button class="btn" id="csv">📥 ' + esc(monthLabel(T.M)) + ' 체크표(CSV)</button></div>' +
-        '<p class="small muted">백업 파일에는 명단·PIN·체크·증빙 사진·모둠·자리 기록이 모두 들어 있어요. 학기 끝에 한 번 받아 두세요.</p>' +
+        '<p class="small muted">백업 파일에는 명단·PIN·체크·증빙 사진·모둠·자리 기록이 모두 들어 있어요. <b>' + (T.backupAge() < 0 ? '아직 백업한 적이 없어요.' : T.backupAge() === 0 ? '오늘 백업했어요 ✓' : '마지막 백업: ' + T.backupAge() + '일 전') + '</b> (2주에 한 번쯤 받아 두면 든든해요)</p>' +
         '<h3 class="sub">🧹 새 학년</h3><button class="btn red" id="reset">새 학년 초기화</button>' +
         '<p class="small muted">교사 비밀번호·체크 종류·MKL 상점만 남기고 모든 기록을 지워요. 먼저 백업을 받고, MKL은 시즌 종료로 보관해 두세요.</p>' +
         // 🔐 보안 규칙: 새 기능(출석부·해당 없음 등)이 나오면 Firebase 콘솔에 규칙을 한 번 다시 게시해야 한다.
@@ -123,6 +130,12 @@
         T.save('meta/nav/' + kind, ord.join(','), kind === 't' ? '선생님 메뉴 순서를 바꿨어요.' : '학생 탭 순서를 바꿨어요.');
       }; });
       $('navReset').onclick = () => T.save('meta/nav', null, '기본 순서로 돌렸어요.');
+      el.querySelectorAll('[data-tm]').forEach((c) => { c.onchange = () => T.save('meta/tmenu/' + c.dataset.tm, c.checked ? null : false, c.checked ? '메뉴에 다시 보여요.' : '메뉴에서 숨겼어요.'); });
+      $('tmFirst').onclick = () => {
+        const off = {}; T.menuGroups(true).forEach((g) => g.items.forEach((x) => { if (!x.href && T.MENU_FIRST.indexOf(x.k) < 0) off[x.k] = false; }));
+        T.save('meta/tmenu', off, '🌱 첫 주 모드로 바꿨어요. 익숙해지면 하나씩 켜 보세요.');
+      };
+      $('tmAll').onclick = () => T.save('meta/tmenu', null, '모든 메뉴를 다시 보여요.');
       document.querySelectorAll('[data-thub]').forEach((c) => { c.onchange = () => T.save('meta/thub/' + c.dataset.thub, c.checked ? null : false, c.checked ? '선생님 메뉴에 보여요.' : '선생님 메뉴에서 숨겼어요.'); });
       $('hubCodeOk').onclick = () => { const v = $('hubCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); T.save('meta/hub/code', v || null, v ? '몽몽 카드섬 반 코드를 저장했어요.' : '반 코드를 비웠어요.'); };
       $('dhOk').onclick = () => {
@@ -167,7 +180,7 @@
   function loadQR() {
     if (window.qrcode) return Promise.resolve();
     return new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+      const s = document.createElement('script'); s.src = 'vendor/qrcode-generator.js';   // qrcode-generator 1.4.4 (저장소 안 파일)
       s.onload = res; s.onerror = rej; document.head.appendChild(s);
     });
   }
@@ -202,7 +215,11 @@
     for (const k of KEYS) data[k] = await T.FB.get(k).catch(() => null);
     const name = (T.d.meta.name || '체크보드').replace(/[^\w가-힣 -]/g, '') + '_백업_' + todayStr() + '.json';
     download(name, JSON.stringify({ app: 'classcheck', v: 1, at: Date.now(), data }, null, 1), 'application/json');
+    T.FB.set('meta/bkAt', Date.now()).catch(() => {});   // 마지막으로 백업한 때 — 홈의 '백업한 지 n일' 알림이 본다
   }
+  T.backup = backup;
+  /** 마지막 백업 뒤 며칠 지났나 (한 번도 안 했으면 -1) */
+  T.backupAge = () => { const at = +((T.d.meta || {}).bkAt || 0); return at ? Math.floor((Date.now() - at) / 86400000) : -1; };
   async function restore(file) {
     if (!file) return;
     let j;
