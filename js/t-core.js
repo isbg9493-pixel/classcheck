@@ -172,6 +172,14 @@
       } catch (er) { $('err').textContent = '연결 문제: ' + (er.code || er.message); }
     };
   }
+  /* 🛡️ 규칙 버전 확인 (2026-12-16): database.rules.json 맨 끝 _rv/{버전} 은 그 판 규칙이 게시돼 있을 때만 읽힌다.
+     → 읽히면 최신(false), 거절이면 옛 규칙(true), 인터넷 문제 등은 모름(null). 규칙을 고치면 RULES_VER 와 _rv 를 **같이** 올린다.
+     막힌 기능 목록(bankDenied…)은 새 경로를 '통째로 못 읽을 때'만 알 수 있어서, 필드 하나·쓰기 규칙만 바뀐 것은 이것으로 잡는다 */
+  T.RULES_VER = 'r20261216a';
+  T.rulesOld = null;
+  T.rulesCheck = () => T.FB.get('_rv/' + T.RULES_VER).then(() => false, (e) => (/permission|denied/i.test(String((e && (e.code || e.message)) || e)) ? true : null))
+    .then((v) => { const ch = T.rulesOld !== v; T.rulesOld = v; if (ch && T.render) T.render(); return v; });
+
   T.logout = async () => {
     if (!(await ask('이 기기에서 로그아웃할까요?', '로그아웃'))) return;
     await T.FB.remove('hosts/' + T.FB.uid).catch(() => {});
@@ -226,6 +234,7 @@
   T._fixPins = () => { T._pinFixed = false; return fixOrphanPins(); };   // 시험용
 
   function start() {
+    T.rulesCheck();   // 🛡️ 게시된 규칙이 이 앱 버전과 같은지
     $('shell').classList.remove('hidden');
     ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks'].forEach((k) => {
       T.FB.on(k, (v) => {

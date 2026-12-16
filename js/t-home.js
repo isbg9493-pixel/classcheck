@@ -64,6 +64,7 @@
 
       // ----- ① 지금 처리할 일: 선생님이 눌러 줘야 하는 것만. 없으면 이 줄이 통째로 안 보인다 -----
       const alerts = [];
+      if (T.rulesOld && !denied.length) alerts.push('<button class="h-alert bad" data-go="settings"><i>🛡️</i><span><b>Firebase 보안 규칙을 새로 게시해 주세요</b><small>앱이 새 버전(' + T.RULES_VER + ')으로 바뀌었어요 — 게시 전에는 새 기능이 저장되지 않을 수 있어요 → 설정에서 규칙 복사</small></span><em>›</em></button>');
       if (denied.length) alerts.push('<button class="h-alert bad" data-go="settings"><i>⚠️</i><span><b>Firebase 보안 규칙을 새로 게시해 주세요</b><small>' + denied.join(' · ') + ' 기능이 막혀 있어요 → 설정에서 규칙 복사</small></span><em>›</em></button>');
       if (askAll) { const r0 = rows.find((r) => r.ask.length); alerts.push('<button class="h-alert warn" data-b="' + r0.b.bid + '"><i>👀</i><span><b>확인을 기다리는 체크 ' + askAll + '개</b><small>' + rows.filter((r) => r.ask.length).map((r) => esc(r.b.title) + ' ' + r.ask.length + '명').join(' · ') + '</small></span><em>›</em></button>'); }
       if (waits.length) alerts.push('<button class="h-alert warn" data-go="bank"><i>🛒</i><span><b>구매 신청 ' + waits.length + '건</b><small>' + [...new Set(waits)].map((s) => esc(T.name(s))).slice(0, 6).join(', ') + '</small></span><em>›</em></button>');

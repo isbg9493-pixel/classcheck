@@ -213,6 +213,7 @@ function makeDB() {
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261216a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
@@ -1271,6 +1272,15 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   // ㉕ 🏠 오늘 한눈에 (교사 첫 화면)
   {
     ok(tw.T.pages.home, '홈 화면이 있음');
+    // 🛡️ 규칙 버전 확인: 게시된 판이 같으면 조용, 옛 판이면 홈·설정에 안내, 게시하고 [다시 확인]하면 사라짐
+    await tw.T.rulesCheck(); ok(tw.T.rulesOld === false, '규칙 버전: 최신이면 false');
+    db.rv = 'r00000000a'; await tw.T.rulesCheck(); tw.T.go('home'); await tick(80);
+    ok(tw.T.rulesOld === true && /보안 규칙을 새로 게시/.test(tw.document.getElementById('p-home').textContent), '옛 규칙 → 홈에 게시 안내');
+    tw.T.go('settings'); await tick(80);
+    ok(/옛 버전/.test(tw.document.querySelector('#p-settings #rvState').textContent), '설정 🔐 카드에 옛 버전 표시');
+    db.rv = ''; tw.document.querySelector('#p-settings #rvAgain').click(); await tick(120);
+    ok(tw.T.rulesOld === false && /최신 규칙/.test(tw.document.querySelector('#p-settings #rvState').textContent), '게시 뒤 [다시 확인] → 최신');
+    ok(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../database.rules.json'), 'utf8')).rules._rv.$v['.read'].indexOf(tw.T.RULES_VER) > 0, '규칙 파일 _rv 와 코드 RULES_VER 가 같음');
     await tw.T.FB.update('', { ['portal/tt/base/' + (new Date().getDay() || 1)]: '국어,수학,,체육', ['portal/meal/' + tw.todayStr()]: '현미밥\n미역국', 'portal/events/hE1': { date: tw.PORTAL.addDays(tw.todayStr(), 2), title: '현장체험학습', icon: '🚌' } });
     tw.T.go('home'); await tick(120);
     const H = tw.document.getElementById('p-home'), D2 = tw.document;

@@ -673,6 +673,12 @@
           ".validate": "!newData.exists() || (newData.hasChildren(['c', 'e', 'at']) && newData.child('c').isString() && newData.child('c').val().matches(/^(red|yellow|blue|green)$/) && newData.child('e').isString() && newData.child('e').val().length <= 12 && newData.child('at').isNumber() && (!newData.child('i').exists() || (newData.child('i').isNumber() && newData.child('i').val() >= 1 && newData.child('i').val() <= 5)) && (!newData.child('r').exists() || (newData.child('r').isString() && newData.child('r').val().length <= 300)))"
         }
       }
+    },
+    "_rv": {
+      "$v": {
+        ".read": "$v === 'r20261216a'",
+        ".write": false
+      }
     }
   }
 }

@@ -39,7 +39,7 @@
       const url = T.studentURL();
       // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
       const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.portalDenied && '🏫 학급 포털', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
-      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied]);
+      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied, T.rulesOld]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
       el.innerHTML = '<div class="set-cols">' +
@@ -101,12 +101,17 @@
         // 🔐 보안 규칙: 새 기능(출석부·해당 없음 등)이 나오면 Firebase 콘솔에 규칙을 한 번 다시 게시해야 한다.
         // 안내 문구들이 '설정 → 규칙 복사'라고 하는데 정작 단추가 없었다(2026-12-10) → 언제나 여기에 둔다
         '<h3 class="sub">🔐 보안 규칙</h3>' +
-        (denied.length ? '<p class="small warn-text">⚠️ <b>' + denied.join(' · ') + '</b> 기능이 막혀 있어요. 아래 순서대로 규칙을 새로 게시해 주세요.</p>' : '<p class="small muted">✅ 지금은 막힌 기능이 없어요. 새 기능이 나와서 안내가 뜨면 아래 순서대로 하면 돼요.</p>') +
+        // 🛡️ 게시된 규칙이 이 앱 버전과 같은지(_rv) — 막힌 기능이 없어도 옛 규칙일 수 있다(필드·쓰기 규칙만 바뀐 경우)
+        '<p class="small" id="rvState">' + (T.rulesOld === false ? '✅ <b>최신 규칙이 게시돼 있어요</b> <span class="muted">(' + T.RULES_VER + ')</span>'
+          : T.rulesOld === true ? '<span class="warn-text">⚠️ <b>게시된 규칙이 옛 버전이에요.</b> 이 앱은 ' + T.RULES_VER + ' 규칙이 필요해요 — 아래 순서대로 새로 게시해 주세요.</span>'
+          : '<span class="muted">규칙 버전을 확인하고 있어요… (' + T.RULES_VER + ')</span>') + ' <button class="btn ghost sm" id="rvAgain">다시 확인</button></p>' +
+        (denied.length ? '<p class="small warn-text">⚠️ <b>' + denied.join(' · ') + '</b> 기능이 막혀 있어요. 아래 순서대로 규칙을 새로 게시해 주세요.</p>' : '<p class="small muted">✅ 지금은 막힌 기능이 없어요.</p>') +
         '<ol class="small" id="ruleHow"><li>[📋 규칙 복사]를 눌러요.</li><li>[Firebase 규칙 화면 열기] → 규칙 칸의 글을 <b>모두 지우고</b> 붙여 넣어요.</li><li>오른쪽 위 <b>게시</b>를 누르고, 이 화면을 새로 고쳐요.</li></ol>' +
-        '<div class="row"><button class="btn' + (denied.length ? ' primary' : '') + '" id="cpRule">📋 규칙 복사</button><a class="btn ghost" id="ruleLink" target="_blank" rel="noopener" href="' + esc(ruleURL()) + '">Firebase 규칙 화면 열기</a></div>' +
+        '<div class="row"><button class="btn' + (denied.length || T.rulesOld ? ' primary' : '') + '" id="cpRule">📋 규칙 복사</button><a class="btn ghost" id="ruleLink" target="_blank" rel="noopener" href="' + esc(ruleURL()) + '">Firebase 규칙 화면 열기</a></div>' +
         '<h3 class="sub">기타</h3><div class="row"><a class="btn ghost sm" href="setup.html">다른 선생님께 알려 주기(설정 안내)</a><button class="btn ghost sm" id="lo">이 기기 로그아웃</button></div>' +
         '</div></div>';
 
+      $('rvAgain').onclick = () => T.rulesCheck().then((v) => toast(v === false ? '✅ 최신 규칙이에요.' : v ? '⚠️ 아직 옛 규칙이에요. 게시한 뒤 다시 눌러 주세요.' : '확인하지 못했어요(인터넷을 확인해 주세요).'));
       $('cpRule').onclick = () => fetch('database.rules.json?v=' + Date.now()).then((r) => r.text())
         .then((t) => navigator.clipboard.writeText(t)).then(() => toast('규칙을 복사했어요! Firebase 규칙 칸에 붙여 넣고 게시해 주세요.'), () => toast('복사하지 못했어요. 설정 안내(setup.html)에서 복사해 주세요.'));
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
