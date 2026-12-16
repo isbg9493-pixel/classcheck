@@ -502,6 +502,15 @@
           }
         }
       },
+      "nread": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$nid": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && !data.exists() && newData.exists() && root.child('portal/notice/' + $nid + '/title').exists()",
+            ".validate": "newData.isNumber() && newData.val() > now - 120000 && newData.val() < now + 120000"
+          }
+        }
+      },
       "ncmt": {
         ".read": "auth != null",
         "$nid": {

@@ -263,6 +263,17 @@
 
   /** 게시판 댓글을 화면 순서로: 맨 위 댓글(시간순) 바로 아래에 그 답글들(시간순). 답글 = r(맨 위 댓글 id) 가 있는 것.
    *  맨 위 댓글이 지워진 답글은 맨 위 댓글처럼 보여 준다. 돌려주는 줄: {cid, …, re(답글인지), root(답글을 달 때 쓸 맨 위 댓글 id)} */
+  /** 📌 게시판 순서 (2026-12-16): 공지(pin)는 맨 위 — 선생님이 순서를 정한 것(pord 작은 수부터)은 그 순서,
+   *  아직 순서가 없는 공지(새로 고정한 것)는 그보다 앞에 최신순. 나머지 글은 최신순.
+   *  돌려줌 { pins: [...], rest: [...] } (각 글에 id 붙임) */
+  function noticeOrder(notice) {
+    const all = Object.keys(notice || {}).map((k) => Object.assign({ id: k }, notice[k])).filter((p) => p && p.title);
+    const byNew = (a, b) => (b.at || 0) - (a.at || 0);
+    const pins = all.filter((p) => p.pin), rest = all.filter((p) => !p.pin).sort(byNew);
+    const free = pins.filter((p) => typeof p.pord !== 'number').sort(byNew);
+    const ord = pins.filter((p) => typeof p.pord === 'number').sort((a, b) => a.pord - b.pord || byNew(a, b));
+    return { pins: free.concat(ord), rest };
+  }
   function cmtTree(all) {
     all = all || {};
     const cs = Object.keys(all).filter((k) => all[k]).map((k) => Object.assign({ cid: k }, all[k])).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -353,7 +364,7 @@
   /** 선생님이 고친 미션 글(한 줄에 하나) → 목록. 비면 기본 목록 */
   const maniMissions = (txt) => { const l = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60); return l.length ? l : MANI_MISSIONS; };
 
-  const api = { MANI_MISSIONS, maniBanSet, makeMani, maniPairs, maniChain, maniGiverOf, maniDrop, maniMission, maniMissions, cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
+  const api = { MANI_MISSIONS, maniBanSet, makeMani, maniPairs, maniChain, maniGiverOf, maniDrop, maniMission, maniMissions, noticeOrder, cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

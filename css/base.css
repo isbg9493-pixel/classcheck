@@ -244,3 +244,36 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 .mani-ring{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;margin:12px 0;font-family:Jua,sans-serif;font-size:clamp(20px,2.6vw,30px)}
 .mani-ring b{font-weight:400;padding:4px 12px;border-radius:12px;background:#fff4f4;border:1.5px solid #e7b9b9}
 .mani-ring i{font-style:normal;color:#c0392b}
+
+/* ---------- 📌 게시판 목록 (2026-12-16, 학생·교사 공용) — 공지는 펼친 카드, 나머지는 한 상자 안의 제목 줄 ---------- */
+.post-list.rows{gap:0;border:1.5px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+.post-list.rows li{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+.post-list.rows li + li{border-top:1px solid var(--line)}
+.post-list.rows li.open{background:#fafbff;padding-bottom:12px}
+.post-list.rows li.open > :not(.post-tog){margin-left:16px;margin-right:16px}
+.post-tog{width:100%;min-height:52px;padding:10px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.post-tog b{font-size:16.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-tog small{flex:none;color:var(--sub);white-space:nowrap}
+.post-tog .pm{font-weight:400;font-size:13.5px;color:var(--sub);margin-left:4px}
+.post-tog .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pri);margin-right:7px;vertical-align:middle}
+.post-list.rows li.new .post-tog b{color:var(--pri)}
+.post-tog:hover{background:#f6f7fb}
+.post-sec{font-size:15px;margin:14px 0 8px;color:var(--sub)}
+/* 👀 읽음 (교사) */
+.rd-tog{padding:4px 0;border:0;background:none;color:var(--sub);font-weight:700;font-size:14px;cursor:pointer}
+.rd-tog b{color:var(--pri)}
+.rd-box{margin:6px 0 4px;padding:10px 12px;border-radius:12px;background:#f6f7fb;font-size:14px;line-height:1.7}
+.rd-box .rd-y span,.rd-box .rd-n span{display:inline-block;margin:2px 4px 2px 0;padding:1px 9px;border-radius:99px;background:#fff;border:1px solid var(--line)}
+.rd-box .rd-n span{color:var(--sub);background:none;border-style:dashed}
+.rd-box small{color:var(--sub)}
+.pin-ord{display:inline-flex;gap:4px}
+.post-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:10px}
+.post-list > li{border:1.5px solid var(--line);border-radius:16px;padding:12px 16px;background:#fff}
+.post-list > li.pin{border-color:var(--pri)}
+.post-list.rows > li,.post-list.rows > li.new,.post-list.rows > li.pin{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+.post-list.rows > li + li{border-top:1px solid var(--line)}
+.post-list.rows > li.open{background:#fafbff;padding-bottom:12px}
+.post-list .post-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.post-list .post-h small{color:var(--sub);white-space:nowrap}
+.post-list p{white-space:pre-wrap;word-break:break-word;margin-top:6px}
+.post-list .t-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

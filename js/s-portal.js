@@ -27,7 +27,9 @@
     on('tt', 'portal/tt'); on('meal', 'portal/meal'); on('events', 'portal/events'); on('jobs', 'portal/jobs'); on('votes', 'portal/votes');
     // 📌 게시판 · 🤝 짝 매칭(내 낱말만) · 💬 채팅(내 방 목록) — 규칙이 옛것이어도 다른 화면은 그대로(mine=1: 오류 안내 안 띄움)
     P.rooms = {}; P.roomOff = {};
-    on('notice', 'portal/notice', 1); on('ncmt', 'portal/ncmt', 1); on('match', 'portal/match', 1); on('matchw', 'portal/matchw/' + S.sid, 1);
+    on('notice', 'portal/notice', 1); on('ncmt', 'portal/ncmt', 1);
+    P.nread = {}; P.nreadErr = false;
+    S.offs.push(C.FB.on('portal/nread/' + S.sid, (v) => { P.nread = v || {}; refresh(); }, () => { P.nreadErr = true; refresh(); })); on('match', 'portal/match', 1); on('matchw', 'portal/matchw/' + S.sid, 1);
     S.offs.push(C.FB.on('portal/chatIdx/' + S.sid, (v) => { P.chatIdx = v || {}; syncRooms(); refresh(); }, () => {}));
     // 🎁 마니또: 전체 진행 상태(mani) + 내 것(내가 챙길 친구·내 기록·받은 쪽지·내 추리). 공개되면 내 마니또의 기록도 듣는다(syncGot)
     P.gotFor = null; P.maniGot = {};
@@ -453,15 +455,31 @@
   }
 
   /* ---------- 📌 게시판 ---------- */
-  const posts = () => Object.keys(P.notice).map((k) => Object.assign({ id: k }, P.notice[k])).filter((p) => p && p.title).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at);
-  const newPosts = () => { const seen = store.get('nt_seen_' + C.S.sid, 0); return posts().filter((p) => p.at > seen); };
-  function noticeSec() {
-    const all = posts(), seen = store.get('nt_seen_' + C.S.sid, 0);
-    if (!all.length) return '<div class="secret"><b>📌</b><p>선생님이 올린 공지가 여기에 보여요.</p></div>';
-    return '<h3 class="sec">게시판</h3><ul class="post-list">' + all.map((p) => '<li class="' + (p.pin ? 'pin' : '') + (p.at > seen ? ' new' : '') + '"><div class="post-h"><b>' + (p.pin ? '📌 ' : '') + esc(p.title) + '</b><small>' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at)))) + (p.at > seen ? ' <span class="cnt">새 글</span>' : '') + '</small></div>' +
-      (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') + '<div class="att-row">' +
+  // 2026-12-16: 목록처럼 — 📌 공지(선생님이 고정한 글)는 맨 위에 펼쳐 두고, 나머지 글은 제목 줄만(누르면 펼침).
+  // 읽음 표시 portal/nread/{내 sid}/{글} = 읽은 시각 → 선생님이 누가 읽었는지 본다(공지는 게시판을 열면, 나머지는 펼치면 읽음)
+  const posts = () => { const o = PORTAL.noticeOrder(P.notice); return o.pins.concat(o.rest); };
+  const isRead = (p) => !!(P.nread && P.nread[p.id]);
+  const newPosts = () => { const seen = store.get('nt_seen_' + C.S.sid, 0); return posts().filter((p) => p.at > seen && !isRead(p)); };
+  function markRead(ids) {
+    ids.filter((id) => P.notice[id] && !(P.nread || {})[id]).forEach((id) => {
+      (P.nread = P.nread || {})[id] = C.FB.now();
+      C.FB.set('portal/nread/' + C.S.sid + '/' + id, C.FB.now()).catch(() => { P.nreadErr = true; });
+    });
+  }
+  function postBody(p) {
+    return (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') + '<div class="att-row">' +
       Object.keys(p.links || {}).sort().map((k) => p.links[k]).filter((l) => l && PORTAL.cleanUrl(l.u)).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(PORTAL.cleanUrl(l.u)) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
-      Object.keys(p.files || {}).sort().map((k) => '<button class="btn sm" data-nf="' + p.id + '/' + k + '">' + (p.files[k].img ? '🖼️ ' : '📎 ') + esc(p.files[k].n) + ' <small>' + PORTAL.fileSize(p.files[k].size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p) + '</li>').join('') + '</ul>';
+      Object.keys(p.files || {}).sort().map((k) => '<button class="btn sm" data-nf="' + p.id + '/' + k + '">' + (p.files[k].img ? '🖼️ ' : '📎 ') + esc(p.files[k].n) + ' <small>' + PORTAL.fileSize(p.files[k].size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p);
+  }
+  function noticeSec() {
+    const o = PORTAL.noticeOrder(P.notice), seen = store.get('nt_seen_' + C.S.sid, 0), op = P.postOpen || {};
+    if (!o.pins.length && !o.rest.length) return '<div class="secret"><b>📌</b><p>선생님이 올린 공지가 여기에 보여요.</p></div>';
+    const isNew = (p) => p.at > seen && !isRead(p);
+    const day = (p) => esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at))));
+    const nC = (p) => Object.keys((P.ncmt || {})[p.id] || {}).length;
+    const marks = (p) => (Object.keys(p.files || {}).length ? ' 📎' : '') + (Object.keys(p.links || {}).length ? ' 🔗' : '') + (nC(p) ? ' <span class="pc">💬' + nC(p) + '</span>' : '');
+    return (o.pins.length ? '<h3 class="sec">📌 공지</h3><ul class="post-list">' + o.pins.map((p) => '<li class="pin' + (isNew(p) ? ' new' : '') + '" data-pid="' + p.id + '"><div class="post-h"><b>' + esc(p.title) + '</b><small>' + day(p) + (isNew(p) ? ' <span class="cnt">새 글</span>' : '') + '</small></div>' + postBody(p) + '</li>').join('') + '</ul>' : '') +
+      (o.rest.length ? '<h3 class="sec">게시판</h3><ul class="post-list rows">' + o.rest.map((p) => '<li class="row-post' + (op[p.id] ? ' open' : '') + (isNew(p) ? ' new' : '') + '" data-pid="' + p.id + '"><button class="post-h post-tog" data-po="' + p.id + '"><b>' + (isNew(p) ? '<i class="dot"></i>' : '') + esc(p.title) + '<span class="pm">' + marks(p) + '</span></b><small>' + day(p) + ' ' + (op[p.id] ? '▴' : '▾') + '</small></button>' + (op[p.id] ? postBody(p) : '') + '</li>').join('') + '</ul>' : '');
   }
   /** 글 아래 댓글: 우리 반 모두가 본다(실명). 2026-12-14: 처음엔 접어 두고 [💬 댓글 n개 보기]를 눌러야 펼침,
    *  댓글마다 [답글](한 단계 — 답글에 단 답글도 맨 위 댓글 아래로 모임, `r` = 맨 위 댓글 id) */
@@ -486,6 +504,7 @@
     };
   }
   bind.notice = () => {
+    view().querySelectorAll('[data-po]').forEach((b) => (b.onclick = () => { const o = (P.postOpen = P.postOpen || {}), id = b.dataset.po; o[id] = !o[id]; if (o[id]) markRead([id]); C.render(); }));
     view().querySelectorAll('[data-ctog]').forEach((b) => (b.onclick = () => { const o = (P.cmtOpen = P.cmtOpen || {}); o[b.dataset.ctog] = !o[b.dataset.ctog]; C.render(); }));
     view().querySelectorAll('[data-cw]').forEach((b) => (b.onclick = () => cmtWrite(b.dataset.cw)));
     view().querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => { const [id, rid, to] = b.dataset.cr.split('/'); cmtWrite(id, rid, to); }));
@@ -499,7 +518,11 @@
         else PORTAL.saveData(d, meta.n || '파일');
       }, () => { b.disabled = false; toast('파일을 열지 못했어요.'); });
     }));
-    if (newPosts().length) setTimeout(() => store.set('nt_seen_' + C.S.sid, C.FB.now()), 1500);   // 읽었다고 적어 둔다(이 기기)
+    // 펼쳐 둔 공지는 게시판을 열면 읽은 것으로(1.5초 뒤 — 지나가다 스친 것은 빼고). 펼쳐 둔 글도 마찬가지
+    const shown = PORTAL.noticeOrder(P.notice).pins.map((p) => p.id).concat(Object.keys(P.postOpen || {}).filter((k) => P.postOpen[k]));
+    if (shown.some((id) => !(P.nread || {})[id])) setTimeout(() => { if (P.sec === 'notice' && view().querySelector('.post-list')) markRead(shown); }, 1500);
+    // 규칙이 옛것이라 읽음 표시를 못 쓰면 예전처럼 이 기기에만 '다 봤음'을 적어 둔다
+    if (P.nreadErr && newPosts().length) setTimeout(() => store.set('nt_seen_' + C.S.sid, C.FB.now()), 1500);
   };
 
   /* ---------- 💬 채팅 ---------- */

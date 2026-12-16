@@ -197,22 +197,65 @@
   }
 
   /* ================= 📌 게시판 ================= */
-  const posts = () => Object.keys(D().notice || {}).map((k) => Object.assign({ id: k }, D().notice[k])).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at);
+  // 2026-12-16: 📌 공지(pin)는 맨 위에 펼친 카드(선생님이 ▲▼ 로 순서, 기본은 최신순), 나머지는 제목 줄 목록(누르면 펼침).
+  // 글마다 [👀 읽음 n/m] → 누르면 읽은 학생(시각)·아직 안 읽은 학생. 읽음 = portal/nread/{sid}/{글} (학생 기기가 씀)
+  const posts = () => { const o = PORTAL.noticeOrder(D().notice); return o.pins.concat(o.rest); };
   const linksOf = (p) => Object.keys(p.links || {}).sort().map((k) => p.links[k]).filter((l) => l && l.u);
   const filesOf = (p) => Object.keys(p.files || {}).sort().map((k) => Object.assign({ k }, p.files[k]));
+  const tPostOpen = {}, rdOpen = {};   // 펼친 글·펼친 읽음 목록 (다시 그려도 그대로)
+  /** 이 글을 읽은 학생 / 안 읽은 학생 (지금 반 학생만) */
+  function readers(id) {
+    const R = D().nread || {}, st = T.students();
+    return { yes: st.filter((s) => (R[s.sid] || {})[id]).map((s) => ({ s, at: R[s.sid][id] })).sort((a, b) => a.at - b.at), no: st.filter((s) => !(R[s.sid] || {})[id]), n: st.length };
+  }
+  function readHtml(p) {
+    const r = readers(p.id), open = !!rdOpen[p.id];
+    const tm = (t) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    return '<div class="rd"><button class="rd-tog" data-rd="' + p.id + '">👀 읽음 <b>' + r.yes.length + '</b>/' + r.n + '명 ' + (open ? '▴' : '▾') + '</button>' +
+      (open ? '<div class="rd-box"><div class="rd-y"><b>읽음 ' + r.yes.length + '</b> ' + (r.yes.map((x) => '<span>' + x.s.no + ' ' + esc(x.s.name) + ' <small>' + tm(x.at) + '</small></span>').join('') || '<small>아직 없어요</small>') + '</div>' +
+        '<div class="rd-n"><b>아직 ' + r.no.length + '</b> ' + (r.no.map((s) => '<span>' + s.no + ' ' + esc(s.name) + '</span>').join('') || '<small>모두 읽었어요 🎉</small>') + '</div>' +
+        '<small>공지는 학생이 게시판을 열면, 다른 글은 학생이 눌러 펼치면 읽음이에요.</small></div>' : '') + '</div>';
+  }
+  function tBody(p, ord) {
+    return (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') +
+      '<div class="att-row">' + linksOf(p).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(l.u) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
+      filesOf(p).map((f) => '<button class="btn sm" data-nf="' + p.id + '/' + f.k + '">' + (f.img ? '🖼️ ' : '📎 ') + esc(f.n) + ' <small>' + PORTAL.fileSize(f.size || 0) + '</small></button>').join('') + '</div>' +
+      readHtml(p) + cmtHtml(p) +
+      '<div class="t-act">' + (ord || '') + '<button class="btn sm" data-ne="' + p.id + '">고치기</button><button class="btn sm ghost" data-nx="' + p.id + '">🗑</button></div>';
+  }
+  /** 공지 순서 바꾸기: 지금 보이는 순서에서 한 칸 옮기고 모든 공지에 pord 0,1,2… 를 다시 매김 */
+  function movePin(id, dir) {
+    const ids = PORTAL.noticeOrder(D().notice).pins.map((p) => p.id), i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const u = {}; ids.forEach((k, n) => (u['portal/notice/' + k + '/pord'] = n)); up(u);
+  }
 
   function noticeSec(el) {
-    const all = posts();
+    const o = PORTAL.noticeOrder(D().notice), pins = o.pins, rest = o.rest;
+    const hasOrd = pins.some((p) => typeof p.pord === 'number');
+    const day = (p) => esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at))));
+    const marks = (p) => (filesOf(p).length ? ' 📎' : '') + (linksOf(p).length ? ' 🔗' : '') + (Object.keys((D().ncmt || {})[p.id] || {}).length ? ' 💬' + Object.keys(D().ncmt[p.id]).length : '');
     el.innerHTML = '<div class="row between"><h3>📌 게시판</h3><button class="btn sm primary" id="nAdd">＋ 글쓰기</button></div>' +
-      '<p class="small muted">선생님이 글을 올리는 게시판이에요. 학생은 🏫 우리 반 → 📌 게시판에서 읽고 댓글을 달아요(실명, 주소는 링크로). 링크 3개·파일 3개(한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지, 사진은 저절로 줄여요)를 붙일 수 있어요.</p>' +
-      (all.length ? '<ul class="pv-list">' + all.map((p) => '<li><div><b>' + (p.pin ? '📌 ' : '') + esc(p.title) + '</b> <small class="muted">' + esc(PORTAL.shortDay(PORTAL.ymd(new Date(p.at)))) + '</small>' + (p.text ? '<p>' + PORTAL.linkify(p.text) + '</p>' : '') +
-        '<div class="att-row">' + linksOf(p).map((l) => '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(l.u) + '">🔗 ' + esc(l.n || '링크') + '</a>').join('') +
-        filesOf(p).map((f) => '<button class="btn sm" data-nf="' + p.id + '/' + f.k + '">' + (f.img ? '🖼️ ' : '📎 ') + esc(f.n) + ' <small>' + PORTAL.fileSize(f.size || 0) + '</small></button>').join('') + '</div>' + cmtHtml(p) + '</div>' +
-        '<div class="row"><button class="btn sm" data-ne="' + p.id + '">고치기</button><button class="btn sm ghost" data-nx="' + p.id + '">🗑</button></div></li>').join('') + '</ul>'
-        : '<p class="muted small">아직 글이 없어요.</p>');
+      '<p class="small muted">선생님이 글을 올리는 게시판이에요. <b>📌 공지로 고정한 글</b>은 학생 화면 맨 위에 펼쳐 두고, 나머지는 제목 목록으로 보여요(누르면 펼침). 학생은 🏫 우리 반 → 📌 게시판에서 읽고 댓글을 달아요(실명). 링크 3개·파일 3개(한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지)를 붙일 수 있어요.</p>' +
+      (!pins.length && !rest.length ? '<p class="muted small">아직 글이 없어요.</p>' : '') +
+      (pins.length ? '<div class="row between"><h4 class="post-sec">📌 공지 ' + pins.length + '개 <small class="muted">' + (hasOrd ? '· 선생님이 정한 순서' : '· 최신순') + '</small></h4>' + (hasOrd ? '<button class="btn sm ghost" id="pinReset">↺ 최신순으로</button>' : '') + '</div>' +
+        '<ul class="post-list">' + pins.map((p, i) => '<li class="pin"><div class="post-h"><b>📌 ' + esc(p.title) + '</b><small>' + day(p) + '</small></div>' +
+          tBody(p, pins.length > 1 ? '<span class="pin-ord"><button class="btn sm ghost" data-pm="' + p.id + '/-1"' + (i ? '' : ' disabled') + ' title="위로">▲</button><button class="btn sm ghost" data-pm="' + p.id + '/1"' + (i < pins.length - 1 ? '' : ' disabled') + ' title="아래로">▼</button></span>' : '') + '</li>').join('') + '</ul>' : '') +
+      (rest.length ? '<h4 class="post-sec">게시판 ' + rest.length + '개</h4><ul class="post-list rows">' + rest.map((p) => {
+        const r = readers(p.id), op = !!tPostOpen[p.id];
+        return '<li class="row-post' + (op ? ' open' : '') + '"><button class="post-h post-tog" data-po="' + p.id + '"><b>' + esc(p.title) + '<span class="pm">' + marks(p) + '</span></b><small>👀 ' + r.yes.length + '/' + r.n + ' · ' + day(p) + ' ' + (op ? '▴' : '▾') + '</small></button>' + (op ? tBody(p) : '') + '</li>';
+      }).join('') + '</ul>' : '');
+    el.querySelectorAll('[data-po]').forEach((b) => (b.onclick = () => { tPostOpen[b.dataset.po] = !tPostOpen[b.dataset.po]; noticeSec(el); }));
+    el.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = () => { rdOpen[b.dataset.rd] = !rdOpen[b.dataset.rd]; noticeSec(el); }));
+    el.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = () => { const [id, d] = b.dataset.pm.split('/'); movePin(id, Number(d)); }));
+    if ($('pinReset')) $('pinReset').onclick = () => { const u = {}; pins.forEach((p) => (u['portal/notice/' + p.id + '/pord'] = null)); up(u, '공지를 최신순으로 돌렸어요.'); };
     $('nAdd').onclick = () => noticeEdit();
     el.querySelectorAll('[data-ne]').forEach((b) => (b.onclick = () => noticeEdit(Object.assign({ id: b.dataset.ne }, D().notice[b.dataset.ne]))));
-    el.querySelectorAll('[data-nx]').forEach((b) => (b.onclick = async () => { if (await ask('이 글을 지울까요? 붙인 파일과 댓글도 함께 지워져요.', '지우기', true)) up({ ['portal/notice/' + b.dataset.nx]: null, ['pfile/' + b.dataset.nx]: null, ['portal/ncmt/' + b.dataset.nx]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-nx]').forEach((b) => (b.onclick = async () => { if (!(await ask('이 글을 지울까요? 붙인 파일과 댓글·읽음 기록도 함께 지워져요.', '지우기', true))) return;
+      const id = b.dataset.nx, u = { ['portal/notice/' + id]: null, ['pfile/' + id]: null, ['portal/ncmt/' + id]: null }, R = D().nread || {};
+      Object.keys(R).forEach((sid) => { if ((R[sid] || {})[id]) u['portal/nread/' + sid + '/' + id] = null; });
+      up(u, '지웠어요.'); }));
     el.querySelectorAll('[data-nf]').forEach((b) => (b.onclick = () => { const [id, k] = b.dataset.nf.split('/'); T.fileOpen(id, k, ((D().notice[id] || {}).files || {})[k] || {}); }));
     // 💬 댓글: 가리기(학생에게는 '선생님이 가린 댓글' — 원문은 남음)·지우기·선생님 댓글
     el.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = () => { const [id, cid] = b.dataset.ch.split('/'), c = ((D().ncmt || {})[id] || {})[cid]; if (c) up({ ['portal/ncmt/' + id + '/' + cid + '/hid']: c.hid ? null : true }); }));
@@ -256,7 +299,7 @@
       '<div class="field"><span>🔗 링크 (최대 3개)</span>' + [0, 1, 2].map((i) => '<div class="link-row"><input class="nLn" maxlength="14" placeholder="단추 이름" value="' + esc((ln[i] || {}).n || '') + '"><input class="nLu" maxlength="500" placeholder="https://…" value="' + esc((ln[i] || {}).u || '') + '"></div>').join('') + '</div>' +
       '<div class="field"><span>📎 파일 (최대 ' + PORTAL.FILE_N + '개 · 한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지 · 사진은 저절로 줄여요)</span><div id="nFiles" class="att-row"></div><input type="file" id="nF" multiple></div>' +
       '<p class="small muted">큰 파일(영상·긴 PDF)은 구글 드라이브 등에 올리고 링크로 붙여 주세요.</p>' +
-      '<label class="chk"><input type="checkbox" id="nPin"' + (p && p.pin ? ' checked' : '') + '> 📌 맨 위에 고정</label>' +
+      '<label class="chk"><input type="checkbox" id="nPin"' + (p && p.pin ? ' checked' : '') + '> 📌 공지로 고정 (학생 화면 맨 위에 펼쳐 둠)</label>' +
       '<label class="chk"><input type="checkbox" id="nCmt"' + (p && p.cmt === false ? '' : ' checked') + '> 💬 학생 댓글 받기 (실명 · 학생은 자기 댓글을 고치거나 지울 수 없어요)</label>' +
       '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="nS">' + (p ? '저장' : '올리기') + '</button></div>', 'wide');
     const drawF = () => {
@@ -292,7 +335,7 @@
       try {
         for (const f of add) { const k = free.shift(); await T.FB.set('pfile/' + id + '/' + k, f.data); files[k] = { n: f.n, size: f.size }; if (f.img) files[k].img = true; }   // 큰 글자라 하나씩 따로 올린다
         (p ? filesOf(p) : []).filter((f) => !files[f.k]).forEach((f) => (o['pfile/' + id + '/' + f.k] = null));
-        const v = { title, at: p ? p.at : T.FB.now() }; if (text) v.text = text; if (Object.keys(links).length) v.links = links; if (Object.keys(files).length) v.files = files; if (m.querySelector('#nPin').checked) v.pin = true; if (!m.querySelector('#nCmt').checked) v.cmt = false;
+        const v = { title, at: p ? p.at : T.FB.now() }; if (text) v.text = text; if (Object.keys(links).length) v.links = links; if (Object.keys(files).length) v.files = files; if (m.querySelector('#nPin').checked) { v.pin = true; if (p && p.pin && typeof p.pord === 'number') v.pord = p.pord; } if (!m.querySelector('#nCmt').checked) v.cmt = false;
         if (p) v.edAt = T.FB.now();
         o['portal/notice/' + id] = v;
         await T.upd('', o, p ? '저장했어요.' : '📌 글을 올렸어요.'); m.close();

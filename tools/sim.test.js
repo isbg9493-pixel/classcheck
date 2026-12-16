@@ -106,6 +106,8 @@ function makeDB() {
     // 🏫 학급 포털 (database.rules.json portal 핵심) — 학생이 쓸 수 있는 것만
     if (k[0] === 'portal') {
       const act = (sid) => me(sid) && getAt('roster/' + sid) && getAt('roster/' + sid + '/active') !== false;
+      // 👀 게시판 읽음: 내 칸에, 있는 글에, 한 번만, 서버 시각 ±2분
+      if (k[1] === 'nread' && k.length === 4) return !!act(k[2]) && getAt(p) == null && typeof v === 'number' && Math.abs(v - db.now) < 120000 && !!getAt('portal/notice/' + k[3] + '/title');
       if (k[1] === 'jobdone' && k.length === 4) return !!act(k[2]) && /^\d{4}-\d{2}-\d{2}$/.test(k[3]) && (v == null || v === true);
       if (k[1] === 'praise' && k.length === 3) {
         if (getAt(p) != null || !v || !act(v.from)) return false;
@@ -226,7 +228,7 @@ function makeDB() {
       const who = k[0] === 'maniImg' ? k[1] : k[2], b = getAt('bind/' + uid) || {};
       if (b.s && b.p === getAt('pins/' + b.s) && getAt('roster/' + b.s + '/active') !== false && (b.s === who || getAt('portal/mani/res/' + b.s) === who)) return true;
     }
-    if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
+    if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast', 'nread'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
@@ -1915,6 +1917,37 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(!CM()[c1] && Object.keys(CM()).length === 4, '선생님이 댓글 하나 지우기');
       q('#p-portal [data-nx="' + nid + '"]').click(); await confirmAsk(tw); await tick(120);
       ok(!NT()[nid] && !(db.data.pfile || {})[nid] && !(db.data.portal.ncmt || {})[nid], '글 지우기 → 파일·댓글도 함께');
+      ok(!Object.values(db.data.portal.nread || {}).some((r) => r && r[nid]), '글 지우기 → 읽음 기록도 함께');
+      // --- 👀 게시판 목록·읽음·공지 순서 (2026-12-16) ---
+      const RD = (sid) => ((db.data.portal.nread || {})[sid]) || {};
+      const mk = async (title, pin, at) => { const id = 'nt' + title.length + Math.round(at % 1e6); await tw.T.FB.set('portal/notice/' + id, Object.assign({ title, text: title + ' 본문 글', at }, pin ? { pin: true } : {})); return id; };
+      const g1 = await mk('일반 글 하나', false, db.now - 3000), g2 = await mk('일반 글 둘째', false, db.now - 2000), p1 = await mk('공지 먼저', true, db.now - 1000), p2 = await mk('공지 나중', true, db.now);
+      await tick(80);
+      ok(tw.PORTAL.noticeOrder(NT()).pins.map((x) => x.id).join() === [p2, p1].join() && tw.PORTAL.noticeOrder(NT()).rest.map((x) => x.id).join() === [g2, g1].join(), '순서 계산: 공지 최신순 · 일반 글 최신순');
+      await sSec(pb, 'notice');
+      const sp = pb.document;
+      ok(sp.querySelectorAll('.post-list:not(.rows) > li.pin').length === 2 && /공지 나중 본문/.test(sp.querySelector('.post-list:not(.rows) > li.pin').textContent), '학생: 공지 두 개는 맨 위에 펼친 채로(최신이 위)');
+      ok(sp.querySelectorAll('.post-list.rows > li').length === 2 && !/일반 글 둘째 본문/.test(sp.querySelector('.post-list.rows').textContent) && /일반 글 둘째/.test(sp.querySelector('.post-list.rows [data-po]').textContent), '학생: 나머지 글은 제목 줄만(본문 접힘)');
+      await tick(1700);
+      ok(RD(B.sid)[p1] && RD(B.sid)[p2] && !RD(B.sid)[g1] && !RD(B.sid)[g2], '공지는 게시판을 열면 읽음 · 접힌 글은 아직');
+      sp.querySelector('[data-po="' + g1 + '"]').click(); await tick(120);
+      ok(RD(B.sid)[g1] && /일반 글 하나 본문/.test(sp.querySelector('.post-list.rows').textContent), '접힌 글을 누르면 펼쳐지고 읽음');
+      ok(await den(fb2.set('portal/nread/' + A.sid + '/' + g2, db.now)) && await den(fb2.set('portal/nread/' + B.sid + '/' + g1, db.now)) && await den(fb2.set('portal/nread/' + B.sid + '/nopost', db.now)) && await den(fb2.get('portal/nread/' + A.sid)), '규칙: 남의 읽음·다시 쓰기·없는 글·남의 읽음 보기 거절');
+      tw.T.portalOpen('notice'); await tick(120);
+      ok(q('.post-list:not(.rows) > li.pin') && /공지 나중/.test(q('.post-list:not(.rows) > li.pin').textContent) && q('.post-list.rows [data-po="' + g1 + '"]') && !/일반 글 하나 본문/.test(q('.post-list.rows').textContent), '선생님: 공지 펼침 · 나머지는 제목 목록');
+      const nSt = tw.T.students().length;
+      ok(new RegExp('👀 1/' + nSt).test(q('[data-po="' + g1 + '"]').textContent), '목록 줄에 읽은 수 1/' + nSt);
+      q('[data-rd="' + p1 + '"]').click(); await tick(80);
+      ok(/읽음 [12]/.test(q('.rd-box').textContent) && q('.rd-box .rd-y').textContent.indexOf(B.name) >= 0 && q('.rd-box .rd-n').textContent.indexOf(B.name) < 0 && q('.rd-box .rd-n span'), '👀 읽음 누르면: 읽은 학생·아직 안 읽은 학생 이름');
+      q('[data-pm="' + p2 + '/1"]').click(); await tick(120);
+      ok(NT()[p1].pord === 0 && NT()[p2].pord === 1 && tw.PORTAL.noticeOrder(NT()).pins[0].id === p1 && q('.post-list:not(.rows) > li.pin').textContent.indexOf('공지 먼저') >= 0, '▼ 로 공지 순서 바꾸기(pord 저장)');
+      q('[data-ne="' + p1 + '"]').click(); await tick(40); td.querySelector('.modal-bg #nS').click(); await tick(200);
+      ok(NT()[p1].pord === 0, '공지 고쳐 저장해도 순서 그대로');
+      const p3 = await mk('새 공지', true, db.now + 10); await tick(80);
+      ok(tw.PORTAL.noticeOrder(NT()).pins[0].id === p3, '새로 고정한 공지는 맨 위');
+      q('#pinReset').click(); await tick(120);
+      ok(NT()[p1].pord == null && NT()[p2].pord == null && tw.PORTAL.noticeOrder(NT()).pins.map((x) => x.id).join() === [p3, p2, p1].join(), '↺ 최신순으로');
+      await tw.T.FB.update('', { ['portal/notice/' + g1]: null, ['portal/notice/' + g2]: null, ['portal/notice/' + p1]: null, ['portal/notice/' + p2]: null, ['portal/notice/' + p3]: null, 'portal/nread': null }); await tick(60);
     }
     // ㊳ 🎁 마니또 (2026-12-15): 한 바퀴 원(참여 제외·금지 짝) → 학생에게 '내가 챙길 친구'(자기 것만) → 기록·사진·비밀 쪽지 → 추리 → 세리머니 → 공개(내 마니또가 해 준 일) → MKL → 지우기
     console.log('㊳ 마니또');
