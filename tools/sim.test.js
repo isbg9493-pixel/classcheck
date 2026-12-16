@@ -122,6 +122,9 @@ function makeDB() {
           ((pr.anon === true && v.from === '비밀 친구') || (pr.anon == null && v.from === (getAt('roster/' + pr.from) || {}).name));
       }
       if (k[1] === 'inbox' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/inbox/' + k[2] + '/' + k[3]) != null && v === true;
+      // 🎯 주간 목표: 내 것만, 주(날짜 모양)마다 한 칸 — 글 2~40자, 되돌아보기는 yes|half|no, 다른 칸 없음
+      if (k[1] === 'wgoal' && k.length === 4) return !!act(k[2]) && /^\d{4}-\d{2}-\d{2}$/.test(k[3]) && !!v && typeof v.t === 'string' && v.t.length >= 2 && v.t.length <= 40 && typeof v.at === 'number' &&
+        (v.done == null || ['yes', 'half', 'no'].indexOf(v.done) >= 0) && (v.memo == null || (typeof v.memo === 'string' && v.memo.length <= 100)) && Object.keys(v).every((x) => ['t', 'at', 'done', 'memo', 'dAt'].indexOf(x) >= 0);
       if (k[1] === 'suggest' && k.length === 4) return !!act(k[2]) && getAt(p) == null && !!v && typeof v.text === 'string' && v.text.length >= 1 && v.text.length <= 300 && typeof v.at === 'number' && v.re == null && v.seen == null && (v.kind == null || /^(class|agenda|me)$/.test(v.kind));
       if (k[1] === 'suggest' && k.length === 5 && k[4] === 'seen') return !!act(k[2]) && getAt('portal/suggest/' + k[2] + '/' + k[3] + '/re') != null && v === true;
       if (k[1] === 'cast' && k.length === 4) return !!act(k[2]) && getAt('portal/votes/' + k[3] + '/open') === true && (v == null || (typeof v === 'string' && getAt('portal/votes/' + k[3] + '/opts/' + v) != null));
@@ -213,7 +216,7 @@ function makeDB() {
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261216a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261216b');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
@@ -229,7 +232,7 @@ function makeDB() {
       const who = k[0] === 'maniImg' ? k[1] : k[2], b = getAt('bind/' + uid) || {};
       if (b.s && b.p === getAt('pins/' + b.s) && getAt('roster/' + b.s + '/active') !== false && (b.s === who || getAt('portal/mani/res/' + b.s) === who)) return true;
     }
-    if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast', 'nread'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
+    if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast', 'nread', 'wgoal'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
     return T;
@@ -310,7 +313,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -2606,6 +2609,72 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(tw.document.querySelector('#p-settings [data-tm="boards"]').disabled && tw.document.querySelector('#p-settings [data-tm="settings"]').disabled, '체크보드·설정은 끌 수 없음');
     tw.T.go('settings'); await tick(60); click(tw, '#p-settings #tmAll'); await tick(120);
     ok(keys().includes('mani') && (await tw.T.FB.get('meta/tmenu')) == null, '모두 보이기');
+  }
+
+  console.log('㊵ 🎯 주간 목표 · 🫶 살펴볼 친구 · 📊 지난주 한눈에');
+  {
+    const PT = tw.PORTAL, day = tw.todayStr(), st = tw.T.students(), X = st[0], Y = st[1], Z = st[2];
+    const wk = PT.mondayOf(day), lastWk = PT.addDays(wk, -7), den = (pr) => pr.then(() => false, () => true);
+    // --- 학생: 목표 정하기 → 되돌아보기 (규칙: 내 것만·글 길이·되돌아보기 값) ---
+    await tw.T.FB.update('', { ['pins/' + X.sid]: '2468', ['pinset/' + X.sid]: true, 'bind/stuG': { s: X.sid, p: '2468' }, ['pins/' + Y.sid]: '1357', ['pinset/' + Y.sid]: true, 'bind/stuG2': { s: Y.sid, p: '1357' }, ['portal/wgoal/' + X.sid]: null });
+    const fg = db.client('stuG'), fg2 = db.client('stuG2');
+    const pg = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/portal.js', 'js/s-portal.js', 'js/student.js'], fg);
+    await tick(200);
+    const dow = (PT.toDate(day).getDay() + 6) % 7;
+    ok(dow > 2 || !!pg.document.querySelector('#view [data-goal="set"]'), '🏠 오늘: 월~수에 목표가 없으면 "목표 정하기"');
+    click(pg, '.tab[data-t="me"]'); await tick(80);
+    ok(pg.document.querySelector('#view .goal-card [data-goal="set"]'), '📒 내 기록 맨 위에 🎯 이번 주 목표 칸');
+    pg.document.querySelector('#view .goal-card [data-goal="set"]').click(); await tick(40);
+    pg.document.querySelector('.modal [data-idea]').click();
+    const idea = pg.document.querySelector('.modal #glT').value;
+    pg.document.querySelector('.modal #glOk').click(); await tick(120);
+    ok(idea.length > 2 && (db.data.portal.wgoal[X.sid][wk] || {}).t === idea, '보기 단추로 고른 목표가 이번 주(월요일) 칸에 저장');
+    ok(/되돌아보기/.test(pg.document.querySelector('#view .goal-card').textContent) && pg.document.querySelector('#view .goal-t').textContent === idea, '칸에 내 목표 + 되돌아보기 단추');
+    pg.document.querySelector('#view .goal-card [data-goal="look"]').click(); await tick(40);
+    pg.document.querySelector('.modal [data-res="half"]').click();
+    pg.document.querySelector('.modal #glM').value = '사흘은 했어요';
+    pg.document.querySelector('.modal #glSave').click(); await tick(120);
+    const g = db.data.portal.wgoal[X.sid][wk];
+    ok(g.done === 'half' && g.memo === '사흘은 했어요' && g.t === idea && /절반쯤/.test(pg.document.querySelector('#view .goal-card').textContent), '되돌아보기 저장(목표 글은 그대로)');
+    ok(await den(fg2.get('portal/wgoal/' + X.sid)) && await den(fg2.set('portal/wgoal/' + X.sid + '/' + wk, { t: '남의 목표', at: 1 })), '규칙: 남의 목표는 못 읽고 못 씀');
+    ok(await den(fg.set('portal/wgoal/' + X.sid + '/' + wk, { t: 'x', at: 1 })) && await den(fg.set('portal/wgoal/' + X.sid + '/' + wk, { t: '목표', at: 1, done: 'great' })) && await den(fg.set('portal/wgoal/' + X.sid + '/' + wk, { t: '목표', at: 1, mkl: 5 })) && await den(fg.set('portal/wgoal/' + X.sid + '/이번주', { t: '목표', at: 1 })), '규칙: 너무 짧은 글·없는 되돌아보기 값·다른 칸·날짜 아닌 주 거절');
+    // --- 교사: 살펴볼 친구 ---
+    const d3 = tw.T.insight.schoolDaysBefore(day, 3, db.data.meta || {});
+    const up = { 'boards/insD': { title: '시험 우유', kind: 'hw', daily: true, order: 99, created: 1 }, 'boards/insM': { title: '시험 알림장', kind: 'memo', memo: '내용', date: d3[0], order: 98, created: 1 } };
+    d3.forEach((d) => { up['att/' + d] = null; st.slice(1).forEach((s2) => { up['days/insD/' + d + '/' + s2.sid] = { d: true, at: 1, by: 's' }; }); Object.keys(db.data.boards).forEach((b) => { if (db.data.boards[b].daily) up['days/' + b + '/' + d + '/' + X.sid] = null; }); });
+    Object.keys(db.data.boards).forEach((b) => { if (!db.data.boards[b].daily && d3.indexOf(db.data.boards[b].date) >= 0) up['checks/' + b + '/' + X.sid] = null; });
+    up['quizTry/insM/' + Y.sid] = { n: 5, ans: { q1: 0 }, at: 1 };
+    [0, 1, 2].forEach((i) => { up['mood/' + PT.addDays(day, -i) + '/' + Z.sid] = { c: i === 1 ? 'blue' : 'red', e: '속상함', i: 2, at: 1 }; });
+    up['portal/wgoal/' + Y.sid + '/' + lastWk] = { t: '지난주 목표', at: 1, done: 'yes' };
+    await tw.T.FB.update('', up); await tick(150);
+    const sg = tw.T.insight.signals(), why = (s2) => ((sg.find((x) => x.s.sid === s2.sid) || {}).why || []).join(' | ');
+    ok(/사흘/.test(why(X)), '사흘 연속 체크 없음 → 살펴볼 친구  ' + why(X));
+    ok(/알림장 퀴즈.*5번/.test(why(Y)), '알림장 퀴즈 5번 도전 → 살펴볼 친구');
+    ok(/감정 출석/.test(why(Z)), '감정 출석 세 번 연속 화남·슬픔 → 살펴볼 친구');
+    await tw.T.FB.set('att/' + d3[1] + '/' + X.sid, { t: 'abs', r: 'sick', at: 1 }); await tick(80);
+    ok(!/사흘/.test(((tw.T.insight.signals().find((x) => x.s.sid === X.sid) || {}).why || []).join()), '그 사이 결석한 날이 있으면 "사흘 연속"으로 세지 않음');
+    await tw.T.FB.set('att/' + d3[1] + '/' + X.sid, null); await tick(80);
+    tw.T.go('home'); await tick(80);
+    const care = tw.document.querySelector('#p-home [data-ins="care"]');
+    ok(care && /살펴볼 친구 \d+명/.test(care.textContent) && care.textContent.indexOf(X.name) < 0 && care.textContent.indexOf(Y.name) < 0, '홈에는 몇 명인지만(이름 없음 — 교실 TV 대비)');
+    care.click(); await tick(40);
+    let md = tw.document.querySelector('.modal');
+    ok(md && md.textContent.indexOf(X.name) >= 0 && /사흘/.test(md.textContent) && /사실/.test(md.textContent), '눌러야 이름·까닭이 창에');
+    md.querySelector('[data-close]').click(); await tick(30);
+    // --- 교사: 지난주 한눈에 ---
+    const W = tw.T.insight.weekSummary(lastWk);
+    ok(W.days.length >= 1 && W.goals.length === 1 && W.goals[0].s.sid === Y.sid && typeof W.mkl === 'number' && (W.rate == null || (W.rate >= 0 && W.rate <= 100)), '지난주 요약 계산(학교 간 날·목표·MKL·체크율)');
+    const wkBtn = tw.document.querySelector('#p-home [data-ins="week"]');
+    ok(wkBtn && /지난주 한눈에/.test(wkBtn.textContent) && wkBtn.textContent.indexOf(Y.name) < 0, '홈 📊 지난주 한눈에(숫자만)');
+    wkBtn.click(); await tick(40);
+    md = tw.document.querySelector('.modal');
+    ok(md && /지난주 목표/.test(md.textContent) && /해냈어요/.test(md.textContent) && md.textContent.indexOf(Y.name) >= 0 && /알림장 퀴즈/.test(md.textContent), '창: 주간 목표(되돌아보기 포함)·알림장·출결·칭찬');
+    md.querySelector('#wkPrev').click(); await tick(40);
+    md = tw.document.querySelector('.modal');
+    ok(md && md.querySelector('#wkNext'), '◀ 앞 주로 넘기기');
+    md.querySelector('[data-close]').click(); await tick(30);
+    ok(await den(fg.get('portal/wgoal')) && await den(fg.get('att')), '학생은 반 전체 목표·출결을 못 읽음(신호판 재료는 교사만)');
+    await tw.T.FB.update('', { 'boards/insD': null, 'boards/insM': null, 'days/insD': null, 'quizTry/insM': null });
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

@@ -772,3 +772,19 @@ p.pr-todo { background: none; padding: 0; }
 }
 /* 🎁 마니또 */
 .mani-mis{max-width:640px}
+
+/* 🫶 살펴볼 친구 · 📊 지난주 한눈에 (2026-12-16, t-insight.js) — 홈에는 숫자만, 이름은 창 안에 */
+.h-ins{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.h-alert.care{border-left-color:#d6729a;background:#fdf0f5}
+.h-alert.week{border-left-color:var(--main,#2f6fed)}
+.h-alert .wk-range{font-weight:500;color:var(--sub);margin-left:6px}
+.wk-bits{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px;font-size:14px}
+.wk-bits b{font-size:17px}.wk-bits em{font-style:normal;font-size:12px;font-weight:700}.wk-bits em.up{color:#1a8f4c}.wk-bits em.down{color:#c2410c}
+.ins-list{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ins-list>li{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.ins-list ul{margin:4px 0 0;padding-left:18px;font-size:14.5px;line-height:1.55}
+.ins-plain{margin:4px 0;padding-left:18px;font-size:14.5px;line-height:1.6}
+.wk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:10px 0}
+.wk-grid section{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.wk-grid h4{margin:0 0 4px;font-size:15px}.wk-grid p{margin:2px 0}.wk-grid .big{font-size:26px}
+.h-alert .wk-bits>span{flex:0 0 auto;display:inline;min-width:0}

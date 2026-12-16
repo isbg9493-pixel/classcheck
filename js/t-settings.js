@@ -20,7 +20,7 @@
   const SIDE = ['chatmsg', 'pfile', 'maniImg'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다 (🎁 마니또 사진 maniImg: 규칙을 새로 게시하기 전에는 막혀 있어서 함께 넣으면 전체가 실패)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal', 'tasks', 'tsrc'].indexOf(k) < 0);   // 🗂️ 내 업무는 선생님 것이라 새 학년에도 남김
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
-  const PORTAL_RESET = ['praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'nread', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
+  const PORTAL_RESET = ['wgoal', 'praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'nread', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판']];

@@ -112,10 +112,12 @@
         '<div class="h-hello"><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
         '<div class="h-four">' + cAtt + (T.workHome ? T.workHome() : '') + cCal + cMeal + cTt + '</div>' +   // 출석 → ✅ 오늘 할 일(내 업무) → 학사일정(모두 가로로 길게) → 급식 | 시간표 반반
+        (T.insightHome ? T.insightHome() : '') +   // 🫶 살펴볼 친구 · 📊 지난주 한눈에(숫자만 — 이름은 눌러야 뜨는 창에)
         (alerts.length ? '<h3 class="h-cap">지금 처리할 일</h3><div class="h-alerts">' + alerts.join('') + '</div>' : '');   // 네 가지가 늘 맨 위(처리할 일이 많아도 안 밀리게)
 
       if (T.workBind) T.workBind(el);   // ✅ 오늘 할 일: 체크(끝냄)·자세히·업무 넣기 (t-work.js)
       el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
+      if (T.insightBind) T.insightBind(el);
       el.querySelectorAll('[data-bk]').forEach((x) => (x.onclick = () => { x.disabled = true; toast('백업 파일을 만드는 중이에요…'); T.backup().then(() => toast('백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요.'), () => toast('백업하지 못했어요. 설정 → 💾 데이터에서 다시 해 주세요.')); }));
       el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
       el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));

@@ -406,3 +406,15 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 /* 🎁 마니또 오늘 할 일 칸 */
 .todo.mani{border-color:#c0392b;background:#fff4f4}
 .todo.mani.done{border-color:var(--ok);background:var(--ok-soft)}
+
+/* 🎯 주간 목표 (2026-12-16) */
+.goal-card{border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:16px;background:#fffdf5}
+.goal-card .sec{margin-top:0}
+.goal-t{font-size:19px;font-weight:800;margin:4px 0 8px;line-height:1.4}
+.goal-done{margin:0 0 8px;font-weight:700}
+.goal-past{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1.5px dashed var(--line);display:flex;flex-direction:column;gap:6px}
+.goal-past li{display:flex;align-items:center;gap:8px;font-size:14.5px}.goal-past small{color:var(--sub);flex:none;width:64px}.goal-past span{flex:1;min-width:0}.goal-past em{font-style:normal;flex:none;font-size:13px}
+.goal-ideas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.goal-ideas .chip{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;cursor:pointer}
+.goal-res{display:flex;flex-direction:column;gap:8px;margin:10px 0}.goal-res .btn{min-height:52px;font-size:17px}
+.modal #glT,.modal #glM{width:100%;box-sizing:border-box;margin:6px 0 12px}

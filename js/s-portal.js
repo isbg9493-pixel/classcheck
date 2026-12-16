@@ -35,7 +35,8 @@
     P.gotFor = null; P.maniGot = {};
     S.offs.push(C.FB.on('portal/mani', (v) => { P.mani = v || {}; syncGot(); refresh(); }, () => {}));
     on('maniw', 'portal/maniw/' + S.sid, 1); on('manilog', 'portal/manilog/' + S.sid, 1); on('maniin', 'portal/maniin/' + S.sid, 1); on('maniguess', 'portal/maniguess/' + S.sid, 1);
-    on('jobdone', 'portal/jobdone/' + S.sid, 1); on('inbox', 'portal/inbox/' + S.sid, 1); on('suggest', 'portal/suggest/' + S.sid, 1); on('cast', 'portal/cast/' + S.sid, 1);
+    on('jobdone', 'portal/jobdone/' + S.sid, 1); on('wgoal', 'portal/wgoal/' + S.sid, 1);   // 🎯 주간 목표(내 것만)
+    on('inbox', 'portal/inbox/' + S.sid, 1); on('suggest', 'portal/suggest/' + S.sid, 1); on('cast', 'portal/cast/' + S.sid, 1);
   }
 
   /** 새 소식이 왔을 때: 포털 탭(오늘·우리 반·내 기록)을 보고 있으면 다시 그리고, 다른 탭(체크보드 등)을 보고 있으면
@@ -100,6 +101,7 @@
     openVotes().filter((v) => !P.cast[v.vid]).forEach((v) => { todo += '<button class="todo" data-sec="vote"><i>🗳️</i><span><b>투표: ' + esc(v.title) + '</b><small>내 생각을 골라요</small></span><em>›</em></button>'; });
     if (matchOn()) { const mt = matchMates(); todo = '<button class="todo new match" id="mtOpen"><i>🤝</i><span><b>짝 찾기: ' + esc(P.matchw.w) + '</b><small>' + (mt ? '내 짝: ' + (mt.map(esc).join(', ') || '없음') : '같은 낱말을 가진 친구를 찾아요') + '</small></span><em>›</em></button>' + todo; }
     todo = maniTodo() + todo;
+    todo += goalTodo();
     newPosts().slice(0, 2).forEach((p) => { todo += '<button class="todo new" data-sec="notice"><i>📌</i><span><b>새 공지: ' + esc(p.title) + '</b><small>게시판에서 읽어요</small></span><em>›</em></button>'; });
     if (newChat()) todo += '<button class="todo new" data-sec="chat"><i>💬</i><span><b>채팅방에 새 글이 있어요</b><small>' + roomList().filter(unread).map((r) => esc(r.name)).join(', ') + '</small></span><em>›</em></button>';
     if (newPraise().length) todo += '<button class="todo new" data-sec="praise"><i>💌</i><span><b>칭찬 편지가 ' + newPraise().length + '통 왔어요</b><small>눌러서 읽어 봐요</small></span><em>›</em></button>';
@@ -122,6 +124,7 @@
       (allDone ? '<p class="b-foot ok">🎉 오늘 할 일을 모두 했어요!</p>' : '') + doneLine +
       '<div class="hm-two"><section><h3 class="sec">🗓️ ' + when + ' 시간표</h3>' + ttHtml + '</section><section><h3 class="sec">🍚 ' + when + ' 급식</h3>' + mealHtml + '</section></div>');
     view().querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => C.go(x.dataset.go)));
+    goalBind();
     view().querySelectorAll('[data-sec]').forEach((x) => (x.onclick = () => { P.sec = x.dataset.sec; C.go('cls'); }));
     const jb = $('jobDone'); if (jb) jb.onclick = () => toggleJob(job, !jd);
     if ($('mtOpen')) $('mtOpen').onclick = matchOpen;
@@ -606,6 +609,72 @@
   }
 
   /* ---------- 📒 내 기록 ---------- */
+  /* ---------- 🎯 주간 목표 (2026-12-16) ----------
+     월요일에 이번 주 목표 하나를 스스로 정하고, 목요일부터 되돌아본다(자기조절 연습).
+     portal/wgoal/{내 sid}/{그 주 월요일} = {t, at, done?: yes|half|no, memo?, dAt?} — 나와 선생님만 본다.
+     MKL 을 주지 않는다(받으려고 쉬운 목표를 세우거나 '해냈어요'만 누르게 되니까). 남과 견주는 숫자도 없다. */
+  const GOAL_IDEAS = ['알림장 날마다 확인하기', '숙제 미루지 않고 하기', '수업 시간에 한 번 발표하기', '책 20분 읽기', '친구에게 고운 말 쓰기', '내 자리 정리하기'];
+  const GOAL_RES = { yes: '😀 해냈어요', half: '🙂 절반쯤 했어요', no: '😅 아쉬웠어요' };
+  const weekOf = (d) => PORTAL.mondayOf(d || today());
+  const goalOf = (wk) => (P.wgoal || {})[wk] || null;
+  const dow = () => (PORTAL.toDate(today()).getDay() + 6) % 7;   // 월 0 … 금 4
+  /** 🏠 오늘 할 일에 넣는 한 줄: 월~수에 목표가 없으면 '정하기', 목~금에 되돌아보기 전이면 '되돌아보기' */
+  function goalTodo() {
+    if (P.err || offDay(today(), C.S.meta)) return '';
+    const g = goalOf(weekOf()), d = dow();
+    if (!g && d <= 2) return '<button class="todo" data-goal="set"><i>🎯</i><span><b>이번 주 목표 정하기</b><small>이번 주에 해내고 싶은 것 하나</small></span><em>›</em></button>';
+    if (g && !g.done && d >= 3) return '<button class="todo" data-goal="look"><i>🎯</i><span><b>이번 주 목표 되돌아보기</b><small>' + esc(g.t) + '</small></span><em>›</em></button>';
+    return '';
+  }
+  function goalForm(wk) {
+    const g = goalOf(wk) || {};
+    const m = modal('<h3>🎯 이번 주 목표</h3><p class="small muted">이번 주에 해내고 싶은 것 <b>하나</b>만 골라요. 금요일에 스스로 되돌아봐요. (나와 선생님만 볼 수 있어요)</p>' +
+      '<div class="goal-ideas">' + GOAL_IDEAS.map((t) => '<button class="chip" data-idea="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' +
+      '<input id="glT" maxlength="40" placeholder="직접 써도 좋아요 (40자까지)" value="' + esc(g.t || '') + '">' +
+      '<div class="row end"><button class="btn" data-close>취소</button><button class="btn primary" id="glOk">정했어요</button></div>', 'small');
+    m.querySelectorAll('[data-idea]').forEach((b) => (b.onclick = () => { m.querySelector('#glT').value = b.dataset.idea; }));
+    m.querySelector('#glOk').onclick = () => {
+      const t = m.querySelector('#glT').value.trim();
+      if (t.length < 2) return toast('목표를 골라 주세요.');
+      const v = { t: t.slice(0, 40), at: C.FB.now() };
+      C.FB.set('portal/wgoal/' + C.S.sid + '/' + wk, v).then(() => { (P.wgoal = P.wgoal || {})[wk] = v; SFX.pop && SFX.pop(); toast('🎯 이번 주 목표를 정했어요!'); m.close(); },
+        () => toast('저장하지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
+    };
+  }
+  function goalLook(wk) {
+    const g = goalOf(wk); if (!g) return;
+    const m = modal('<h3>🎯 되돌아보기</h3><p class="goal-t">' + esc(g.t) + '</p><p class="small muted">스스로 솔직하게 골라요. 못 했어도 괜찮아요 — 다음 주에 다시 해 보면 돼요.</p>' +
+      '<div class="goal-res">' + Object.keys(GOAL_RES).map((k) => '<button class="btn' + (g.done === k ? ' primary' : '') + '" data-res="' + k + '">' + GOAL_RES[k] + '</button>').join('') + '</div>' +
+      '<input id="glM" maxlength="100" placeholder="한마디 (안 써도 돼요)" value="' + esc(g.memo || '') + '">' +
+      '<div class="row end"><button class="btn" data-close>닫기</button><button class="btn primary" id="glSave">저장</button></div>', 'small');
+    let pick = g.done || '';
+    m.querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => { pick = b.dataset.res; m.querySelectorAll('[data-res]').forEach((x) => x.classList.toggle('primary', x === b)); }));
+    m.querySelector('#glSave').onclick = () => {
+      if (!pick) return toast('세 가지 중에 하나를 골라 주세요.');
+      const v = { t: g.t, at: g.at, done: pick, dAt: C.FB.now() }, memo = m.querySelector('#glM').value.trim();
+      if (memo) v.memo = memo.slice(0, 100);
+      C.FB.set('portal/wgoal/' + C.S.sid + '/' + wk, v).then(() => { (P.wgoal = P.wgoal || {})[wk] = v; toast('되돌아보기를 남겼어요. 수고했어요!'); m.close(); },
+        () => toast('저장하지 못했어요. 선생님께 "보안 규칙 게시"를 부탁드려요.'));
+    };
+  }
+  function goalBind() {
+    view().querySelectorAll('[data-goal]').forEach((b) => (b.onclick = () => {
+      const wk = b.dataset.wk || weekOf();
+      if (b.dataset.goal === 'set') goalForm(wk); else goalLook(wk);
+    }));
+  }
+  /** 📒 내 기록 맨 위 칸: 이번 주 목표 + 지난 목표 네 개까지 */
+  function goalCard() {
+    const wk = weekOf(), g = goalOf(wk);
+    const past = Object.keys(P.wgoal || {}).filter((k) => k < wk).sort().reverse().slice(0, 4);
+    const line = (k) => { const x = P.wgoal[k]; return '<li><small>' + esc(PORTAL.shortDay(k)) + ' 주</small><span>' + esc(x.t) + '</span>' + (x.done ? '<em>' + GOAL_RES[x.done] + '</em>' : '<button class="btn sm" data-goal="look" data-wk="' + k + '">되돌아보기</button>') + '</li>'; };
+    return '<div class="goal-card"><h3 class="sec">🎯 이번 주 목표</h3>' +
+      (g ? '<p class="goal-t">' + esc(g.t) + '</p>' + (g.done ? '<p class="goal-done">' + GOAL_RES[g.done] + (g.memo ? ' · “' + esc(g.memo) + '”' : '') + '</p>' : '') +
+        '<div class="row"><button class="btn sm ' + (g.done ? '' : 'ok') + '" data-goal="look">' + (g.done ? '되돌아보기 고치기' : '되돌아보기') + '</button>' + (g.done ? '' : '<button class="btn sm ghost" data-goal="set">목표 바꾸기</button>') + '</div>'
+        : '<p class="muted small">이번 주에 해내고 싶은 것 하나를 정해 봐요.</p><button class="btn ok" data-goal="set">🎯 목표 정하기</button>') +
+      (past.length ? '<ul class="goal-past">' + past.map(line).join('') + '</ul>' : '') + '</div>';
+  }
+
   function meView() {
     const S = C.S, mk = today().slice(0, 7), L = S.bank.ledger || {}, apps = S.bank.apps || {};
     const ent = Object.keys(L).map((k) => Object.assign({ id: k }, L[k])).filter((e) => e && (e.day || '').slice(0, 7) === mk);
@@ -620,10 +689,11 @@
     const tile = (i, n, t) => '<div class="me-tile"><i>' + i + '</i><b>' + n + '</b><span>' + t + '</span></div>';
     const bars = Object.keys(byApp).sort((a, b) => byApp[b] - byApp[a]).map((a) => '<div class="vres"><span>' + esc(BANK.appName(apps, a)) + '</span><div class="bar"><i style="width:' + Math.round((byApp[a] / max) * 100) + '%"></i></div><em>' + byApp[a] + '</em></div>').join('');
     const last = Object.keys(P.inbox).map((k) => P.inbox[k]).sort((a, b) => b.at - a.at)[0];
-    card('<h2 class="jua">' + Number(mk.slice(5)) + '월의 나</h2><p class="muted small">이번 달에 내가 해낸 것들이에요. 지난달의 나보다 한 걸음만 더!</p>' +
+    card((P.err ? '' : goalCard()) + '<h2 class="jua">' + Number(mk.slice(5)) + '월의 나</h2><p class="muted small">이번 달에 내가 해낸 것들이에요. 지난달의 나보다 한 걸음만 더!</p>' +
       '<div class="me-grid">' + tile('✅', checks, '체크보드 완료') + tile('🧹', jobs, '역할을 한 날') + tile('💌', letters, '받은 칭찬') + tile('📆', days, '함께한 날') + '</div>' +
       '<h3 class="sec">이번 달 모은 MKL <b class="me-sum">' + sum + '</b></h3>' + (bars || '<p class="muted small">아직 기록이 없어요. 오늘 할 일부터 시작해 봐요!</p>') +
       (last ? '<h3 class="sec">가장 최근에 받은 칭찬</h3><ul class="letter-list"><li><p>' + esc(last.text) + '</p><small>' + esc(last.from || '비밀 친구') + '</small></li></ul>' : ''));
+    goalBind();
   }
 
   window.SP = {
