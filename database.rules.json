@@ -163,12 +163,80 @@
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       "$bid": {
+        ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('boards/' + $bid + '/gal').val() === true",
         "$sid": {
           ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
           ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists()",
           ".validate": "(newData.isString() && newData.val().length <= 700000 && newData.val().beginsWith('data:image/')) || newData.hasChildren()",
           "$p": {
             ".validate": "$p.matches(/^p[1-5]$/) && newData.isString() && newData.val().length <= 700000 && newData.val().beginsWith('data:image/')"
+          }
+        }
+      }
+    },
+    "proofThumb": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('boards/' + $bid + '/gal').val() === true",
+        "$sid": {
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('boards/' + $bid).exists() && root.child('boards/' + $bid + '/closed').val() !== true && root.child('roster/' + $sid).exists()",
+          ".validate": "newData.hasChildren(['at'])",
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$p": {
+            ".validate": "$p.matches(/^p[1-5]$/) && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
+          }
+        }
+      }
+    },
+    "galpos": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$sid": {
+          ".validate": "newData.isString() && newData.val().length <= 20 && newData.val().matches(/^[0-9]+,[0-9]+$/)"
+        }
+      }
+    },
+    "gheart": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('boards/' + $bid + '/gal').val() === true",
+        "$owner": {
+          "$liker": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('bind/' + auth.uid + '/s').val() === $liker && $liker !== $owner && root.child('roster/' + $owner).exists() && root.child('boards/' + $bid + '/gal').val() === true",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
+    "gcmt": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && root.child('boards/' + $bid + '/gal').val() === true",
+        "$owner": {
+          "$cid": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && !data.exists() && newData.exists() && newData.child('s').val() === root.child('bind/' + auth.uid + '/s').val() && !newData.child('hid').exists() && root.child('roster/' + $owner).exists() && root.child('boards/' + $bid + '/gal').val() === true",
+            ".validate": "newData.hasChildren(['s', 't', 'at']) && $cid.matches(/^[a-z0-9]{4,24}$/)",
+            "s": {
+              ".validate": "newData.isString() && (newData.val() === 't' || root.child('roster/' + newData.val()).exists())"
+            },
+            "t": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+            },
+            "hid": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }
@@ -703,7 +771,7 @@
     },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261216b'",
+        ".read": "$v === 'r20261217g'",
         ".write": false
       }
     }

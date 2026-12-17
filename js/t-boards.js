@@ -204,6 +204,7 @@
         '<span class="grow"></span>' +
         (askN ? '<button class="btn sm primary" id="okAll">👀 체크한 ' + askN + '명 모두 확인</button>' : '') +
         (useProof ? '<button class="btn sm" id="pfAll">📎 증빙 모아보기 ' + proofN + '</button>' : '') +
+        (useProof && window.GAL ? '<button class="btn sm" id="galAll">🖼️ 작품 전시판' + (b.gal ? ' · 👀 공개 중' : '') + '</button>' : '') +
         '<button class="btn sm" id="big">📺 안 한 학생 크게</button>' +
         '<button class="btn sm" id="kioskB" title="전자칠판에 체크보드만 띄워 학생이 직접 눌러요">🖥️ 칠판 모드</button>' +
         '<button class="btn sm" id="edit">✏️ 수정</button></div>' +
@@ -236,6 +237,7 @@
       if ($('day')) $('day').onchange = () => { day = $('day').value || todayStr(); T.render(); };
       el.querySelectorAll('.seg button').forEach((x) => { x.onclick = () => { filter = x.dataset.f; T.render(); }; });
       if ($('pfAll')) $('pfAll').onclick = () => proofGallery(b);
+      if ($('galAll')) $('galAll').onclick = () => T.openGallery(b.bid);
       // 👀 학생이 체크하고 기다리는 학생을 한 번에 확인 (점심시간에 줄 서서 확인할 때)
       if ($('okAll')) $('okAll').onclick = () => {
         nd.forEach((s) => { const c = chk(b, s.sid) || {}; if (c.d === true && !doneOf(b, s.sid)) confirmT(b, s.sid, true); });
@@ -265,7 +267,9 @@
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
         if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
-        T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null, ['skip/' + b.bid]: null }, '지웠어요.');
+        await T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null, ['skip/' + b.bid]: null }, '지웠어요.');
+        // 🖼️ 전시판 기록은 따로 (규칙이 옛것이면 조용히 넘어감 — 보드 지우기는 막지 않게)
+        T.FB.update('', { ['proofThumb/' + b.bid]: null, ['galpos/' + b.bid]: null, ['gheart/' + b.bid]: null, ['gcmt/' + b.bid]: null }).catch(() => {});
       };
       el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
       // 학생 칸 누르기
@@ -358,6 +362,7 @@
     m.querySelector('#pfDel').onclick = async () => {
       if (!(await ask(T.name(sid) + ' 학생의 증빙을 지울까요?', '지우기', true))) return;
       await T.upd('', { ['proofs/' + b.bid + '/' + sid]: null, ['proofImg/' + b.bid + '/' + sid]: null }, '지웠어요.'); m.close();
+      T.FB.set('proofThumb/' + b.bid + '/' + sid, null).catch(() => {});
       if (back) back();
     };
   }
@@ -391,6 +396,18 @@
   }
   const PF_CHIP = { ok: '<span class="chip ok">✅ 승인</span>', wait: '<span class="chip warn">🙋 승인 기다림</span>', back: '<span class="chip bad">↩️ 돌려보냄</span>', new: '<span class="chip">아직 체크 안 함</span>', none: '' };
   const galleryTop = {};   // 모아보기 창 스크롤 위치 (보드마다)
+  /** 🖼️ 작품 전시판 (js/gallery.js): 사진 증빙이 저절로 '○○의 작품' 카드로 붙고, 공개하면 학생이 ❤️·💬 */
+  T.openGallery = (bid) => {
+    const bb = () => (T.d.boards || {})[bid] || {};
+    if (!window.GAL || !bb().title) return;
+    T.galOpen = GAL.open({ role: 't', bid, title: bb().title, FB: T.FB,
+      students: () => T.students().map((s) => ({ sid: s.sid, no: s.no, name: T.name(s.sid) })),
+      proofs: () => (T.d.proofs || {})[bid] || {},
+      isOpen: () => bb().gal === true,
+      toggle: (on) => T.FB.set('boards/' + bid + '/gal', on ? true : null),
+      onClose: () => { T.galOpen = null; } });
+  };
+
   function proofGallery(b) {
     b = Object.assign({ bid: b.bid }, (T.d.boards || {})[b.bid] || b);   // 승인제를 방금 켰을 수 있으니 최신 보드로
     const st = needOf(b, T.students()); const P = (T.d.proofs || {})[b.bid] || {}, dual = isDual(b);

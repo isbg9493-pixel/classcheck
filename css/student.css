@@ -427,3 +427,4 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .oa-chips{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 220px;min-width:0}
 .oa-chips i{font-style:normal;font-size:13.5px;padding:3px 9px;border-radius:999px;background:var(--paper2,#f3efe6);color:var(--sub)}
 .oa-chips i.on{background:#dff4e6;color:#14693a;font-weight:700}
+.proof-box .gal-open{display:block;width:100%;margin-top:10px;font-size:17px}

@@ -430,7 +430,9 @@
           (pf.url ? '<a href="' + esc(normUrl(pf.url)) + '" target="_blank" rel="noopener">🔗 ' + esc(normUrl(pf.url)) + '</a>' : '') +
           (pf.memo ? '<p>' + esc(pf.memo) + '</p>' : '') + '</div>' : '<p class="muted small">아직 올린 증빙이 없어요.</p>') +
         // ↩️ 선생님이 돌려보낸 증빙: 까닭을 보여 주고 다시 내게 한다 (다시 내면 지워짐)
-        (pf && pf.back && !done ? '<p class="b-foot pf-back">↩️ 선생님이 돌려보냈어요: <b>' + esc(pf.back) + '</b><br>[고치기]로 다시 내 주세요.</p>' : '') + '</div>';
+        (pf && pf.back && !done ? '<p class="b-foot pf-back">↩️ 선생님이 돌려보냈어요: <b>' + esc(pf.back) + '</b><br>[고치기]로 다시 내 주세요.</p>' : '') +
+        // 🖼️ 선생님이 전시판을 공개했으면 친구 작품 보기 (하트·댓글)
+        (b.gal === true && window.GAL ? '<button class="btn gal-open" id="galBtn">🖼️ 👆 친구 작품 보기 · ❤️ 💬</button>' : '') + '</div>';
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
       : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
@@ -441,6 +443,7 @@
 
     if (pf && pf.img) loadImg(b.bid);
     if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
+    if ($('galBtn')) $('galBtn').onclick = () => openGallery(b);
     if (b.kind === 'memo') {
       if ($('memoSel')) $('memoSel').onchange = (e) => { S.memoPick = e.target.value; S.anim = true; syncChecks(); renderAll(); window.scrollTo(0, 0); };
       $('view').querySelectorAll('.qz-o').forEach((el) => {
@@ -634,8 +637,20 @@
           earnBoard(b, true);
         } else SFX.pop();
         toast('증빙을 올렸어요!'); close();
+        // 🖼️ 전시판용 작은 사진은 따로 (실패해도 증빙은 그대로 — 규칙이 옛것이어도 괜찮게)
+        if (hasImg && window.GAL) GAL.thumbsOf(pics, meta.at).then((t) => t && FB.set('proofThumb/' + b.bid + '/' + S.sid, t)).catch(() => {});
+        else if (!hasImg) FB.set('proofThumb/' + b.bid + '/' + S.sid, null).catch(() => {});
       } catch (er) { btn.disabled = false; btn.textContent = '다시 시도'; toast('올리지 못했어요. 마감됐거나 사진이 너무 커요.'); }
     };
+  }
+
+  /** 🖼️ 작품 전시판 (js/gallery.js) — 선생님이 공개한 보드만 */
+  function openGallery(b) {
+    if (!window.GAL) return toast('전시판을 불러오지 못했어요. 새로 고침해 주세요.');
+    S.galOpen = true;
+    GAL.open({ role: 's', bid: b.bid, title: b.title, FB, me: S.sid,
+      students: () => Object.keys(S.roster || {}).filter((sid) => S.roster[sid] && S.roster[sid].active !== false).map((sid) => ({ sid, no: S.roster[sid].no, name: S.roster[sid].name })),
+      isOpen: () => true, onClose: () => { S.galOpen = false; } });
   }
 
   /* ---------- 우리 모둠 ---------- */
