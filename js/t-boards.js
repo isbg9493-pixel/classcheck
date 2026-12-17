@@ -397,7 +397,8 @@
     const waitL = st.filter((s) => P[s.sid] && pfState(b, s.sid) === 'wait'), okN = st.filter((s) => doneOf(b, s.sid)).length, gotN = st.filter((s) => P[s.sid]).length;
     const m = T.modal('<h3>📎 ' + esc(b.title) + ' 증빙 모아보기 <small class="muted">낸 학생 ' + gotN + ' · 완료 ' + okN + '/' + st.length + '</small></h3>' +
       '<div class="row pf-bar">' + (dual ? '<span class="chip pri">👀 승인제 — 선생님이 승인해야 완료</span>' + (waitL.length ? '<button class="btn sm primary" id="pfOkAll">✅ 기다리는 ' + waitL.length + '명 모두 승인</button>' : '')
-        : '<span class="small muted">지금은 학생이 증빙을 내면 바로 완료돼요.</span>' + (b.kind === 'hw' ? '<button class="btn sm" id="pfDual">👀 승인제로 바꾸기</button>' : '')) + '</div>' +
+        : '<span class="small muted">지금은 학생이 증빙을 내면 바로 완료돼요.</span>' + (b.kind === 'hw' ? '<button class="btn sm" id="pfDual">👀 승인제로 바꾸기</button>' : '')) +
+        (gotN ? '<button class="btn sm" id="pfZip">📦 증빙 모두 내려받기 (' + gotN + '명)</button>' : '') + '</div>' +
       '<div class="pf-grid" id="pfGrid">' + st.map((s) => {
       const pf = P[s.sid], stt = pfState(b, s.sid);
       return '<div class="pf-cell' + (pf ? '' : ' none') + ' s-' + stt + '" data-s="' + s.sid + '"><b>' + s.no + ' ' + esc(s.name) + '</b>' +
@@ -410,6 +411,7 @@
     m.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = (e) => { e.stopPropagation(); pfApprove(b, x.dataset.ok); SFX.play(b.sound); again(); }));
     m.querySelectorAll('[data-back]').forEach((x) => (x.onclick = async (e) => { e.stopPropagation(); if (await pfReturn(b, x.dataset.back)) { SFX.undo(); again(); } }));
     if (m.querySelector('#pfOkAll')) m.querySelector('#pfOkAll').onclick = () => { waitL.forEach((s) => pfApprove(b, s.sid)); SFX.play(b.sound); again(); };
+    if (m.querySelector('#pfZip')) m.querySelector('#pfZip').onclick = (e) => proofZip(b, e.currentTarget);
     if (m.querySelector('#pfDual')) m.querySelector('#pfDual').onclick = async () => {
       if (!(await ask('이 보드를 승인제로 바꿀까요?\n지금부터 낸 증빙은 선생님이 [승인]해야 완료(모둠 점수·MKL)돼요. 이미 완료된 학생은 그대로예요.', '승인제로'))) return;
       const o = { dual: true, dualAt: Date.now(), dualFrom: todayStr() }; Object.assign(T.d.boards[b.bid], o);
@@ -427,6 +429,48 @@
     requestAnimationFrame(() => { box.scrollTop = galleryTop[b.bid] || 0; });
     m.querySelectorAll('.pf-cell:not(.none)').forEach((c) => { c.onclick = (e) => { if (e.target.closest('a') || e.target.closest('button')) return; galleryTop[b.bid] = box.scrollTop; m.close(); proofView(b, c.dataset.s, true); }; });
     void grid;
+  }
+
+  /**
+   * 📦 증빙 모두 내려받기 (2026-12-17): 한 보드의 증빙 사진을 zip 하나로 — '번호_이름_1.jpg' + 증빙목록.csv(상태·사진 수·링크·메모·낸 시각)
+   * 사진은 proofImg/{보드} 를 그때 한 번 읽는다(교사만). 아이패드 사파리는 여러 파일을 한꺼번에 못 받아서 zip 하나로 묶는다(받으면 '파일' 앱 → 다운로드).
+   * 데이터는 바꾸지 않는다(읽기만). JSZip 은 vendor 에서 필요할 때만 불러옴.
+   */
+  const loadJs = (src, test) => (test() ? Promise.resolve() : new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('압축 도구를 불러오지 못했어요(인터넷 확인)')); document.head.appendChild(s);
+  }));
+  const fileSafe = (t) => String(t || '').replace(/[\\/:*?"<>|#%&{}$!'@+`=\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || '보드';
+  const PF_WORD = { ok: '완료', wait: '승인 기다림', back: '돌려보냄', new: '증빙만 냄', none: '없음' };
+  async function proofZip(b, btn) {
+    const P = (T.d.proofs || {})[b.bid] || {}, st = needOf(b, T.students()), who = st.filter((s) => P[s.sid]);
+    if (!who.length) { toast('아직 낸 증빙이 없어요.'); return; }
+    const label = btn ? btn.textContent : '';
+    const busy = (t) => { if (btn) { btn.disabled = !!t; btn.textContent = t || label; } };
+    try {
+      busy('📦 사진 모으는 중…');
+      await loadJs('vendor/jszip.min.js', () => !!window.JSZip);
+      const imgs = who.some((s) => P[s.sid].img) ? ((await T.FB.get('proofImg/' + b.bid)) || {}) : {};
+      const zip = new window.JSZip(), top = fileSafe(b.title) + '_증빙';
+      const rows = [['번호', '이름', '상태', '사진 수', '사진 파일', '링크', '메모', '낸 시각']];
+      let nImg = 0;
+      st.forEach((s) => {
+        const pf = P[s.sid], files = [];
+        if (pf) imgList(imgs[s.sid]).forEach((src, i) => {
+          const mm = /^data:image\/(\w+);base64,(.+)$/.exec(src || ''); if (!mm) return;
+          const f = pad2(s.no) + '번_' + fileSafe(s.name) + (i ? '_' + (i + 1) : '') + '.' + (mm[1] === 'jpeg' ? 'jpg' : mm[1]);
+          zip.file(top + '/' + f, mm[2], { base64: true }); files.push(f); nImg++;
+        });
+        rows.push([s.no, s.name, PF_WORD[pfState(b, s.sid)] || '', files.length || '', files.join(' / '), pf && pf.url ? normUrl(pf.url) : '', pf && pf.memo || '', pf && pf.at ? hm(pf.at) : '']);
+      });
+      zip.file(top + '/증빙목록.csv', toCSV(rows));
+      busy('📦 압축하는 중…');
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });   // 사진은 이미 압축돼 있어서 다시 누르지 않음(빠름)
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = top + '_' + todayStr() + '.zip';
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      T.lastZip = { name: a.download, imgs: nImg, rows: rows.length - 1, blob };   // 시험용
+      toast('📦 ' + who.length + '명 · 사진 ' + nImg + '장을 내려받았어요.' + (who.length > nImg ? ' 링크·메모는 증빙목록.csv 에 있어요.' : ''));
+    } catch (e) { console.warn(e); toast('내려받지 못했어요: ' + (e && e.message || e)); }
+    busy('');
   }
 
   /**

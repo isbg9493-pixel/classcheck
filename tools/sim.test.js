@@ -2273,6 +2273,20 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     cell(A.sid).querySelector('[data-ok]').click(); await tick(150);
     ok(db.data.checks.pA[A.sid].t === true && !db.data.proofs.pA[A.sid].back, '돌려보낸 학생을 다시 [승인] → 통과, 까닭 지움');
     d.querySelector('.modal-bg [data-close]').click(); await tick(40);
+    // 📦 증빙 모두 내려받기: 사진 2장 낸 학생 + 링크만 낸 학생 → zip 하나(번호_이름_n.jpg + 증빙목록.csv), 데이터는 그대로
+    const JSZipN = require('../vendor/jszip.min.js'); tw.JSZip = JSZipN;
+    const px = 'data:image/jpeg;base64,' + Buffer.from('fakejpg').toString('base64');
+    await tw.T.FB.update('', { ['proofs/pA/' + B.sid]: { at: t0, img: true, n: 2, url: 'https://example.com/b' }, ['proofImg/pA/' + B.sid]: { p1: px, p2: px } }); await tick(80);
+    const before = JSON.stringify(db.data.proofs.pA);
+    d.getElementById('pfAll').click(); await tick(40);
+    ok(d.getElementById('pfZip') && /3명/.test(d.getElementById('pfZip').textContent), '모아보기에 [📦 증빙 모두 내려받기 (3명)]');
+    d.getElementById('pfZip').click(); for (let i = 0; i < 40 && !(tw.T.lastZip && tw.T.lastZip.blob); i++) await tick(50);
+    const z = tw.T.lastZip && await JSZipN.loadAsync(await tw.T.lastZip.blob.arrayBuffer());
+    const zn = z ? Object.keys(z.files).filter((n) => !z.files[n].dir) : [];
+    const csvTxt = z ? await z.file(zn.find((n) => /증빙목록\.csv$/.test(n))).async('string') : '';
+    ok(z && /^독서 감상문_증빙_\d{4}-\d{2}-\d{2}\.zip$/.test(tw.T.lastZip.name) && tw.T.lastZip.imgs === 2 && zn.filter((n) => /\.jpg$/.test(n)).length === 2 && zn.some((n) => n.endsWith(String(B.no).padStart(2, '0') + '번_' + B.name + '_2.jpg')), 'zip: 사진 2장이 번호_이름_n.jpg 로');
+    ok(/example\.com\/c/.test(csvTxt) && /또박또박|다 썼어요/.test(csvTxt) && csvTxt.split('\n').length - 1 >= st.length && JSON.stringify(db.data.proofs.pA) === before, 'zip: 증빙목록.csv(링크·메모·모든 학생) · 데이터는 그대로');
+    d.querySelector('.modal-bg [data-close]').click(); await tick(40);
     // 💌 예전에(선생님이 전달하던 때) 이미 전해진 편지도 기록에 보임
     await tw.T.FB.update('', { ['portal/inbox/' + B.sid + '/oldP1']: { text: '예전에 받은 칭찬', from: A.name, at: 1000, seen: true }, ['portal/inbox/' + B.sid + '/oldP2']: { text: '예전 비밀 칭찬', from: '비밀 친구', at: 2000 } }); await tick(60);
     tw.T.portalOpen('praise'); await tick(80);
