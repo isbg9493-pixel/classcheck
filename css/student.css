@@ -429,3 +429,17 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .oa-chips i.on{background:#dff4e6;color:#14693a;font-weight:700}
 .proof-box .gal-open{display:block;width:100%;margin-top:10px;font-size:17px}
 .pf-delall{color:#b5352b;margin-right:auto}
+
+/* ⚔️ 골든벨 대결 신청 알림 창 (js/s-duel.js, 2026-12-18) — 어느 탭에 있든 화면 위에 */
+.duel-pop{position:fixed;inset:0;z-index:2000;background:rgba(20,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.duel-box{width:min(360px,100%);background:#fff;border-radius:22px;padding:18px 18px 14px;text-align:center;border:3px solid #f5b800;box-shadow:0 0 0 6px rgba(245,184,0,.2),0 18px 40px rgba(0,0,0,.3);animation:duelIn .45s cubic-bezier(.2,1.6,.4,1) both}
+.duel-ic{font-size:52px;line-height:1}
+.duel-box h2{margin:6px 0 4px;font-family:Jua,sans-serif;font-weight:400;font-size:26px;color:#b07a00}
+.duel-who{margin:0;font-size:18px}
+.duel-rec{margin:8px 0 10px;font-size:15px}
+.duel-g{display:inline-block;padding:2px 10px;border-radius:99px;background:#fff1c2;color:#7a5200;font-weight:800}
+.duel-bar{height:8px;border-radius:99px;background:#eee;overflow:hidden;margin-bottom:12px}.duel-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fbf71,#f5b800)}
+.duel-btns{display:flex;gap:8px}.duel-btns .btn{flex:1;font-size:19px}
+.duel-btns .btn.primary{animation:duelPulse 1s ease-in-out infinite}
+@keyframes duelIn{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes duelPulse{50%{transform:scale(1.05)}}

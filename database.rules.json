@@ -778,9 +778,18 @@
         }
       }
     },
+    "duelcall": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$to": {
+        ".read": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && (root.child('bind/' + auth.uid + '/s').val() === $to || data.child('from').val() === root.child('bind/' + auth.uid + '/s').val())",
+        ".write": "auth != null && root.child('bind/' + auth.uid + '/s').exists() && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + root.child('bind/' + auth.uid + '/s').val()).val() && ((root.child('bind/' + auth.uid + '/s').val() === $to && data.exists() && (!newData.exists() || newData.child('from').val() === data.child('from').val())) || (newData.exists() ? (newData.child('from').val() === root.child('bind/' + auth.uid + '/s').val() && $to !== root.child('bind/' + auth.uid + '/s').val() && root.child('roster/' + $to).exists() && (!data.exists() || data.child('from').val() === root.child('bind/' + auth.uid + '/s').val() || data.child('st').exists() || data.child('at').val() < now - 60000)) : data.child('from').val() === root.child('bind/' + auth.uid + '/s').val()))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['from', 'n', 'code', 'at']) && newData.child('from').isString() && root.child('roster/' + newData.child('from').val()).exists() && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('code').isString() && newData.child('code').val().matches(/^\\d{4}$/) && newData.child('at').isNumber() && (!newData.child('st').exists() || (newData.child('st').isString() && newData.child('st').val().matches(/^(ok|no|busy)$/))))"
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261217h'",
+        ".read": "$v === 'r20261218a'",
         ".write": false
       }
     }

@@ -218,13 +218,25 @@ function makeDB() {
       }
       return false;
     }
+    // ⚔️ 골든벨 대결 신청(duelcall/{받는 sid}): 보낸 학생 = 보내기·취소, 받는 학생 = 답(st)·지우기 (database.rules.json 과 같게)
+    if (k[0] === 'duelcall' && k.length >= 2) {
+      const b = getAt('bind/' + uid) || {}, mine = b.s && b.p === getAt('pins/' + b.s) ? b.s : null;
+      if (!mine) return false;
+      const to = k[1], old = getAt('duelcall/' + to), nv = k.length === 2 ? v : (k.length === 3 ? Object.assign({}, old || {}, { [k[2]]: v }) : undefined);
+      if (nv === undefined) return false;
+      if (nv && nv.st == null) delete nv.st;
+      const valid = nv == null || (!!nv.from && !!getAt('roster/' + nv.from) && typeof nv.n === 'string' && nv.n.length <= 20 && /^\d{4}$/.test(String(nv.code)) && typeof nv.code === 'string' && typeof nv.at === 'number' && (nv.st == null || /^(ok|no|busy)$/.test(nv.st)));
+      if (!valid) return false;
+      if (mine === to) return !!old && (nv == null || nv.from === old.from);
+      return nv ? nv.from === mine && !!getAt('roster/' + to) && (!old || old.from === mine || old.st != null || old.at < db.now - 60000) : !!old && old.from === mine;
+    }
     // 💭 감정 출석: 학생은 자기 칸만 쓰기(읽기는 교사만) — 마음 쑥쑥 글쓰기가 체크보드 로그인으로 씀 (database.rules.json 과 같게)
     if (k[0] === 'mood' && k.length === 3) return me(k[2]) && !!getAt('roster/' + k[2]) && (v == null || (/^(red|yellow|blue|green)$/.test(v.c) && typeof v.e === 'string' && v.e.length <= 12 && typeof v.at === 'number' && (v.i == null || (v.i >= 1 && v.i <= 5)) && (v.r == null || String(v.r).length <= 300) && Object.keys(v).every((x) => ['c', 'e', 'i', 'r', 'at'].indexOf(x) >= 0)));
     return false;
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261217h');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261218a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
@@ -236,6 +248,7 @@ function makeDB() {
     if (k[0] === 'portal' && ['matchw', 'chatIdx'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if ((k[0] === 'portal' && k[1] === 'chat' && k[2]) || (k[0] === 'chatmsg' && k[1])) { const b = getAt('bind/' + uid) || {}, rid = k[0] === 'chatmsg' ? k[1] : k[2]; if (b.s && b.p === getAt('pins/' + b.s) && (getAt('portal/chat/' + rid + '/m') || {})[b.s] === true) return true; }
     if (k[0] === 'portal' && k[1] === 'mani') return true;
+    if (k[0] === 'duelcall' && k[1]) { const b = getAt('bind/' + uid) || {}; if (b.s && b.p === getAt('pins/' + b.s) && (b.s === k[1] || getAt('duelcall/' + k[1] + '/from') === b.s)) return true; }
     if (k[0] === 'portal' && ['maniw', 'maniin', 'maniguess'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     // 🎁 내 마니또 기록·사진: 나 / 공개 뒤(mani/res)에는 그 학생이 챙겨 준 친구도
     if ((k[0] === 'portal' && k[1] === 'manilog' && k[2]) || (k[0] === 'maniImg' && k[1] && k[2])) {
@@ -2920,6 +2933,46 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     sw.document.getElementById('pfDel').click(); await confirmAsk(sw); await tick(150);
     ok(!((db.data.proofs || {}).galE || {})[Y.sid], '[🗑 증빙 지우기] 단추로도 지움');
     await tw.T.FB.update('', { 'boards/galE': null, 'proofs/galE': null, 'checks/galE': null });
+  }
+
+  // ㊸ ⚔️ 골든벨 대결 신청 알림(체크보드 학생 화면): 규칙 · 알림 창 · 받기(골든벨 새 창) · 다음에 · 시간 지남 · 바로가기 끄면 안 뜸
+  console.log('㊸ 골든벨 대결 신청 알림');
+  {
+    const st = tw.T.students(), X = st[0], Y = st[1], Z = st[2], den = (pr) => pr.then(() => false, () => true);
+    await tw.T.FB.update('', { ['pins/' + X.sid]: '2468', ['pinset/' + X.sid]: true, 'bind/stuDa': { s: X.sid, p: '2468' }, ['pins/' + Y.sid]: '1357', ['pinset/' + Y.sid]: true, 'bind/stuDb': { s: Y.sid, p: '1357' },
+      ['pins/' + Z.sid]: '9753', ['pinset/' + Z.sid]: true, 'bind/stuDc': { s: Z.sid, p: '9753' }, duelcall: null, 'meta/hub/bell': null });
+    const ca = db.client('stuDa'), cb = db.client('stuDb'), cz = db.client('stuDc');
+    const call = (o) => Object.assign({ from: X.sid, n: X.name, code: '4821', at: db.now, w: 2, l: 1, d: 0, p: 7 }, o || {});
+    ok(!(await den(ca.set('duelcall/' + Y.sid, call()))) && db.data.duelcall[Y.sid].code === '4821', '보낸 학생이 친구에게 대결 신청을 씀');
+    ok(await den(ca.set('duelcall/' + X.sid, call())), '나에게는 못 보냄');
+    ok(await den(cz.set('duelcall/' + Y.sid, call({ from: Z.sid }))), '아직 답하지 않은 남의 신청은 덮어쓰지 못함');
+    ok(await den(cz.set('duelcall/' + X.sid, call({ from: Y.sid }))), '남인 척(from) 보내기 거절');
+    ok(await den(ca.set('duelcall/' + Y.sid, call({ code: '12a4' }))), '이상한 방 코드 거절');
+    ok(await den(cz.get('duelcall/' + Y.sid)) && !(await den(ca.get('duelcall/' + Y.sid))) && !(await den(cb.get('duelcall/' + Y.sid))), '읽기: 받는 학생·보낸 학생만');
+    ok(await den(cb.set('duelcall/' + Y.sid + '/from', Z.sid)), '받는 학생은 보낸 사람을 못 바꿈');
+    ok(await den(db.client('nobody').set('duelcall/' + Y.sid, null)), '로그인 안 한 기기는 못 지움');
+    const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/s-duel.js', 'js/student.js'], cb); await tick(250);
+    let opened = ''; sw.open = (u) => { opened = u; return {}; };
+    const pop = () => sw.document.getElementById('duelPop');
+    ok(pop() && new RegExp(X.name).test(pop().textContent) && /2승 1패/.test(pop().textContent) && /7점/.test(pop().textContent), '체크보드 학생 화면에 알림 창(친구 이름·전적·점수)');
+    sw.document.getElementById('duelOk').click(); await tick(80);
+    ok(/\/goldenbell\/practice\.html\?duel=4821$/.test(opened), '[받기] → 골든벨 혼자 연습이 새 창으로 (방 코드 함께)');
+    ok(db.data.duelcall[Y.sid].st === 'ok' && !pop(), '받기 답(ok)이 적히고 창이 닫힘');
+    ok(!(await den(ca.set('duelcall/' + Y.sid, call({ code: '5555', at: db.now })))), '답한 신청에는 새로 보낼 수 있음');
+    await tick(80);
+    ok(pop() && /5555|대결/.test(pop().textContent), '새 신청이 오면 다시 알림');
+    sw.document.getElementById('duelNo').click(); await tick(80);
+    ok(db.data.duelcall[Y.sid].st === 'no' && !pop(), '[다음에] → no');
+    ok(!(await den(cb.set('duelcall/' + Y.sid, null))) && !(db.data.duelcall || {})[Y.sid], '받는 학생은 자기 칸을 지울 수 있음');
+    await ca.set('duelcall/' + Y.sid, call({ code: '6666', at: db.now - 40000 })); await tick(80);
+    ok(!pop(), '시간(30초)이 지난 신청은 알림을 띄우지 않음');
+    ok(!(await den(ca.set('duelcall/' + Y.sid, null))), '보낸 학생은 자기 신청을 취소할 수 있음');
+    await tw.T.FB.set('meta/hub/bell', false); await tick(80);
+    await ca.set('duelcall/' + Y.sid, call({ code: '7777', at: db.now })); await tick(80);
+    ok(!pop(), '선생님이 골든벨 바로가기를 끄면 알림도 안 뜸');
+    await tw.T.FB.update('', { duelcall: null }); await tick(40);
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.duelcall;
+    ok(R && /bind/.test(R.$to['.write']) && /from/.test(R.$to['.read']) && /ok\|no\|busy/.test(R.$to['.validate']), '규칙 파일: duelcall');
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

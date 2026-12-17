@@ -179,6 +179,8 @@
     if (window.SP) SP.start({ FB, S, render: renderAll, badges: clsBadge, bankCtx: () => bankCtx(),
       go: (t) => { S.tab = t; S.memoPick = null; store.set('tab', S.tab); syncChecks(); renderAll(); },
       boards: () => visibleBoards().map((b) => ({ b, done: isDone(b), icon: iconOf(b, isDone(b)) })) });
+    // ⚔️ 골든벨 1대1 대결 신청 알림 — js/s-duel.js. 친구가 골든벨에서 나에게 신청하면 이 화면 위에 알림 창(받으면 골든벨이 새 창으로)
+    if (window.SDuel) S.offs.push(SDuel.start({ FB, S }));
   }
 
   const chkPath = (b) => (b.daily ? 'days/' + b.bid + '/' + S.today + '/' + S.sid : 'checks/' + b.bid + '/' + S.sid);
