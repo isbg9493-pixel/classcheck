@@ -396,6 +396,28 @@
   }
   const PF_CHIP = { ok: '<span class="chip ok">✅ 승인</span>', wait: '<span class="chip warn">🙋 승인 기다림</span>', back: '<span class="chip bad">↩️ 돌려보냄</span>', new: '<span class="chip">아직 체크 안 함</span>', none: '' };
   const galleryTop = {};   // 모아보기 창 스크롤 위치 (보드마다)
+  /** 📚 학습지 저장소 링크 (2026-12-17): 체크보드와 같은 GitHub 계정의 ../worksheet/ 를 쓴다.
+   *  다른 선생님 계정에 저장소가 없으면 목록을 못 불러오고 '직접 입력'만 쓰면 된다 */
+  T.wsBase = () => new URL('../worksheet/', location.href).href;
+  T.wsUrl = (id) => T.wsBase() + (id ? 'sheet.html?id=' + encodeURIComponent(id) : '');
+  T.wsIdOf = (u) => {   // 학습지 저장소 주소면 id('' = 첫 화면), 아니면 null
+    u = String(u || ''); const base = T.wsBase();
+    if (u.indexOf(base) !== 0) return null;
+    const rest = u.slice(base.length);
+    if (rest === '' || rest === 'index.html') return '';
+    const mm = /^sheet\.html\?id=([a-z0-9-]+)$/i.exec(rest); return mm ? decodeURIComponent(mm[1]) : null;
+  };
+  let wsCatP = null;
+  T.wsCatalog = () => {
+    if (wsCatP) return wsCatP;
+    const f = window.fetch;
+    if (typeof f !== 'function') return Promise.resolve([]);
+    wsCatP = f(T.wsBase() + 'sheets/catalog.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((c) => (Array.isArray(c) ? c : []).filter((x) => x && x.id)
+      .sort((a, b) => String(a.subject).localeCompare(String(b.subject), 'ko') || (a.grade || 0) - (b.grade || 0) || (a.semester || 0) - (b.semester || 0) || String(a.id).localeCompare(String(b.id))), () => []);
+    wsCatP.then((c) => { if (!c.length) wsCatP = null; });   // 못 불러왔으면 다음에 다시 시도
+    return wsCatP;
+  };
+
   /** 🖼️ 작품 전시판 (js/gallery.js): 사진 증빙이 저절로 '○○의 작품' 카드로 붙고, 공개하면 학생이 ❤️·💬 */
   T.openGallery = (bid) => {
     const bb = () => (T.d.boards || {})[bid] || {};
@@ -619,11 +641,38 @@
     // 🔗 링크: [{n: 단추 이름, u: 주소}] 최대 3개
     let links = boardLinks(b).map((x) => ({ n: x.n, u: x.u }));
     if (!links.length) links = [{ n: '', u: '' }];
+    // 📚 학습지 저장소(같은 GitHub 계정의 ../worksheet/)에서 고르기 — 링크마다 [직접 입력 | 저장소 첫 화면 | 학습지 하나]
+    let wsCat = null;   // null = 불러오는 중, [] = 못 불러옴/비었음
+    T.wsCatalog().then((c) => { wsCat = c; if (m.isConnected) drawLinks(); });
+    const wsPick = (u) => { const id = T.wsIdOf(u); return id === '' ? 'home' : id ? 's:' + id : ''; };
+    const wsSel = (x, n) => {
+      const cur = wsPick(x.u), cat = wsCat || [], subj = [];
+      cat.forEach((c) => { if (subj.indexOf(c.subject) < 0) subj.push(c.subject); });
+      return '<select class="lw" data-n="' + n + '" title="어디로 갈까요?"><option value="">✏️ 직접 입력</option>' +
+        '<option value="home"' + (cur === 'home' ? ' selected' : '') + '>📚 학습지 저장소 (첫 화면)</option>' +
+        (wsCat == null ? '<option disabled>학습지 목록 불러오는 중…</option>' : !cat.length ? '<option disabled>학습지 목록을 못 불러왔어요</option>' :
+          subj.map((sj) => '<optgroup label="📚 ' + esc(sj) + '">' + cat.filter((c) => c.subject === sj).map((c) =>
+            '<option value="s:' + esc(c.id) + '"' + (cur === 's:' + c.id ? ' selected' : '') + '>' + esc([c.grade && c.semester ? c.grade + '-' + c.semester : '', c.lesson, c.title].filter(Boolean).join(' · ')) + (c.type === 'app' ? ' (앱)' : '') + '</option>').join('') + '</optgroup>').join('')) +
+        (cur.indexOf('s:') === 0 && !cat.some((c) => 's:' + c.id === cur) && wsCat ? '<option value="' + esc(cur) + '" selected>📚 ' + esc(cur.slice(2)) + ' (목록에 없음)</option>' : '') +
+        '</select>';
+    };
     const drawLinks = () => {
-      m.querySelector('#links').innerHTML = links.map((x, n) => '<div class="row item-row link-row"><b>🔗</b><input class="ln" data-n="' + n + '" maxlength="20" value="' + esc(x.n) + '" placeholder="단추 이름 (예: 클래스카드 과제)">' +
-        '<input class="grow lu" data-n="' + n + '" inputmode="url" maxlength="500" value="' + esc(x.u) + '" placeholder="https://"><button type="button" class="btn sm ghost" data-lx="' + n + '">✕</button></div>').join('');
-      m.querySelectorAll('#links .ln').forEach((i) => { i.oninput = () => { links[+i.dataset.n].n = i.value; }; });
+      m.querySelector('#links').innerHTML = links.map((x, n) => { const ws = wsPick(x.u);
+        return '<div class="link-row2"><div class="row item-row link-row"><b>🔗</b><input class="ln" data-n="' + n + '" maxlength="20" value="' + esc(x.n) + '" placeholder="단추 이름 (예: 클래스카드 과제)">' +
+          wsSel(x, n) + '<button type="button" class="btn sm ghost" data-lx="' + n + '">✕</button></div>' +
+          (ws ? '<p class="small muted lw-u">↗ ' + esc(x.u) + '</p>' : '<input class="lu" data-n="' + n + '" inputmode="url" maxlength="500" value="' + esc(x.u) + '" placeholder="https:// 주소를 붙여 넣어요">') + '</div>'; }).join('');
+      m.querySelectorAll('#links .ln').forEach((i) => { i.oninput = () => { links[+i.dataset.n].n = i.value; links[+i.dataset.n].auto = false; }; });
       m.querySelectorAll('#links .lu').forEach((i) => { i.oninput = () => { links[+i.dataset.n].u = i.value; }; });
+      m.querySelectorAll('#links .lw').forEach((sel) => {
+        sel.onchange = () => {
+          const L = links[+sel.dataset.n], v = sel.value, wasWs = !!wsPick(L.u);
+          if (!v) { if (wasWs) L.u = ''; if (L.auto) L.n = ''; }
+          else if (v === 'home') { L.u = T.wsUrl(''); if (!L.n || L.auto) { L.n = '📚 학습지 저장소'; L.auto = true; } }
+          else { const c = (wsCat || []).find((x) => 's:' + x.id === v); L.u = T.wsUrl(v.slice(2)); if (c && (!L.n || L.auto)) { L.n = String(c.title || '').slice(0, 20); L.auto = true; } }
+          drawLinks();
+          if (!v) { const u = m.querySelector('#links .lu[data-n="' + sel.dataset.n + '"]'); if (u) u.focus(); }
+        };
+      });
       m.querySelectorAll('#links [data-lx]').forEach((x) => { x.onclick = () => { links.splice(+x.dataset.lx, 1); if (!links.length) links = [{ n: '', u: '' }]; drawLinks(); }; });
       m.querySelector('#addL').disabled = links.length >= 3;
     };

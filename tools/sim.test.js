@@ -788,6 +788,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   console.log('⑬ 알림장 퀴즈 자동 만들기');
   let aiCalls = 0, aiBody = '';
   tw.fetch = async (url, opt) => {
+    if (/catalog\.json/.test(url)) return { ok: false, json: async () => [] };   // 📚 링크 칸의 학습지 목록은 세지 않음
     aiCalls++; aiBody = String(opt && opt.body || '');
     const qs = [{ type: 'mc', q: '월요일 1교시는 무엇일까요?', options: ['체육', '국어', '영어', '수학'], answer: 0 },
       { type: 'ox', q: '방송 조회는 8시 45분에 시작한다.', answer: true }, { type: 'ox', q: '기침은 손바닥으로 가린다.', answer: false }];
@@ -1182,7 +1183,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   {
     tw.T.boardEditor(null, 'hw'); await tick();
     tw.document.querySelector('.modal #bt').value = '클래스카드 단어';
-    const fillL = (n, a, b) => { const r = tw.document.querySelectorAll('.modal #links .link-row')[n]; r.querySelector('.ln').value = a; r.querySelector('.ln').dispatchEvent(new tw.Event('input')); r.querySelector('.lu').value = b; r.querySelector('.lu').dispatchEvent(new tw.Event('input')); };
+    const fillL = (n, a, b) => { const r = tw.document.querySelectorAll('.modal #links .link-row2')[n]; r.querySelector('.ln').value = a; r.querySelector('.ln').dispatchEvent(new tw.Event('input')); r.querySelector('.lu').value = b; r.querySelector('.lu').dispatchEvent(new tw.Event('input')); };
     fillL(0, '클래스카드 과제', 'www.classcard.net/set/123');
     click(tw, '.modal #addL'); fillL(1, '', '공유: 영상 보기 https://youtu.be/abc');
     click(tw, '.modal #addL'); click(tw, '.modal #addL');
@@ -1202,6 +1203,26 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.document.querySelectorAll('.modal #links [data-lx]')[1].click(); await tick();
     click(tw, '.modal #ok'); await tick(100);
     ok(Object.keys(db.data.boards[lb].links).length === 1, '링크 지우기');
+    // 📚 학습지 저장소에서 고르기 (같은 계정의 ../worksheet/)
+    tw.fetch = (u) => Promise.resolve({ ok: /worksheet\/sheets\/catalog\.json$/.test(u), json: () => Promise.resolve([{ id: 'soc-5-2-01-pungsok-app', type: 'app', subject: '사회', grade: 5, semester: 2, lesson: '1차시', title: '조선 화가의 풍속화 화실' }, { id: 'kor-5-2-06-46', subject: '국어', grade: 5, semester: 2, lesson: '46차시', title: '나비를 잡는 아버지' }]) });
+    tw.T.boardEditor(null, 'hw'); await tick(80);
+    tw.document.querySelector('.modal #bt').value = '풍속화 그리기';
+    const sel = () => tw.document.querySelector('.modal #links .lw');
+    ok(sel() && sel().querySelectorAll('optgroup').length === 2 && sel().querySelector('option[value="s:soc-5-2-01-pungsok-app"]'), '링크 칸에 📚 학습지 저장소 드롭다운 (과목별 묶음)');
+    sel().value = 's:soc-5-2-01-pungsok-app'; sel().dispatchEvent(new tw.Event('change')); await tick();
+    ok(!tw.document.querySelector('.modal #links .lu') && tw.document.querySelector('.modal #links .ln').value === '조선 화가의 풍속화 화실' && /worksheet\/sheet\.html\?id=soc-5-2-01-pungsok-app/.test(tw.document.querySelector('.modal .lw-u').textContent), '학습지 고르면 주소 칸 대신 주소 표시 · 이름 자동');
+    const ln = tw.document.querySelector('.modal #links .ln'); ln.value = '풍속화 학습지 열기'; ln.dispatchEvent(new tw.Event('input'));
+    click(tw, '.modal #addL'); const s2 = tw.document.querySelectorAll('.modal #links .lw')[1]; s2.value = 'home'; s2.dispatchEvent(new tw.Event('change')); await tick();
+    click(tw, '.modal #addL'); const s3 = tw.document.querySelectorAll('.modal #links .lw')[2]; s3.value = 's:kor-5-2-06-46'; s3.dispatchEvent(new tw.Event('change')); await tick();
+    const s3b = tw.document.querySelectorAll('.modal #links .lw')[2]; s3b.value = ''; s3b.dispatchEvent(new tw.Event('change')); await tick();
+    ok(tw.document.querySelectorAll('.modal #links .lu').length === 1 && tw.document.querySelectorAll('.modal #links .ln')[2].value === '', '다시 ✏️ 직접 입력 → 주소 칸이 나오고 자동 이름은 비움');
+    click(tw, '.modal #ok'); await tick(100);
+    const wb = Object.keys(db.data.boards).find((k) => db.data.boards[k].title === '풍속화 그리기'), WL = db.data.boards[wb].links;
+    ok(WL.l1.n === '풍속화 학습지 열기' && WL.l1.u === 'https://example.github.io/worksheet/sheet.html?id=soc-5-2-01-pungsok-app' && WL.l2.u === 'https://example.github.io/worksheet/' && WL.l2.n === '📚 학습지 저장소' && !WL.l3, '저장: 고친 이름 그대로 · 학습지 주소 · 저장소 첫 화면');
+    tw.T.openBoard(wb); await tick(80); click(tw, '#edit'); await tick(80);
+    ok(tw.document.querySelectorAll('.modal #links .lw')[0].value === 's:soc-5-2-01-pungsok-app' && tw.document.querySelectorAll('.modal #links .lw')[1].value === 'home', '고치기: 고른 학습지가 드롭다운에 그대로');
+    tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+    await tw.T.FB.set('boards/' + wb, null); delete tw.fetch;
   }
 
   // ㉔ 🙅 해당 없는 학생 · 🏆 모둠 점수에 넣을 보드
@@ -2579,7 +2600,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       { kind: 'task', title: '방과후 수요조사 회신', date: dSoon, what: '수요조사서', how: '에듀파인 공문', to: '방과후 담당' },
       { kind: 'ev', title: '교직원 회의', date: d0, time: '15:00', place: '도서실' },
       { kind: 'stu', title: '겨울방학식', date: dSoon }];
-    tw.fetch = async (url, opt) => { calls++; body = String(opt && opt.body || ''); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: AI }) }] } }] }) }; };
+    tw.fetch = async (url, opt) => { if (/catalog\.json/.test(url)) return { ok: false, json: async () => [] }; calls++; body = String(opt && opt.body || ''); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: AI }) }] } }] }) }; };
     tw.T.go('work'); await tick(80);
     ok(/내 업무/.test(tw.document.getElementById('p-work').textContent) && tw.document.querySelector('#p-work #wkImp'), '🗂️ 내 업무 화면 · 📥 업무 넣기 단추');
     const mk = tw.T.workMask(nm + ' 어머니 010-1234-5678 상담');

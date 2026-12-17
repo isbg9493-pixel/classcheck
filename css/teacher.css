@@ -803,3 +803,12 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 /* ⏰ 예약 게시 (게시판 글·투표, 2026-12-17) */
 .sch-box .sch-when{margin-top:6px}
 .post-list li.wait{opacity:.78;border-style:dashed}
+/* 🔗 링크 칸: 이름 + [직접 입력/학습지 저장소] + ✕, 아래에 주소 (2026-12-17) */
+.link-row2{margin-bottom:8px}
+.link-row2 .link-row{flex-wrap:nowrap}
+.link-row2 .ln{flex:1 1 0;min-width:0}
+.link-row2 .lw{flex:1.4 1 0;min-width:0}
+.link-row2 .link-row>.btn{flex:none}
+@media (max-width:560px){.link-row2 .link-row{flex-wrap:wrap}.link-row2 .ln{flex:1 1 calc(100% - 40px)}.link-row2 .lw{flex:1 1 0}}
+.link-row2 .lu{display:block;width:100%;margin-top:4px;box-sizing:border-box}
+.link-row2 .lw-u{margin:2px 0 0 28px;word-break:break-all}
