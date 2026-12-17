@@ -2502,7 +2502,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.go('bank'); click(tw, '#bseg [data-v="orders"]'); await tick(80);
     ok(d.querySelector('#p-bank').textContent.includes('시험 노래 - 시험 가수'), '선생님 구매 신청에 신청곡');
     d.querySelector('#p-bank [data-ok="' + sidX + '|' + dj[0] + '"]').click(); await tick(200);
-    ok(d.querySelector('#p-bank .song-list') && d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]'), '승인하면 🎵 신청곡 목록 + 유튜브 찾기·틀었어요');
+    ok(d.querySelector('#p-bank .song-list') && d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]'), '승인하면 🎵 신청곡 목록 + 틀었어요');
     d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]').click(); await tick(150);
     ok(db.data.bank.orders[sidX][dj[0]].played === true, '✓ 틀었어요 기록');
     { const sg = d.querySelector('#p-bank #odSongs'), dn = d.querySelector('#p-bank #odDone');
@@ -2510,6 +2510,21 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(dn && !dn.open && /처리한 내역 \d+건/.test(dn.querySelector('summary').textContent) && dn.querySelectorAll('.od-row').length === Object.values(db.data.bank.orders).reduce((n, os) => n + Object.values(os).filter((o) => o.state !== 'wait').length, 0), '처리한 내역은 접어 두고 펼치면 전부');
       dn.open = true; await tw.T.FB.update('', { 'bank/goal/now': (db.data.bank.goal && db.data.bank.goal.now) || 0, 'meta/zz': 1 }); await tick(120);
       ok(d.querySelector('#p-bank #odDone').open, '펼쳐 둔 내역은 다시 그려도 그대로'); await tw.T.FB.update('', { 'meta/zz': null }); }
+    // 🎵 한꺼번에 승인 · 🎧 유튜브 뮤직으로 열면 목록에서 빠짐 (2026-12-17)
+    { const pr = db.data.bank.shop.dj.price, mkO = (id, song, at) => ({ item: 'dj', name: db.data.bank.shop.dj.name, price: pr, at, state: 'wait', pk: 'x', song });
+      await tw.T.FB.update('', { ['bank/ledger/' + sidX + '/zzdj']: { app: 'teacher', amt: pr * 3, why: '시험', at: db.now, day: '2026-01-01', dn: 1 }, ['bank/orders/' + sidX + '/zdA']: mkO('zdA', '둘째 노래', db.now + 2), ['bank/orders/' + sidX + '/zdB']: mkO('zdB', '첫째 노래', db.now + 1) }); await tick(120);
+      const all = d.querySelector('#p-bank #djAll');
+      ok(all && /2곡 모두 승인/.test(all.textContent), '대기 중 신청곡이 둘 이상이면 [모두 승인]');
+      all.click(); await tick(500);
+      const O = db.data.bank.orders[sidX];
+      ok(O.zdA.state === 'ok' && O.zdB.state === 'ok', '신청곡 한꺼번에 승인');
+      const lis = Array.from(d.querySelectorAll('#p-bank .card > .song-list li'));
+      ok(lis.length === 2 && lis[0].textContent.includes('첫째 노래') && lis[1].textContent.includes('둘째 노래'), '신청곡 목록에 신청한 차례대로');
+      const ym = d.querySelector('#p-bank [data-ym="' + sidX + '|zdB"]');
+      ok(ym && ym.href.indexOf('https://music.youtube.com/search?q=') === 0 && ym.href.includes(encodeURIComponent('첫째 노래')), '🎧 유튜브 뮤직 찾기 링크');
+      ym.dispatchEvent(new tw.Event('click')); await tick(900);
+      ok(db.data.bank.orders[sidX].zdB.played === true && !Array.from(d.querySelectorAll('#p-bank .card > .song-list li')).some((x) => x.textContent.includes('첫째 노래')), '유튜브 뮤직으로 열면 틀었어요 → 목록에서 빠짐(접힌 칸으로)');
+    }
     await tw.T.FB.update('', { ['bank/games/smith/on']: true, ['bank/ledger/' + sidX + '/zbg']: null }); await tick(80);
   }
 

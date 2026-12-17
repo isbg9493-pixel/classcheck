@@ -153,7 +153,8 @@
     done.sort((a, b) => b.at - a.at);
     const perks = B().perks || {};
     const pk = Object.keys(perks).filter((s) => perks[s] && perks[s].seatPick).map((s) => esc(T.name(s)) + '(' + esc(perks[s].seatPick) + ')');
-    el.innerHTML = '<div class="card"><h2>🛒 대기 중인 구매 신청</h2>' +
+    const djW = w.filter((o) => o.song);
+    el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🛒 대기 중인 구매 신청</h2>' + (djW.length > 1 ? '<button class="btn sm primary" id="djAll">🎵 신청곡 ' + djW.length + '곡 모두 승인</button>' : '') + '</div>' +
       (w.length ? '<table class="tbl"><thead><tr><th>신청</th><th>이름</th><th>품목</th><th>가격</th><th>잔액 → 승인 뒤</th><th>재고</th><th></th></tr></thead><tbody>' + w.map((o) => {
         const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = usedNow(o.item);
         const stockTxt = it.stock ? (it.stock - used) + '/' + it.stock : '∞';
@@ -166,15 +167,19 @@
         const songs = done.filter((o) => o.song && o.state === 'ok');
         if (!songs.length) return '';
         const li = (o) => '<li class="' + (o.played ? 'played' : '') + '"><span class="grow"><b>' + esc(o.song) + '</b> <small class="muted">' + esc(T.name(o.sid)) + ' · ' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</small></span>' +
-          '<a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(o.song) + '">🔎 유튜브</a>' +
+          '<a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://music.youtube.com/search?q=' + encodeURIComponent(o.song) + '"' + (o.played ? '' : ' data-ym="' + o.sid + '|' + o.oid + '"') + '>🎧 유튜브 뮤직</a>' +
           (o.played ? '<span class="chip ok">✓ 틀었어요</span>' : '<button class="btn sm primary" data-pl="' + o.sid + '|' + o.oid + '">✓ 틀었어요</button>') + '</li>';
-        const todo = songs.filter((o) => !o.played), played = songs.filter((o) => o.played);
-        return '<div class="card"><h3>🎵 신청곡</h3>' + (todo.length ? '<ul class="song-list">' + todo.map(li).join('') + '</ul>' : '<p class="muted small">틀 곡이 없어요.</p>') +
+        const todo = songs.filter((o) => !o.played).sort((a, b) => a.at - b.at), played = songs.filter((o) => o.played);   // 틀 곡은 신청한 차례대로
+        return '<div class="card"><h3>🎵 신청곡' + (todo.length ? ' <small class="muted">틀 곡 ' + todo.length + '개 · 🎧 를 누르면 유튜브 뮤직에서 열리고 목록에서 빠져요</small>' : '') + '</h3>' + (todo.length ? '<ul class="song-list">' + todo.map(li).join('') + '</ul>' : '<p class="muted small">틀 곡이 없어요.</p>') +
           (played.length ? '<details class="fold" id="odSongs"><summary>✓ 튼 곡 ' + played.length + '개 보기</summary><ul class="song-list">' + played.map(li).join('') + '</ul></details>' : '') + '</div>';
       })() +
       // 📜 처리한 내역 — 접어 두고, 펼치면 전부(예전엔 최근 15건이 늘 보였다)
       (done.length ? '<details class="card fold" id="odDone"><summary>📜 처리한 내역 ' + done.length + '건 보기</summary>' + done.map((o) => '<div class="small od-row">' + (o.state === 'ok' ? '✅' : '↩️') + ' <span class="muted">' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</span> ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + (o.bg ? bgCell(o) : '') + (o.song ? ' · 🎵 ' + esc(o.song) : '') + ' · ' + o.price + ' MKL</div>').join('') + '</details>' : '');
     el.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = () => approve(...x.dataset.ok.split('|'))));
+    // 🎵 신청곡 한꺼번에 승인(2026-12-17): 신청한 차례대로 하나씩(잔액·재고가 모자라면 그 곡에서 묻는다) → 아래 🎵 신청곡 목록에 차례로 들어감
+    if ($('djAll')) $('djAll').onclick = async () => { const list = waiting().filter((o) => o.song).sort((a, b) => a.at - b.at); for (const o of list) await approve(o.sid, o.oid); };
+    // 🎧 유튜브 뮤직으로 열면 '틀었어요'로 — 목록에서 빠져 접힌 '튼 곡'으로(링크가 먼저 열리게 조금 뒤에)
+    el.querySelectorAll('[data-ym]').forEach((x) => x.addEventListener('click', () => { const [sid, oid] = x.dataset.ym.split('|'); setTimeout(() => T.upd('', { ['bank/orders/' + sid + '/' + oid + '/played']: true }).catch(() => {}), 600); }));
     el.querySelectorAll('[data-pl]').forEach((x) => (x.onclick = () => { const [sid, oid] = x.dataset.pl.split('|'); T.upd('', { ['bank/orders/' + sid + '/' + oid + '/played']: true }, '틀었어요 ✓').catch(() => {}); }));
     el.querySelectorAll('[data-no]').forEach((x) => (x.onclick = async () => { const [sid, oid] = x.dataset.no.split('|'); await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {}); }));
   }
