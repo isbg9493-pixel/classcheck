@@ -91,6 +91,12 @@
       '#gal .g-foot .g-h.on{background:#fde4e1;border-color:#e0786c;color:#b5352b}',
       '#gal .g-foot .g-big{margin-left:auto}',
       '#gal .g-foot .new{color:#b5352b}',
+      '#gal .g-card.hid{opacity:.45;border-style:dashed}#gal .g-card.hid .g-tag::after{content:" 🙈 숨김";color:#b5352b;font-size:13px}',
+      '#gal .g-ed{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border:2px dashed #c9d2c8;border-radius:10px;background:#fff}',
+      '#gal .g-ed b{width:100%;font-size:14px}',
+      '#gal .g-ed button,#gal .g-ed label{font:inherit;font-size:14px;font-weight:700;border:2px solid #c9d2c8;background:#fff;border-radius:999px;padding:5px 11px;cursor:pointer;box-shadow:0 2px 0 #c9d2c8}',
+      '#gal .g-ed .dng{border-color:#e0786c;color:#b5352b}',
+      '#gal .g-im{position:relative}#gal .g-im .g-ix{position:absolute;top:8px;right:8px;font:inherit;font-weight:700;background:#b5352b;color:#fff;border:0;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 3px 0 #6e1d16}',
       '#gal .g-pop{position:fixed;inset:0;z-index:1450;background:rgba(29,42,54,.7);display:flex;align-items:center;justify-content:center;padding:12px}',
       '#gal .g-box{background:#fffef9;border-radius:12px;width:min(980px,100%);max-height:calc(100dvh - 24px);overflow:auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:0}',
       '#gal .g-box .g-imgs{background:#f4f5f1;padding:10px;display:flex;flex-direction:column;gap:8px}',
@@ -117,7 +123,7 @@
     addCss();
     const old = document.getElementById('gal'); if (old && old._close) old._close();
     const FB = o.FB, bid = o.bid, T = o.role === 't';
-    const S = { thumbs: {}, pos: {}, hearts: {}, cmts: {}, scale: 1, fitDone: false, denied: false, busy: {} };
+    const S = { thumbs: {}, pos: {}, hearts: {}, cmts: {}, hide: {}, scale: 1, fitDone: false, denied: false, busy: {} };
     const el = document.createElement('div'); el.id = 'gal'; el.className = T ? 't' : 's';
     el.innerHTML = '<div class="g-top"><h2>🖼️ ' + esc(o.title || '') + ' 작품 전시판<small id="gCnt"></small></h2>' +
       (T ? '<button type="button" class="g-pub" id="gPub"></button><button type="button" id="gReset">🔀 번호순으로 다시 깔기</button>' : '') +
@@ -133,7 +139,7 @@
     const listen = (p, cb) => { const off = FB.on(p, cb, lost); if (typeof off === 'function') offs.push(off); };
 
     const studs = () => { const m = {}; (o.students() || []).forEach((s) => { m[s.sid] = s; }); return m; };
-    const shown = () => { const m = studs(); return Object.keys(S.thumbs).filter((sid) => m[sid] && list(S.thumbs[sid]).length).sort((a, b) => m[a].no - m[b].no); };
+    const shown = () => { const m = studs(); return Object.keys(S.thumbs).filter((sid) => m[sid] && list(S.thumbs[sid]).length && (T || S.hide[sid] !== true)).sort((a, b) => m[a].no - m[b].no); };
     const cols = (n) => (n <= 4 ? Math.max(n, 1) : n <= 9 ? 3 : n <= 16 ? 4 : n <= 25 ? 5 : 6);
     function xyOf(sid, i, n) {
       const p = typeof S.pos[sid] === 'string' ? S.pos[sid].split(',').map(Number) : null;
@@ -166,6 +172,7 @@
       const hb = c.el.querySelector('.g-h'); hb.querySelector('i').textContent = hn; hb.classList.toggle('on', !T && H[o.me] === true);
       if (!T && sid === o.me) { hb.disabled = true; hb.title = '내 작품에는 하트를 못 눌러요'; }
       const C = S.cmts[sid] || {}; c.el.querySelector('.g-c i').textContent = Object.keys(C).length;
+      c.el.classList.toggle('hid', T && S.hide[sid] === true);
     }
     function paint() {
       const ids = shown(), m = studs(), n = ids.length;
@@ -236,7 +243,9 @@
       const p = document.createElement('div'); p.className = 'g-pop';
       p.innerHTML = '<div class="g-box" role="dialog" aria-modal="true"><div class="g-imgs" id="gpImgs"></div><div class="g-side">' +
         '<button type="button" class="g-close">✕ 닫기</button><h3>' + pad2(s.no) + ' ' + esc(s.name) + '의 작품</h3>' +
-        '<div id="gpHeart"></div><ul class="g-cl" id="gpCl"></ul>' +
+        '<div id="gpHeart"></div>' +
+        (T ? '<div class="g-ed"><b>🛠 선생님 고치기</b><label>📷 사진 더하기<input type="file" id="gpAdd" accept="image/*" multiple hidden></label><button type="button" id="gpHide"></button><button type="button" class="dng" id="gpDel">🗑 작품 지우기</button><p class="g-small" style="width:100%">사진의 ✕ 로 한 장씩 뺄 수 있어요. 체크(완료)는 그대로예요.</p></div>' : '') +
+        '<ul class="g-cl" id="gpCl"></ul>' +
         '<div class="g-form"><input id="gpIn" maxlength="100" placeholder="' + (T ? '선생님 댓글' : '따뜻한 말 한마디 (100자까지)') + '" autocomplete="off"><button type="button" id="gpSend">💬 남기기</button></div>' +
         (T ? '' : '<p class="g-small">댓글은 고치거나 지울 수 없어요. 선생님도 모두 볼 수 있어요.</p>') + '</div></div>';
       el.appendChild(p);
@@ -245,14 +254,60 @@
       p.querySelector('.g-close').onclick = close;
       p.onclick = (e) => { if (e.target === p) close(); };
       // 사진: 먼저 작은 사진, 원본이 오면 바꿈
-      const showImgs = (L) => { q('gpImgs').innerHTML = L.length ? L.map((u, i) => '<img alt="' + esc(s.name) + ' 작품 ' + (i + 1) + '" src="' + u + '">').join('') : '<p class="g-small">사진이 없어요.</p>'; };
-      showImgs(list(S.thumbs[sid]));
-      FB.get('proofImg/' + bid + '/' + sid).then((v) => { if (p.isConnected && list(v).length) showImgs(list(v)); }, () => { });
+      // full = 원본을 받았는지 (선생님 ✕ 는 원본을 받은 뒤에만 — 작은 사진으로 원본을 덮지 않게)
+      let full = null;
+      const showImgs = (L, isFull) => {
+        q('gpImgs').innerHTML = L.length ? L.map((u, i) => '<div class="g-im"><img alt="' + esc(s.name) + ' 작품 ' + (i + 1) + '" src="' + u + '">' +
+          (T && isFull ? '<button type="button" class="g-ix" data-ix="' + i + '">✕ 이 사진 빼기</button>' : '') + '</div>').join('') : '<p class="g-small">사진이 없어요.</p>';
+        p.querySelectorAll('[data-ix]').forEach((b) => { b.onclick = () => dropPic(+b.dataset.ix); });
+      };
+      const loadFull = () => FB.get('proofImg/' + bid + '/' + sid).then((v) => { full = list(v); if (p.isConnected && full.length) showImgs(full, true); return full; }, () => null);
+      showImgs(list(S.thumbs[sid])); loadFull();
+      /* 선생님: 사진 빼기·더하기 → 원본·작은 사진·증빙 정보를 한 번에 고친다 (작품 시각 at 도 새로 — 학생 기기의 옛 사진 기억을 비움) */
+      async function savePics(pics, thumbs) {
+        if (!pics.length) return delWork(true);
+        const at = FB.now ? FB.now() : Date.now(), P = {}, TH = { at };
+        pics.forEach((u, i) => { P['p' + (i + 1)] = u; if (thumbs[i]) TH['p' + (i + 1)] = thumbs[i]; });
+        const up = { ['proofImg/' + bid + '/' + sid]: P, ['proofs/' + bid + '/' + sid + '/n']: pics.length, ['proofs/' + bid + '/' + sid + '/img']: true, ['proofs/' + bid + '/' + sid + '/at']: at, ['proofThumb/' + bid + '/' + sid]: TH };
+        try { await FB.update('', up); full = pics; showImgs(pics, true); say('고쳤어요.'); } catch (e) { say('고치지 못했어요: ' + (e.code || e.message || e)); }
+      }
+      async function dropPic(i) {
+        if (!full) return;
+        if (full.length === 1) return delWork();
+        if (root.ask && !(await root.ask(s.name + ' 학생 작품의 ' + (i + 1) + '번째 사진을 뺄까요?', '빼기', true))) return;
+        const th = list(S.thumbs[sid]), pics = full.slice(), thumbs = th.length === full.length ? th.slice() : [];
+        pics.splice(i, 1); if (thumbs.length) thumbs.splice(i, 1);
+        savePics(pics, thumbs.length === pics.length ? thumbs : await Promise.all(pics.map((u) => makeThumb(u, 340, 0.62))));
+      }
+      async function delWork(noAsk) {
+        if (!noAsk && root.ask && !(await root.ask(s.name + ' 학생의 작품(사진·링크·한마디)과 하트·댓글을 모두 지울까요?\n체크(완료)는 그대로예요. 되돌릴 수 없어요.', '지우기', true))) return;
+        try {
+          await FB.update('', { ['proofs/' + bid + '/' + sid]: null, ['proofImg/' + bid + '/' + sid]: null, ['proofThumb/' + bid + '/' + sid]: null, ['gheart/' + bid + '/' + sid]: null, ['gcmt/' + bid + '/' + sid]: null, ['galpos/' + bid + '/' + sid]: null, ['galhide/' + bid + '/' + sid]: null });
+          say('작품을 지웠어요.'); close();
+        } catch (e) { say('지우지 못했어요: ' + (e.code || e.message || e)); }
+      }
+      if (T) {
+        q('gpAdd').onchange = async (e) => {
+          const files = Array.from(e.target.files || []); e.target.value = '';
+          if (!files.length) return;
+          const cur = full || await loadFull() || [], room = 5 - cur.length;
+          if (room <= 0) return say('사진은 5장까지예요. 먼저 ✕ 로 빼 주세요.');
+          const add = [];
+          for (const f of files.slice(0, room)) { try { add.push(root.shrinkImage ? await root.shrinkImage(f) : null); } catch (er) { say(er.message || '사진을 못 읽었어요'); } }
+          const pics = cur.concat(add.filter(Boolean)); if (pics.length === cur.length) return;
+          const th = list(S.thumbs[sid]), thumbs = (th.length === cur.length ? th : await Promise.all(cur.map((u) => makeThumb(u, 340, 0.62)))).concat(await Promise.all(add.filter(Boolean).map((u) => makeThumb(u, 340, 0.62))));
+          savePics(pics, thumbs);
+        };
+        q('gpHide').onclick = () => FB.set('galhide/' + bid + '/' + sid, S.hide[sid] === true ? null : true).then(() => say(S.hide[sid] === true ? '🙈 학생 전시판에서 숨겼어요.' : '👀 다시 보이게 했어요.'), () => say('규칙을 새로 게시해 주세요.'));
+        q('gpDel').onclick = () => delWork();
+      }
       function refresh() {
         const H = S.hearts[sid] || {}, hs = Object.keys(H).filter((k) => H[k] === true);
         q('gpHeart').innerHTML = T ? '<p class="g-who">❤️ ' + hs.length + (hs.length ? ' · ' + hs.map((x) => esc((m[x] || {}).name || x)).join(', ') : '') + '</p>'
           : (sid === o.me ? '<p class="g-who">❤️ ' + hs.length + '명이 응원했어요</p>' : '<button type="button" class="g-h' + (H[o.me] ? ' on' : '') + '" id="gpH" style="font:inherit;font-weight:700;border:2px solid #e0786c;background:' + (H[o.me] ? '#fde4e1' : '#fff') + ';border-radius:999px;padding:6px 14px;cursor:pointer">❤️ ' + (H[o.me] ? '응원했어요' : '👆 응원하기') + ' · ' + hs.length + '</button>');
         if (q('gpH')) q('gpH').onclick = () => heart(sid);
+        if (T) q('gpHide').textContent = S.hide[sid] === true ? '👀 다시 보이기' : '🙈 학생 전시판에서 숨기기';
+        if (!S.thumbs[sid] && !list(full || []).length) { close(); return; }
         const C = S.cmts[sid] || {}, ids = Object.keys(C).sort((a, b) => (C[a].at || 0) - (C[b].at || 0));
         q('gpCl').innerHTML = ids.length ? ids.map((cid) => {
           const c = C[cid] || {}, who = c.s === 't' ? '선생님' : ((m[c.s] || {}).name || '친구');
@@ -299,6 +354,7 @@
     listen('galpos/' + bid, (v) => { S.pos = v || {}; paint(); });
     listen('gheart/' + bid, (v) => { S.hearts = v || {}; paint(); });
     listen('gcmt/' + bid, (v) => { S.cmts = v || {}; paint(); });
+    listen('galhide/' + bid, (v) => { S.hide = v || {}; paint(); });
     // 선생님: 새 증빙이 들어와 작은 사진이 아직 없으면 채운다 (학생 기기가 옛 규칙·옛 화면일 때 대비) — 메모리만 보므로 가볍다
     const bfT = T ? setInterval(backfill, 15000) : null;
     const onR = () => { if (S.fitDone && !S.userZoom) fit(); };

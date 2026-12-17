@@ -269,7 +269,7 @@
         if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
         await T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null, ['skip/' + b.bid]: null }, '지웠어요.');
         // 🖼️ 전시판 기록은 따로 (규칙이 옛것이면 조용히 넘어감 — 보드 지우기는 막지 않게)
-        T.FB.update('', { ['proofThumb/' + b.bid]: null, ['galpos/' + b.bid]: null, ['gheart/' + b.bid]: null, ['gcmt/' + b.bid]: null }).catch(() => {});
+        T.FB.update('', { ['proofThumb/' + b.bid]: null, ['galpos/' + b.bid]: null, ['galhide/' + b.bid]: null, ['gheart/' + b.bid]: null, ['gcmt/' + b.bid]: null }).catch(() => {});
       };
       el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
       // 학생 칸 누르기

@@ -224,14 +224,14 @@ function makeDB() {
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261217g');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261217h');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
     if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match', 'ncmt'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'pfile' && k.length >= 2) return true;
-    if (k[0] === 'galpos') return true;
+    if (k[0] === 'galpos' || k[0] === 'galhide') return true;
     if (['proofThumb', 'gheart', 'gcmt', 'proofImg'].indexOf(k[0]) >= 0 && k.length >= 2 && getAt('boards/' + k[1] + '/gal') === true) { const b = getAt('bind/' + uid) || {}; if (b.s && b.p === getAt('pins/' + b.s)) return true; }
     if (k[0] === 'portal' && ['matchw', 'chatIdx'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if ((k[0] === 'portal' && k[1] === 'chat' && k[2]) || (k[0] === 'chatmsg' && k[1])) { const b = getAt('bind/' + uid) || {}, rid = k[0] === 'chatmsg' ? k[1] : k[2]; if (b.s && b.p === getAt('pins/' + b.s) && (getAt('portal/chat/' + rid + '/m') || {})[b.s] === true) return true; }
@@ -2856,6 +2856,49 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.openBoard('galB'); await tick(80);
     click(tw, '#p-boards #del'); await confirmAsk(tw); await tick(120);
     ok(!db.data.boards.galB && !(db.data.proofThumb || {}).galB && !(db.data.gheart || {}).galB && !(db.data.gcmt || {}).galB && !(db.data.galpos || {}).galB, '보드를 지우면 작은 사진·하트·댓글·자리도 함께 지움');
+  }
+
+  console.log('㊷ 🛠 전시판 고치기(선생님) · 학생 증빙 지우기');
+  {
+    const st = tw.T.students(), X = st[0], Y = st[1], den = (pr) => pr.then(() => false, () => true);
+    const A = 'data:image/jpeg;base64,' + 'A'.repeat(300), B = 'data:image/jpeg;base64,' + 'B'.repeat(300), C = 'data:image/jpeg;base64,' + 'C'.repeat(300);
+    await tw.T.FB.update('', { 'boards/galE': { title: '전시 고치기', kind: 'hw', proof: 'req', date: tw.todayStr(), order: -6, created: 1, gal: true },
+      ['pins/' + X.sid]: '2468', ['pinset/' + X.sid]: true, 'bind/stuEa': { s: X.sid, p: '2468' }, ['pins/' + Y.sid]: '1357', ['pinset/' + Y.sid]: true, 'bind/stuEb': { s: Y.sid, p: '1357' },
+      ['proofs/galE/' + X.sid]: { at: 5, img: true, n: 3 }, ['proofImg/galE/' + X.sid]: { p1: A, p2: B, p3: C }, ['proofThumb/galE/' + X.sid]: { at: 5, p1: A, p2: B, p3: C },
+      ['proofs/galE/' + Y.sid]: { at: 6, img: true, n: 1 }, ['proofImg/galE/' + Y.sid]: { p1: A }, ['proofThumb/galE/' + Y.sid]: { at: 6, p1: A }, ['checks/galE/' + Y.sid]: { d: true, at: 6, by: 's' } });
+    tw.T.openGallery('galE'); await tick(150);
+    const card = (sid) => tw.document.querySelector('#gal .g-card[data-s="' + sid + '"]');
+    card(X.sid).querySelector('.g-big').click(); await tick(120);
+    ok(tw.document.querySelectorAll('#gal [data-ix]').length === 3 && tw.document.getElementById('gpDel') && tw.document.getElementById('gpHide'), '선생님 크게 보기: 사진마다 ✕ · 숨기기 · 작품 지우기');
+    tw.document.querySelector('#gal [data-ix="1"]').click(); await confirmAsk(tw); await tick(120);
+    const pi = db.data.proofImg.galE[X.sid], th = db.data.proofThumb.galE[X.sid];
+    ok(pi.p1 === A && pi.p2 === C && !pi.p3 && db.data.proofs.galE[X.sid].n === 2 && th.p2 === C && !th.p3 && th.at === db.data.proofs.galE[X.sid].at, '✕ 로 가운데 사진 빼기 → 원본·작은 사진·사진 수가 함께 바뀜');
+    ok(card(X.sid).querySelectorAll('img').length === 2, '카드도 바로 바뀜');
+    tw.document.getElementById('gpHide').click(); await tick(80);
+    ok(db.data.galhide.galE[X.sid] === true && card(X.sid).classList.contains('hid'), '🙈 숨기기 → 선생님 카드는 흐리게 남음');
+    const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/gallery.js', 'js/student.js'], db.client('stuEb')); await tick(250);
+    click(sw, '.tab[data-t="galE"]'); await tick(100); sw.document.getElementById('galBtn').click(); await tick(150);
+    ok(!sw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"]') && sw.document.querySelector('#gal .g-card[data-s="' + Y.sid + '"]'), '학생 전시판에는 숨긴 작품이 안 보임');
+    ok(await den(db.client('stuEb').set('galhide/galE/' + Y.sid, true)), '학생은 숨기기 못 함');
+    tw.document.getElementById('gpHide').click(); await tick(100);
+    ok(!((db.data.galhide || {}).galE || {})[X.sid] && sw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"]'), '👀 다시 보이기 → 학생 전시판에 다시 나타남');
+    await tw.T.FB.set('gheart/galE/' + X.sid + '/' + Y.sid, true); await tw.T.FB.set('gcmt/galE/' + X.sid + '/cx1234', { s: Y.sid, t: '좋아요', at: 1 });
+    tw.document.getElementById('gpDel').click(); await confirmAsk(tw); await tick(120);
+    ok(!((db.data.proofs || {}).galE || {})[X.sid] && !((db.data.proofImg || {}).galE || {})[X.sid] && !((db.data.proofThumb || {}).galE || {})[X.sid] && !((db.data.gheart || {}).galE || {})[X.sid] && !((db.data.gcmt || {}).galE || {})[X.sid] && !card(X.sid) && !tw.document.querySelector('#gal .g-pop'), '🗑 작품 지우기 → 증빙·사진·하트·댓글 함께 지우고 카드·창 사라짐');
+    tw.document.getElementById('gX').click(); sw.document.getElementById('gX').click(); await tick(40);
+    // 학생: 잘못 올린 사진 → ✕ 로 다 빼고 저장 = 지우기 (사진 필수 보드면 체크도 풀림)
+    click(sw, '.tab[data-t="galE"]'); await tick(100);
+    sw.document.getElementById('pfBtn').click(); await tick(120);
+    ok(sw.document.getElementById('pfDel'), '학생 증빙 고치기 창에 🗑 증빙 지우기 단추');
+    sw.document.querySelectorAll('.pf-x').forEach((x) => x.click()); await tick(40);
+    sw.document.getElementById('pfOk').click(); await confirmAsk(sw); await tick(150);
+    ok(!((db.data.proofs || {}).galE || {})[Y.sid] && !((db.data.proofImg || {}).galE || {})[Y.sid] && !((db.data.proofThumb || {}).galE || {})[Y.sid] && ((db.data.checks.galE || {})[Y.sid] || {}).d === false, '사진을 다 빼고 저장 → 증빙 지워지고(작은 사진도) 사진 필수 보드 체크는 풀림');
+    ok(!sw.document.querySelector('.modal-bg') && /올리기/.test(sw.document.getElementById('pfBtn').textContent), '창이 닫히고 다시 올리기 단추');
+    await tw.T.FB.update('', { ['proofs/galE/' + Y.sid]: { at: 9, memo: '메모만' } }); await tick(100);
+    sw.document.getElementById('pfBtn').click(); await tick(80);
+    sw.document.getElementById('pfDel').click(); await confirmAsk(sw); await tick(150);
+    ok(!((db.data.proofs || {}).galE || {})[Y.sid], '[🗑 증빙 지우기] 단추로도 지움');
+    await tw.T.FB.update('', { 'boards/galE': null, 'proofs/galE': null, 'checks/galE': null });
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

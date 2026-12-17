@@ -15,9 +15,9 @@
   'use strict';
   // 이 화면 안에서 먼저 찾는 $ (2026-12-12): 같은 id(add·cp·csv·pw…)가 다른 메뉴 화면에도 있어서, 문서 전체에서 찾으면 먼저 그려진 남의 단추에 동작이 붙었다(상점 [＋ 품목 추가]가 안 눌림)
   const $ = (id) => { const pg = document.getElementById('p-settings'); return (pg && pg.querySelector('[id="' + id + '"]')) || document.getElementById(id); };
-  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'tsrc', 'chatmsg', 'pfile', 'maniImg', 'proofThumb', 'galpos', 'gheart', 'gcmt'];
+  const KEYS = ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'proofImg', 'months', 'pub', 'bonus', 'seats', 'bank', 'archive', 'quizKey', 'quizTry', 'quizOk', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'tsrc', 'chatmsg', 'pfile', 'maniImg', 'proofThumb', 'galpos', 'galhide', 'gheart', 'gcmt'];
   // 새 학년 초기화 때 체크 종류·MKL 상점/앱 상한·시즌 보관함·📚 지난 점수 기록은 남긴다 (MKL 장부는 아래에서 따로 비운다)
-  const SIDE = ['chatmsg', 'pfile', 'maniImg', 'proofThumb', 'galpos', 'gheart', 'gcmt'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다 (🎁 마니또 사진 maniImg: 규칙을 새로 게시하기 전에는 막혀 있어서 함께 넣으면 전체가 실패)
+  const SIDE = ['chatmsg', 'pfile', 'maniImg', 'proofThumb', 'galpos', 'galhide', 'gheart', 'gcmt'];   // 크고, 예전 규칙에서는 통째로 못 쓰는 것 — 초기화·불러오기에서 따로 다룬다 (🎁 마니또 사진 maniImg: 규칙을 새로 게시하기 전에는 막혀 있어서 함께 넣으면 전체가 실패)
   const RESET = KEYS.filter((k) => ['types', 'bank', 'archive', 'scoreArc', 'portal', 'tasks', 'tsrc'].indexOf(k) < 0);   // 🗂️ 내 업무는 선생님 것이라 새 학년에도 남김
   // 🏫 학급 포털: 학생 글·기록(칭찬·건의·투표·역할 기록·고정 배정·일정·하루 시간표)만 비우고 학교(급식)·역할 목록·요일 시간표는 남긴다
   const PORTAL_RESET = ['wgoal', 'praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'nread', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
@@ -244,7 +244,7 @@
     const up = {}; RESET.filter((k) => SIDE.indexOf(k) < 0).forEach((k) => { up[k] = null; }); BANK_RESET.forEach((k) => { up['bank/' + k] = null; }); PORTAL_RESET.forEach((k) => { up['portal/' + k] = null; });
     await T.upd('', up, '초기화했어요. 새 명단을 올려 주세요.');
     await T.FB.set('maniImg', null).catch(() => {});   // 🎁 마니또 사진 (옛 규칙이면 조용히 넘어감)
-    for (const k of ['proofThumb', 'galpos', 'gheart', 'gcmt']) await T.FB.set(k, null).catch(() => {});   // 🖼️ 작품 전시판 (옛 규칙이면 조용히)
+    for (const k of ['proofThumb', 'galpos', 'galhide', 'gheart', 'gcmt']) await T.FB.set(k, null).catch(() => {});   // 🖼️ 작품 전시판 (옛 규칙이면 조용히)
     // 학생 기기 로그인(bind)도 지운다
     await T.FB.set('bind', null).catch(() => {});
   }

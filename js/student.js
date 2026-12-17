@@ -586,7 +586,7 @@
       '<div id="pfPrev" class="pf-prev pf-many"></div>' +
       '<label class="field"><span>🔗 링크 (영상·작품 주소)</span><input id="pfUrl" inputmode="url" placeholder="https://" value="' + esc(pf.url || '') + '"></label>' +
       '<label class="field"><span>✏️ 한마디 (선택)</span><input id="pfMemo" maxlength="100" value="' + esc(pf.memo || '') + '"></label>' +
-      '<div class="row end"><button class="btn ghost" id="pfNo">취소</button><button class="btn primary" id="pfOk">' + (andCheck ? '내고 체크하기' : '저장') + '</button></div></div>';
+      '<div class="row end">' + (S.proof[b.bid] && !andCheck ? '<button class="btn ghost pf-delall" id="pfDel">🗑 증빙 지우기</button>' : '') + '<button class="btn ghost" id="pfNo">취소</button><button class="btn primary" id="pfOk">' + (andCheck ? '내고 체크하기' : '저장') + '</button></div></div>';
     document.body.appendChild(d);
     const close = () => { d.remove(); renderAll(); };
     const draw = (msg) => {
@@ -605,6 +605,7 @@
     }
     draw();
     d.querySelector('#pfNo').onclick = close;
+    if (d.querySelector('#pfDel')) d.querySelector('#pfDel').onclick = () => delProof();
     d.querySelector('#pfFile').onchange = async (e) => {
       const files = Array.from(e.target.files || []); e.target.value = '';
       if (!files.length) return;
@@ -617,12 +618,31 @@
       }
       draw();
     };
+    /** 내 증빙 지우기 — 사진 필수 보드에서 내가 한 체크는 함께 푼다(선생님이 확인한 체크는 그대로) */
+    async function delProof(asked) {
+      if (!asked && !(await ask('올린 증빙을 모두 지울까요?', '지우기', true))) return;
+      const c = S.mine[b.bid] || {}, undo = b.proof === 'req' && c.d === true && c.t !== true && !b.daily;
+      const up = { ['proofs/' + b.bid + '/' + S.sid]: null, ['proofImg/' + b.bid + '/' + S.sid]: null };
+      if (undo) up[chkPath(b)] = { d: false, at: FB.now(), by: 's' };
+      try {
+        await FB.update('', up);
+        S.proof[b.bid] = null; S.proofImg[b.bid] = null;
+        if (undo) { S.mine[b.bid] = up[chkPath(b)]; revokeBoard(b); }
+        FB.set('proofThumb/' + b.bid + '/' + S.sid, null).catch(() => {});
+        SFX.undo(); toast(undo ? '증빙을 지우고 체크를 풀었어요. 다시 올려 주세요.' : '증빙을 지웠어요.'); close();
+      } catch (er) { toast('지우지 못했어요. 마감됐으면 선생님께 말씀드려요.'); }
+    }
     d.querySelector('#pfOk').onclick = async () => {
       if (loading) return toast('올린 사진을 불러오는 중이에요. 잠깐만요!');
       const url = normUrl(d.querySelector('#pfUrl').value), memo = d.querySelector('#pfMemo').value.trim().slice(0, 100);
       const hasImg = imgs.length > 0;
-      if (b.proof === 'req' && !hasImg && !url) return toast('사진이나 링크를 넣어 주세요.');
-      if (!hasImg && !url && !memo) return toast('올릴 내용이 없어요.');
+      // 🗑 이미 낸 증빙을 다 비우고 저장 = 증빙 지우기 (예전엔 '넣어 주세요'만 떠서 잘못 올린 사진을 못 지웠다)
+      if (!hasImg && !url && !memo) return S.proof[b.bid] ? delProof() : toast('올릴 내용이 없어요.');
+      if (b.proof === 'req' && !hasImg && !url) {
+        if (!S.proof[b.bid]) return toast('사진이나 링크를 넣어 주세요.');
+        if (!(await ask('이 보드는 사진이나 링크가 꼭 필요해요.\n사진·링크를 모두 빼면 증빙을 지우고 체크도 풀려요. 지울까요?', '지우기', true))) return;
+        return delProof(true);
+      }
       const meta = { at: FB.now() }; if (hasImg) { meta.img = true; meta.n = imgs.length; } if (url) meta.url = url; if (memo) meta.memo = memo;
       const pics = {}; imgs.forEach((u, i) => { pics['p' + (i + 1)] = u; });
       const up = { ['proofs/' + b.bid + '/' + S.sid]: meta, ['proofImg/' + b.bid + '/' + S.sid]: hasImg ? pics : null };

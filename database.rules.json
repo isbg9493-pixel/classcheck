@@ -200,6 +200,15 @@
         }
       }
     },
+    "galhide": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$sid": {
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
     "gheart": {
       ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
       ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
@@ -771,7 +780,7 @@
     },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261217g'",
+        ".read": "$v === 'r20261217h'",
         ".write": false
       }
     }
