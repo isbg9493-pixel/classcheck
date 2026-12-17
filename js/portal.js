@@ -364,7 +364,27 @@
   /** 선생님이 고친 미션 글(한 줄에 하나) → 목록. 비면 기본 목록 */
   const maniMissions = (txt) => { const l = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60); return l.length ? l : MANI_MISSIONS; };
 
-  const api = { MANI_MISSIONS, maniBanSet, makeMani, maniPairs, maniChain, maniGiverOf, maniDrop, maniMission, maniMissions, noticeOrder, cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
+  /* ⏰ 예약 게시(2026-12-17, 게시판 글·학급 투표 공용 — 체크보드 보드의 예약 게시와 같은 뜻): pubAt(ms) 전에는 학생 화면에 없다.
+     live(x, now) = 지금 학생에게 보이는가 · waitLabel = '⏰ 12/18 08:30 게시 예정' · schHtml/schRead = 편집 창의 예약 칸 */
+  const pad = (n) => String(n).padStart(2, '0');
+  const live = (x, now) => !(x && x.pubAt && x.pubAt > (now || Date.now()));
+  const localDT = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const waitLabel = (t) => { const d = new Date(t); return '⏰ ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 게시 예정'; };
+  function schHtml(pubAt, now) {
+    const on = !!(pubAt && pubAt > (now || Date.now()));
+    return '<div class="field sch-box"><label class="chk"><input type="checkbox" class="schOn"' + (on ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
+      '<div class="sch-when"' + (on ? '' : ' hidden') + '><input type="datetime-local" class="schAt" value="' + (on ? localDT(pubAt) : '') + '"> <span class="small muted">이 시각부터 학생에게 보여요</span></div></div>';
+  }
+  function schBind(m) { const c = m.querySelector('.schOn'), w = m.querySelector('.sch-when'); if (c && w) c.onchange = () => { w.hidden = !c.checked; }; }
+  /** → {at: 0(바로) | ms} 또는 {err: 안내 글} */
+  function schRead(m, now) {
+    const c = m.querySelector('.schOn'); if (!c || !c.checked) return { at: 0 };
+    const v = m.querySelector('.schAt').value; if (!v) return { err: '예약할 날짜와 시각을 골라 주세요.' };
+    const t = new Date(v).getTime(); if (!t) return { err: '예약 시각을 다시 골라 주세요.' };
+    if (t <= (now || Date.now()) + 30000) return { err: '예약 시각이 이미 지났어요. 뒤의 시각을 고르거나 예약을 꺼 주세요.' };
+    return { at: t };
+  }
+  const api = { live, waitLabel, schHtml, schBind, schRead, MANI_MISSIONS, maniBanSet, makeMani, maniPairs, maniChain, maniGiverOf, maniDrop, maniMission, maniMissions, noticeOrder, cmtTree, dueOf, ymd, toDate, addDays, mondayOf, dayLabel, shortDay, splitTT, ttOf, subList, subOf, subjectsOf, SUB_KIND, jobList, jobOf, jobTable, dday, eventList, monthWeeks, calHtml, monthTitle, addMonth: addMonthP, parseDate, parseEvents, guessIcon, evKey, cleanMeal, tally, newId, WD, MATCH_WORDS, makeMatch, fileSize, FILE_MAX, FILE_N, chatTime, cleanUrl, saveData, linkify };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.PORTAL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -480,7 +480,7 @@
       (all.length ? all.map((v) => {
         const c = castOf(v.vid), res = v.open ? PORTAL.tally(v.opts, c) : (v.res || {});
         const not = st.filter((s) => !c[s.sid]);
-        return '<div class="vote-card' + (v.open ? ' open' : '') + '"><div class="row between"><b>' + esc(v.title) + '</b><span class="chip ' + (v.open ? 'ok">진행 중' : '">끝남') + '</span></div>' + (v.memo ? '<p class="small muted">' + esc(v.memo) + '</p>' : '') + bars(v, res) +
+        return '<div class="vote-card' + (v.open ? ' open' : '') + '"><div class="row between"><b>' + esc(v.title) + '</b><span class="chip ' + (!PORTAL.live(v) && v.open ? 'warn">' + PORTAL.waitLabel(v.pubAt) : v.open ? 'ok">진행 중' : '">끝남') + '</span></div>' + (v.memo ? '<p class="small muted">' + esc(v.memo) + '</p>' : '') + bars(v, res) +
           (v.open ? '<p class="small muted">' + (st.length - not.length) + '/' + st.length + '명 투표' + (not.length && not.length <= 12 ? ' · 아직: ' + not.map((s) => esc(s.name)).join(', ') : '') + '</p>' : '') +
           '<div class="row end">' + (v.open ? '<button class="btn sm ok" data-vc="' + v.vid + '">📣 마감하고 결과 발표</button>' : '<button class="btn sm" data-vo="' + v.vid + '">다시 열기</button>') + '<button class="btn sm ghost" data-vx="' + v.vid + '">🗑</button></div></div>';
       }).join('') : '<p class="muted small">학급 회의에서 정할 일을 투표로 물어봐요. 진행 중에는 학생에게 결과가 보이지 않고, 마감하면 결과가 발표돼요. 누가 무엇을 골랐는지는 이 화면에도 나오지 않아요.</p>');
@@ -497,13 +497,17 @@
     const m = T.modal('<h3>🗳️ 투표 만들기</h3><label class="field"><span>물어볼 것</span><input id="vT" maxlength="40" style="width:100%" value="' + esc(title || '') + '" placeholder="예) 학급 놀이 시간에 할 놀이"></label>' +
       '<label class="field"><span>설명 (선택)</span><input id="vM" maxlength="80" style="width:100%"></label>' +
       '<label class="field"><span>보기 (한 줄에 하나, 2~6개)</span><textarea id="vO" rows="5" style="width:100%" placeholder="피구\n보드게임\n영화 보기"></textarea></label>' +
+      PORTAL.schHtml(0) +
       '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="vS">열기</button></div>');
+    PORTAL.schBind(m);
     m.querySelector('#vS').onclick = () => {
+      const sch = PORTAL.schRead(m); if (sch.err) { toast(sch.err); return; }
       const t = m.querySelector('#vT').value.trim(), opts = [...new Set(m.querySelector('#vO').value.split('\n').map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 6);
       if (!t || opts.length < 2) { toast('물어볼 것과 보기 두 개 이상을 넣어 주세요.'); return; }
       const v = { title: t, opts: {}, open: true, at: T.FB.now() }; opts.forEach((o, i) => (v.opts['o' + (i + 1)] = o));
       const memo = m.querySelector('#vM').value.trim(); if (memo) v.memo = memo;
-      up({ ['portal/votes/' + PORTAL.newId()]: v }, '🗳️ 투표를 열었어요.').then(() => m.close(), () => {});
+      if (sch.at) { v.pubAt = sch.at; v.at = sch.at; }   // ⏰ 예약: 그 시각부터 학생에게 보이고 투표할 수 있다
+      up({ ['portal/votes/' + PORTAL.newId()]: v }, sch.at ? PORTAL.waitLabel(sch.at).replace('게시 예정', '에 투표가 열려요') : '🗳️ 투표를 열었어요.').then(() => m.close(), () => {});
     };
   }
 })();

@@ -1960,6 +1960,46 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(tw.PORTAL.noticeOrder(NT()).pins[0].id === p3, '새로 고정한 공지는 맨 위');
       q('#pinReset').click(); await tick(120);
       ok(NT()[p1].pord == null && NT()[p2].pord == null && tw.PORTAL.noticeOrder(NT()).pins.map((x) => x.id).join() === [p3, p2, p1].join(), '↺ 최신순으로');
+      // --- ⏰ 예약 게시 (2026-12-17): 게시판 글·투표 — 시각 전에는 학생 화면에 없고, 시각이 되면 나타남 ---
+      {
+        const dt = (t) => { const d = new tw.Date(t), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+        tw.T.portalOpen('notice'); await tick(60);
+        q('#nAdd').click(); await tick(40);
+        const M = () => td.querySelector('.modal-bg');
+        M().querySelector('#nT').value = '예약한 글'; M().querySelector('.schOn').checked = true; M().querySelector('.schOn').onchange();
+        ok(!M().querySelector('.sch-when').hidden, '글쓰기 창: ⏰ 예약 게시를 켜면 시각 칸');
+        M().querySelector('#nS').click(); await tick(120);
+        ok(!!M() && !Object.values(NT()).some((x) => x.title === '예약한 글'), '시각을 안 고르면 저장 안 됨');
+        M().querySelector('.schAt').value = dt(tw.Date.now() - 3600000); M().querySelector('#nS').click(); await tick(120);
+        ok(!Object.values(NT()).some((x) => x.title === '예약한 글'), '지난 시각은 거절');
+        M().querySelector('.schAt').value = dt(tw.Date.now() + 2 * 3600000); M().querySelector('#nS').click(); await tick(250);
+        const sid9 = Object.keys(NT()).find((k) => NT()[k].title === '예약한 글');
+        ok(sid9 && NT()[sid9].pubAt > tw.Date.now() && NT()[sid9].at === NT()[sid9].pubAt, '예약 글 저장(pubAt, 글 시각 = 게시 시각)');
+        ok(/게시 예정/.test(q('.post-list.rows').textContent) && !!q('.post-list.rows li.wait'), '선생님 목록에 ⏰ 게시 예정');
+        await sSec(pb, 'notice');
+        ok(pb.document.querySelector('#view').textContent.indexOf('예약한 글') < 0, '학생: 예약 글은 아직 안 보임');
+        click(pb, '.tab[data-t="home"]'); await tick(60);
+        ok(pb.document.querySelector('#view').textContent.indexOf('예약한 글') < 0, '학생 🏠 오늘 할 일에도 없음');
+        await tw.T.FB.update('', { ['portal/notice/' + sid9 + '/pubAt']: pb.Date.now() - 1000 }); await tick(120);
+        await sSec(pb, 'notice');
+        ok(pb.document.querySelector('#view').textContent.indexOf('예약한 글') >= 0, '게시 시각이 지나면 학생에게 보임');
+        q('[data-po="' + sid9 + '"]') && q('[data-po="' + sid9 + '"]').click(); await tick(60);
+        q('[data-ne="' + sid9 + '"]').click(); await tick(40);
+        ok(!M().querySelector('.schOn').checked, '게시된 글을 고칠 때 예약 칸은 꺼져 있음'); M().querySelector('[data-close]').click();
+        // 투표
+        tw.T.portalOpen('vote'); await tick(60); q('#vAdd').click(); await tick(40);
+        M().querySelector('#vT').value = '예약 투표'; M().querySelector('#vO').value = '가\n나';
+        M().querySelector('.schOn').checked = true; M().querySelector('.schOn').onchange(); M().querySelector('.schAt').value = dt(tw.Date.now() + 2 * 3600000);
+        M().querySelector('#vS').click(); await tick(200);
+        const V = () => db.data.portal.votes || {}, vid9 = Object.keys(V()).find((k) => V()[k].title === '예약 투표');
+        ok(vid9 && V()[vid9].pubAt > tw.Date.now() && /게시 예정/.test(q('.vote-card').textContent), '예약 투표 저장 + 선생님 화면 ⏰');
+        await sSec(pb, 'vote');
+        ok(pb.document.querySelector('#view').textContent.indexOf('예약 투표') < 0, '학생: 예약 투표는 아직 안 보임');
+        await tw.T.FB.update('', { ['portal/votes/' + vid9 + '/pubAt']: pb.Date.now() - 1000 }); await tick(120); await sSec(pb, 'vote');
+        ok(pb.document.querySelector('#view').textContent.indexOf('예약 투표') >= 0, '시각이 지나면 학생에게 투표가 보임');
+        await tw.T.FB.update('', { ['portal/notice/' + sid9]: null, ['portal/votes/' + vid9]: null }); await tick(60);
+        tw.T.portalOpen('notice'); await tick(60);
+      }
       await tw.T.FB.update('', { ['portal/notice/' + g1]: null, ['portal/notice/' + g2]: null, ['portal/notice/' + p1]: null, ['portal/notice/' + p2]: null, ['portal/notice/' + p3]: null, 'portal/nread': null }); await tick(60);
     }
     // ㊳ 🎁 마니또 (2026-12-15): 한 바퀴 원(참여 제외·금지 짝) → 학생에게 '내가 챙길 친구'(자기 것만) → 기록·사진·비밀 쪽지 → 추리 → 세리머니 → 공개(내 마니또가 해 준 일) → MKL → 지우기

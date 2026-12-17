@@ -240,11 +240,11 @@
       '<p class="small muted">선생님이 글을 올리는 게시판이에요. <b>📌 공지로 고정한 글</b>은 학생 화면 맨 위에 펼쳐 두고, 나머지는 제목 목록으로 보여요(누르면 펼침). 학생은 🏫 우리 반 → 📌 게시판에서 읽고 댓글을 달아요(실명). 링크 3개·파일 3개(한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지)를 붙일 수 있어요.</p>' +
       (!pins.length && !rest.length ? '<p class="muted small">아직 글이 없어요.</p>' : '') +
       (pins.length ? '<div class="row between"><h4 class="post-sec">📌 공지 ' + pins.length + '개 <small class="muted">' + (hasOrd ? '· 선생님이 정한 순서' : '· 최신순') + '</small></h4>' + (hasOrd ? '<button class="btn sm ghost" id="pinReset">↺ 최신순으로</button>' : '') + '</div>' +
-        '<ul class="post-list">' + pins.map((p, i) => '<li class="pin"><div class="post-h"><b>📌 ' + esc(p.title) + '</b><small>' + day(p) + '</small></div>' +
+        '<ul class="post-list">' + pins.map((p, i) => '<li class="pin' + (PORTAL.live(p) ? '' : ' wait') + '"><div class="post-h"><b>📌 ' + esc(p.title) + '</b><small>' + (PORTAL.live(p) ? day(p) : '<span class="chip warn">' + PORTAL.waitLabel(p.pubAt) + '</span>') + '</small></div>' +
           tBody(p, pins.length > 1 ? '<span class="pin-ord"><button class="btn sm ghost" data-pm="' + p.id + '/-1"' + (i ? '' : ' disabled') + ' title="위로">▲</button><button class="btn sm ghost" data-pm="' + p.id + '/1"' + (i < pins.length - 1 ? '' : ' disabled') + ' title="아래로">▼</button></span>' : '') + '</li>').join('') + '</ul>' : '') +
       (rest.length ? '<h4 class="post-sec">게시판 ' + rest.length + '개</h4><ul class="post-list rows">' + rest.map((p) => {
         const r = readers(p.id), op = !!tPostOpen[p.id];
-        return '<li class="row-post' + (op ? ' open' : '') + '"><button class="post-h post-tog" data-po="' + p.id + '"><b>' + esc(p.title) + '<span class="pm">' + marks(p) + '</span></b><small>👀 ' + r.yes.length + '/' + r.n + ' · ' + day(p) + ' ' + (op ? '▴' : '▾') + '</small></button>' + (op ? tBody(p) : '') + '</li>';
+        return '<li class="row-post' + (op ? ' open' : '') + (PORTAL.live(p) ? '' : ' wait') + '"><button class="post-h post-tog" data-po="' + p.id + '"><b>' + esc(p.title) + '<span class="pm">' + marks(p) + '</span></b><small>' + (PORTAL.live(p) ? '👀 ' + r.yes.length + '/' + r.n + ' · ' + day(p) : '<span class="chip warn">' + PORTAL.waitLabel(p.pubAt) + '</span>') + ' ' + (op ? '▴' : '▾') + '</small></button>' + (op ? tBody(p) : '') + '</li>';
       }).join('') + '</ul>' : '');
     el.querySelectorAll('[data-po]').forEach((b) => (b.onclick = () => { tPostOpen[b.dataset.po] = !tPostOpen[b.dataset.po]; noticeSec(el); }));
     el.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = () => { rdOpen[b.dataset.rd] = !rdOpen[b.dataset.rd]; noticeSec(el); }));
@@ -299,6 +299,7 @@
       '<div class="field"><span>🔗 링크 (최대 3개)</span>' + [0, 1, 2].map((i) => '<div class="link-row"><input class="nLn" maxlength="14" placeholder="단추 이름" value="' + esc((ln[i] || {}).n || '') + '"><input class="nLu" maxlength="500" placeholder="https://…" value="' + esc((ln[i] || {}).u || '') + '"></div>').join('') + '</div>' +
       '<div class="field"><span>📎 파일 (최대 ' + PORTAL.FILE_N + '개 · 한 개 ' + PORTAL.fileSize(PORTAL.FILE_MAX) + '까지 · 사진은 저절로 줄여요)</span><div id="nFiles" class="att-row"></div><input type="file" id="nF" multiple></div>' +
       '<p class="small muted">큰 파일(영상·긴 PDF)은 구글 드라이브 등에 올리고 링크로 붙여 주세요.</p>' +
+      PORTAL.schHtml(p && p.pubAt) +
       '<label class="chk"><input type="checkbox" id="nPin"' + (p && p.pin ? ' checked' : '') + '> 📌 공지로 고정 (학생 화면 맨 위에 펼쳐 둠)</label>' +
       '<label class="chk"><input type="checkbox" id="nCmt"' + (p && p.cmt === false ? '' : ' checked') + '> 💬 학생 댓글 받기 (실명 · 학생은 자기 댓글을 고치거나 지울 수 없어요)</label>' +
       '<div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="nS">' + (p ? '저장' : '올리기') + '</button></div>', 'wide');
@@ -308,7 +309,7 @@
       m.querySelectorAll('[data-fk]').forEach((b) => (b.onclick = () => { keep.splice(Number(b.dataset.fk), 1); drawF(); }));
       m.querySelectorAll('[data-fa]').forEach((b) => (b.onclick = () => { add.splice(Number(b.dataset.fa), 1); drawF(); }));
     };
-    drawF();
+    drawF(); PORTAL.schBind(m);
     const readData = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(new Error('읽지 못했어요')); fr.readAsDataURL(file); });
     m.querySelector('#nF').onchange = async (e) => {
       for (const f of [...e.target.files]) {
@@ -328,6 +329,7 @@
       const links = {}; let bad = '';
       urls.forEach((u, i) => { if (!u) return; const c = PORTAL.cleanUrl(u); if (!c) { bad = u; return; } links['l' + (Object.keys(links).length + 1)] = { n: names[i].slice(0, 14) || '링크', u: c }; });
       if (bad) { toast('주소를 확인해 주세요: ' + bad.slice(0, 30)); return; }
+      const sch = PORTAL.schRead(m); if (sch.err) { toast(sch.err); return; }
       const id = p ? p.id : PORTAL.newId(), btn = m.querySelector('#nS'); btn.disabled = true; btn.textContent = '올리는 중…';
       // 파일 칸(f1~f3): 남긴 파일은 제 칸 그대로, 새 파일은 빈 칸에. 뺀 파일은 지운다
       const files = {}, o = {}; keep.forEach((f) => (files[f.k] = { n: f.n, size: f.size || 0 }, f.img && (files[f.k].img = true)));
@@ -337,8 +339,10 @@
         (p ? filesOf(p) : []).filter((f) => !files[f.k]).forEach((f) => (o['pfile/' + id + '/' + f.k] = null));
         const v = { title, at: p ? p.at : T.FB.now() }; if (text) v.text = text; if (Object.keys(links).length) v.links = links; if (Object.keys(files).length) v.files = files; if (m.querySelector('#nPin').checked) { v.pin = true; if (p && p.pin && typeof p.pord === 'number') v.pord = p.pord; } if (!m.querySelector('#nCmt').checked) v.cmt = false;
         if (p) v.edAt = T.FB.now();
+        // ⏰ 예약: pubAt 전에는 학생 화면에 없다. 글 시각(at)도 게시 시각으로 → 게시되는 순간 '새 글'로 맨 위에
+        if (sch.at) { v.pubAt = sch.at; v.at = sch.at; } else if (p && p.pubAt && p.pubAt > Date.now()) v.at = T.FB.now();   // 예약을 끄면 지금 올린 글로
         o['portal/notice/' + id] = v;
-        await T.upd('', o, p ? '저장했어요.' : '📌 글을 올렸어요.'); m.close();
+        await T.upd('', o, sch.at ? PORTAL.waitLabel(sch.at).replace('게시 예정', '에 학생에게 보여요') : p ? '저장했어요.' : '📌 글을 올렸어요.'); m.close();
       } catch (err) { btn.disabled = false; btn.textContent = p ? '저장' : '올리기'; toast('올리지 못했어요. 보안 규칙을 새로 게시했는지 확인해 주세요.'); }
     };
   }

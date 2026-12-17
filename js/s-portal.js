@@ -22,7 +22,16 @@
   function start(ctx) {
     C = ctx; P.err = false;
     const S = C.S;
-    const on = (k, p, mine) => S.offs.push(C.FB.on(p, (v) => { P[k] = v || {}; refresh(); },
+    // ⏰ 예약 게시(게시판 글·투표): 게시 시각 전 것은 빼고 담는다 → 이 파일의 다른 곳은 몰라도 된다. 그 시각이 되면 저절로 나타남(기기 시계)
+    const SCH = { notice: 1, votes: 1 }, raw = {};
+    let schT = 0;
+    const sift = () => {
+      const now = Date.now(); let next = 0;
+      Object.keys(raw).forEach((k) => { const o = {}; Object.keys(raw[k]).forEach((id) => { const x = raw[k][id]; if (PORTAL.live(x, now)) o[id] = x; else if (!next || x.pubAt < next) next = x.pubAt; }); P[k] = o; });
+      clearTimeout(schT); if (next) schT = setTimeout(() => { sift(); refresh(); }, Math.min(next - now + 300, 2147000000));
+    };
+    S.offs.push(() => clearTimeout(schT));
+    const on = (k, p, mine) => S.offs.push(C.FB.on(p, (v) => { if (SCH[k]) { raw[k] = v || {}; sift(); } else P[k] = v || {}; refresh(); },
       () => { if (!mine) { P.err = true; refresh(); } }));
     on('tt', 'portal/tt'); on('meal', 'portal/meal'); on('events', 'portal/events'); on('jobs', 'portal/jobs'); on('votes', 'portal/votes');
     // 📌 게시판 · 🤝 짝 매칭(내 낱말만) · 💬 채팅(내 방 목록) — 규칙이 옛것이어도 다른 화면은 그대로(mine=1: 오류 안내 안 띄움)
