@@ -162,14 +162,18 @@
           '<td><button class="btn sm primary" data-ok="' + o.sid + '|' + o.oid + '">승인</button> <button class="btn sm ghost" data-no="' + o.sid + '|' + o.oid + '">반려</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="muted">대기 중인 신청이 없어요.</p>') +
       (pk.length ? '<p class="small">🪑 자리선택 우선권: ' + pk.join(', ') + '</p>' : '') + '</div>' +
-      (function () {   // 🎵 승인한 신청곡 — 틀었으면 [✓ 틀었어요]
-        const songs = done.filter((o) => o.song && o.state === 'ok').slice(0, 15);
+      (function () {   // 🎵 승인한 신청곡 — 아직 안 튼 곡만 보이고, 튼 곡은 접어 둔다(2026-12-17: 쌓여서 보기 싫었음)
+        const songs = done.filter((o) => o.song && o.state === 'ok');
         if (!songs.length) return '';
-        return '<div class="card"><h3>🎵 신청곡</h3><ul class="song-list">' + songs.map((o) => '<li class="' + (o.played ? 'played' : '') + '"><span class="grow"><b>' + esc(o.song) + '</b> <small class="muted">' + esc(T.name(o.sid)) + ' · ' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</small></span>' +
+        const li = (o) => '<li class="' + (o.played ? 'played' : '') + '"><span class="grow"><b>' + esc(o.song) + '</b> <small class="muted">' + esc(T.name(o.sid)) + ' · ' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</small></span>' +
           '<a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(o.song) + '">🔎 유튜브</a>' +
-          (o.played ? '<span class="chip ok">✓ 틀었어요</span>' : '<button class="btn sm primary" data-pl="' + o.sid + '|' + o.oid + '">✓ 틀었어요</button>') + '</li>').join('') + '</ul></div>';
+          (o.played ? '<span class="chip ok">✓ 틀었어요</span>' : '<button class="btn sm primary" data-pl="' + o.sid + '|' + o.oid + '">✓ 틀었어요</button>') + '</li>';
+        const todo = songs.filter((o) => !o.played), played = songs.filter((o) => o.played);
+        return '<div class="card"><h3>🎵 신청곡</h3>' + (todo.length ? '<ul class="song-list">' + todo.map(li).join('') + '</ul>' : '<p class="muted small">틀 곡이 없어요.</p>') +
+          (played.length ? '<details class="fold" id="odSongs"><summary>✓ 튼 곡 ' + played.length + '개 보기</summary><ul class="song-list">' + played.map(li).join('') + '</ul></details>' : '') + '</div>';
       })() +
-      '<div class="card"><h3>최근 처리</h3>' + (done.slice(0, 15).map((o) => '<div class="small">' + (o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + (o.bg ? bgCell(o) : '') + (o.song ? ' · 🎵 ' + esc(o.song) : '') + ' · ' + o.price + ' MKL</div>').join('') || '<p class="muted small">아직 없어요.</p>') + '</div>';
+      // 📜 처리한 내역 — 접어 두고, 펼치면 전부(예전엔 최근 15건이 늘 보였다)
+      (done.length ? '<details class="card fold" id="odDone"><summary>📜 처리한 내역 ' + done.length + '건 보기</summary>' + done.map((o) => '<div class="small od-row">' + (o.state === 'ok' ? '✅' : '↩️') + ' <span class="muted">' + new Date(o.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + '</span> ' + esc(T.name(o.sid)) + ' · ' + esc(o.name) + (o.bg ? bgCell(o) : '') + (o.song ? ' · 🎵 ' + esc(o.song) : '') + ' · ' + o.price + ' MKL</div>').join('') + '</details>' : '');
     el.querySelectorAll('[data-ok]').forEach((x) => (x.onclick = () => approve(...x.dataset.ok.split('|'))));
     el.querySelectorAll('[data-pl]').forEach((x) => (x.onclick = () => { const [sid, oid] = x.dataset.pl.split('|'); T.upd('', { ['bank/orders/' + sid + '/' + oid + '/played']: true }, '틀었어요 ✓').catch(() => {}); }));
     el.querySelectorAll('[data-no]').forEach((x) => (x.onclick = async () => { const [sid, oid] = x.dataset.no.split('|'); await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {}); }));

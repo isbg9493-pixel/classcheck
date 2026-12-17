@@ -2451,6 +2451,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(d.querySelector('#p-bank .song-list') && d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]'), '승인하면 🎵 신청곡 목록 + 유튜브 찾기·틀었어요');
     d.querySelector('#p-bank [data-pl="' + sidX + '|' + dj[0] + '"]').click(); await tick(150);
     ok(db.data.bank.orders[sidX][dj[0]].played === true, '✓ 틀었어요 기록');
+    { const sg = d.querySelector('#p-bank #odSongs'), dn = d.querySelector('#p-bank #odDone');
+      ok(sg && !sg.open && /튼 곡 \d+개/.test(sg.textContent) && !Array.from(d.querySelectorAll('#p-bank .card > .song-list li')).some((x) => x.textContent.includes('시험 노래')), '튼 곡은 접힌 칸으로');
+      ok(dn && !dn.open && /처리한 내역 \d+건/.test(dn.querySelector('summary').textContent) && dn.querySelectorAll('.od-row').length === Object.values(db.data.bank.orders).reduce((n, os) => n + Object.values(os).filter((o) => o.state !== 'wait').length, 0), '처리한 내역은 접어 두고 펼치면 전부');
+      dn.open = true; await tw.T.FB.update('', { 'bank/goal/now': (db.data.bank.goal && db.data.bank.goal.now) || 0, 'meta/zz': 1 }); await tick(120);
+      ok(d.querySelector('#p-bank #odDone').open, '펼쳐 둔 내역은 다시 그려도 그대로'); await tw.T.FB.update('', { 'meta/zz': null }); }
     await tw.T.FB.update('', { ['bank/games/smith/on']: true, ['bank/ledger/' + sidX + '/zbg']: null }); await tick(80);
   }
 
