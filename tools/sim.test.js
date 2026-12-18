@@ -2935,6 +2935,12 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(await den(fb3.set('gcmt/galB/' + X.sid + '/' + cid + '/t', '바꿈')) && await den(fb3.set('gcmt/galB/' + X.sid + '/' + cid, null)), '댓글 고치기·지우기 거절');
     ok(await den(fb3.set('gcmt/galB/' + X.sid + '/zz1234', { s: Z.sid, t: '남인 척', at: Date.now() })) && await den(fb3.set('gcmt/galB/' + X.sid + '/zz1235', { s: Y.sid, t: 'x'.repeat(101), at: Date.now() })) && await den(fb3.set('gcmt/galB/' + X.sid + '/zz1236', { s: Y.sid, t: '가림', at: Date.now(), hid: true })), '남인 척·100자 넘음·가림 표시 댓글 거절');
     // 선생님: 누가 하트 눌렀는지·댓글 가리기
+    // 🍎 선생님 하트(2026-12-18): 카드 하트를 누르면 선생님 이름(t)으로, 학생 화면 카드에 '🍎 선생님 ❤️'
+    tw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"] .g-h').click(); await tick(80);
+    ok(db.data.gheart.galB[X.sid].t === true && tw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"] .g-h').classList.contains('on'), '선생님도 카드 하트를 누를 수 있음(gheart/…/t)');
+    ok(scard(X.sid).classList.contains('t-heart'), '학생 전시판 카드에 🍎 선생님 하트 표시');
+    tw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"] .g-h').click(); await tick(80);
+    ok(!((db.data.gheart.galB || {})[X.sid] || {}).t && !scard(X.sid).classList.contains('t-heart'), '선생님 하트 다시 누르면 취소');
     tw.document.querySelector('#gal .g-card[data-s="' + X.sid + '"] .g-big').click(); await tick(80);
     ok(tw.document.getElementById('gpHeart').textContent.indexOf(Y.name) >= 0, '선생님은 하트 누른 학생 이름을 봄');
     tw.document.querySelector('#gal [data-hide="' + cid + '"]').click(); await tick(100);

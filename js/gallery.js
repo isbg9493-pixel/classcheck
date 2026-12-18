@@ -89,6 +89,7 @@
       '#gal .g-foot button{font:inherit;font-size:15px;font-weight:700;border:2px solid #c9d2c8;background:#fff;border-radius:999px;padding:4px 11px;cursor:pointer;box-shadow:0 2px 0 #c9d2c8;touch-action:manipulation}',
       '#gal .g-foot button:active{transform:translateY(2px);box-shadow:none}',
       '#gal .g-foot .g-h.on{background:#fde4e1;border-color:#e0786c;color:#b5352b}',
+      "#gal .g-card.t-heart::after{content:'🍎 선생님 ❤️';position:absolute;top:6px;right:6px;background:#fff;border:2px solid #e0786c;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;color:#b5352b;box-shadow:0 2px 6px rgba(0,0,0,.12)}",
       '#gal .g-foot .g-big{margin-left:auto}',
       '#gal .g-foot .new{color:#b5352b}',
       '#gal .g-card.hid{opacity:.45;border-style:dashed}#gal .g-card.hid .g-tag::after{content:" 🙈 숨김";color:#b5352b;font-size:13px}',
@@ -124,6 +125,7 @@
     const old = document.getElementById('gal'); if (old && old._close) old._close();
     const FB = o.FB, bid = o.bid, T = o.role === 't';
     const S = { thumbs: {}, pos: {}, hearts: {}, cmts: {}, hide: {}, scale: 1, fitDone: false, denied: false, busy: {} };
+    const ME = T ? 't' : o.me;   // ❤️ 선생님 하트(2026-12-18)는 gheart/{보드}/{주인}/t — 규칙은 원래 선생님 쓰기를 허락
     const el = document.createElement('div'); el.id = 'gal'; el.className = T ? 't' : 's';
     el.innerHTML = '<div class="g-top"><h2>🖼️ ' + esc(o.title || '') + ' 작품 전시판<small id="gCnt"></small></h2>' +
       (T ? '<button type="button" class="g-pub" id="gPub"></button><button type="button" id="gReset">🔀 번호순으로 다시 깔기</button>' : '') +
@@ -169,7 +171,7 @@
         if (L.length > 2) { const m = document.createElement('span'); m.className = 'g-more'; m.textContent = '+' + (L.length - 2); c.el.appendChild(m); }
       }
       const H = S.hearts[sid] || {}, hn = Object.keys(H).filter((k) => H[k] === true).length;
-      const hb = c.el.querySelector('.g-h'); hb.querySelector('i').textContent = hn; hb.classList.toggle('on', !T && H[o.me] === true);
+      const hb = c.el.querySelector('.g-h'); hb.querySelector('i').textContent = hn; hb.classList.toggle('on', H[ME] === true); c.el.classList.toggle('t-heart', H.t === true);
       if (!T && sid === o.me) { hb.disabled = true; hb.title = '내 작품에는 하트를 못 눌러요'; }
       const C = S.cmts[sid] || {}; c.el.querySelector('.g-c i').textContent = Object.keys(C).length;
       c.el.classList.toggle('hid', T && S.hide[sid] === true);
@@ -206,7 +208,7 @@
 
     /* 카드: 하트·댓글·크게 보기, 선생님은 끌어 옮기기 */
     function bindCard(d, sid) {
-      d.querySelector('.g-h').onclick = (e) => { e.stopPropagation(); if (T) return openPop(sid); heart(sid); };
+      d.querySelector('.g-h').onclick = (e) => { e.stopPropagation(); heart(sid); };
       d.querySelector('.g-c').onclick = (e) => { e.stopPropagation(); openPop(sid, true); };
       d.querySelector('.g-big').onclick = (e) => { e.stopPropagation(); openPop(sid); };
       if (!T) { d.onclick = () => openPop(sid); return; }
@@ -231,9 +233,9 @@
       d.addEventListener('pointerup', end); d.addEventListener('pointercancel', () => { st = null; d.classList.remove('drag'); });
     }
     function heart(sid) {
-      if (sid === o.me) return say('내 작품에는 하트를 못 눌러요. 친구 작품을 응원해요!');
-      const on = (S.hearts[sid] || {})[o.me] === true;
-      FB.set('gheart/' + bid + '/' + sid + '/' + o.me, on ? null : true).then(() => { if (!on && root.SFX && root.SFX.pop) root.SFX.pop(); }, () => say('지금은 하트를 누를 수 없어요.'));
+      if (!T && sid === o.me) return say('내 작품에는 하트를 못 눌러요. 친구 작품을 응원해요!');
+      const on = (S.hearts[sid] || {})[ME] === true;
+      FB.set('gheart/' + bid + '/' + sid + '/' + ME, on ? null : true).then(() => { if (!on && root.SFX && root.SFX.pop) root.SFX.pop(); }, () => say('지금은 하트를 누를 수 없어요.'));
     }
 
     /* 크게 보기 + 댓글 */
@@ -303,8 +305,8 @@
       }
       function refresh() {
         const H = S.hearts[sid] || {}, hs = Object.keys(H).filter((k) => H[k] === true);
-        q('gpHeart').innerHTML = T ? '<p class="g-who">❤️ ' + hs.length + (hs.length ? ' · ' + hs.map((x) => esc((m[x] || {}).name || x)).join(', ') : '') + '</p>'
-          : (sid === o.me ? '<p class="g-who">❤️ ' + hs.length + '명이 응원했어요</p>' : '<button type="button" class="g-h' + (H[o.me] ? ' on' : '') + '" id="gpH" style="font:inherit;font-weight:700;border:2px solid #e0786c;background:' + (H[o.me] ? '#fde4e1' : '#fff') + ';border-radius:999px;padding:6px 14px;cursor:pointer">❤️ ' + (H[o.me] ? '응원했어요' : '👆 응원하기') + ' · ' + hs.length + '</button>');
+        q('gpHeart').innerHTML = T ? '<button type="button" class="g-h' + (H.t ? ' on' : '') + '" id="gpH" style="font:inherit;font-weight:700;border:2px solid #e0786c;background:' + (H.t ? '#ffe3df' : '#fff') + ';border-radius:12px;padding:8px 14px;cursor:pointer">' + (H.t ? '❤️ 선생님 하트 취소' : '🤍 선생님 하트 주기') + '</button><p class="g-who">❤️ ' + hs.length + (hs.length ? ' · ' + hs.map((x) => x === 't' ? '🍎 선생님' : esc((m[x] || {}).name || x)).join(', ') : '') + '</p>'
+          : (sid === o.me ? '<p class="g-who">❤️ ' + hs.length + '명이 응원했어요' + (H.t ? ' · 🍎 선생님도!' : '') + '</p>' : '<button type="button" class="g-h' + (H[o.me] ? ' on' : '') + '" id="gpH" style="font:inherit;font-weight:700;border:2px solid #e0786c;background:' + (H[o.me] ? '#fde4e1' : '#fff') + ';border-radius:999px;padding:6px 14px;cursor:pointer">❤️ ' + (H[o.me] ? '응원했어요' : '👆 응원하기') + ' · ' + hs.length + '</button>');
         if (q('gpH')) q('gpH').onclick = () => heart(sid);
         if (T) q('gpHide').textContent = S.hide[sid] === true ? '👀 다시 보이기' : '🙈 학생 전시판에서 숨기기';
         if (!S.thumbs[sid] && !list(full || []).length) { close(); return; }
