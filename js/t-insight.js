@@ -146,6 +146,15 @@
     if (q('wkNext')) q('wkNext').onclick = () => go(7);
   }
   T.insightWeek = weekModal; T.insightCare = careModal;
+  /** 🫶 우리 반 살펴보기 화면(2026-12-18, 🏫 학급 운영 메뉴): 살펴볼 친구·지난주 한눈에 두 줄 — 화면에는 수만, 이름은 눌러야 뜨는 창에(교실 TV 대비) */
+  T.insightSec = (el) => {
+    const h = T.insightHome();
+    el.innerHTML = '<div class="row"><h3 class="grow">🫶 우리 반 살펴보기</h3></div>' +
+      '<p class="muted small">이미 있는 기록을 선생님 기기에서 세어 보여 줘요. 이름과 까닭은 줄을 눌러야 창에 떠요.</p>' +
+      (h || '<p class="muted">아직 모인 기록이 없어요. 체크·출석 기록이 쌓이면 여기에 보여요.</p>');
+    T.insightBind(el);
+  };
+  T.insightCount = () => { try { return T.students().length ? signals().length : 0; } catch (e) { return 0; } };
 
   /* ---------- 📄 학생 한 장 요약 (2026-12-16) ----------
      상담·생활기록부 자료를 볼 때 한 학생의 기록을 한 장에: 출결 · 달마다 체크율 · 알림장 퀴즈 · 감정 출석 · 칭찬 · 1인 1역 · 주간 목표 · MKL(앱마다).

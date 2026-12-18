@@ -68,6 +68,7 @@
         { k: 'tt', i: '🗓️', n: '시간표·급식', sec: 'tt', st: '요일 시간표 · 전담 수업 · 급식' },
         { k: 'jobs', i: '🧹', n: '1인 1역', sec: 'jobs', st: '역할 ' + cnt((p.jobs || {}).list) + '개' },
         { k: 'cal', i: '📅', n: '달력', sec: 'cal', st: '다가오는 일정 ' + evs + '개' },
+        { k: 'ins', i: '🫶', n: '우리 반 살펴보기', sec: 'ins', st: (T.insightCount && T.insightCount()) ? '살펴볼 친구 ' + T.insightCount() + '명 · 지난주 한눈에' : '살펴볼 친구 · 지난주 한눈에' },
         { k: 'seats', i: '🪑', n: '자리 배치', p: 'seats', st: (T.d.seats || {})[T.M] ? '이 달 자리 저장됨' : '이 달 자리를 아직 안 정했어요' }] },
       { g: 'tools', i: '🎲', n: '수업 도구', items: [
         { k: 'pick', i: '🎲', n: '발표자 뽑기 · 짝 매칭', sec: 'pick', st: (p.match && p.match.at) ? '짝 매칭 진행 중' : '출석한 학생 중에서 뽑아요' },

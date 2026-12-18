@@ -331,9 +331,10 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 @media (prefers-reduced-motion:reduce){.mybox.fresh .mybox-body,.mybox.open + .letter-list li,.letter-list li.just{animation:none}}
 
 /* ===== 📱 폰 아래 메뉴 (2026-12-11) — 탭 줄이 옆으로 길어 체크보드 탭이 화면 밖에 있었음 =====
-   폰(560px 이하)에서만: 화면 아래에 큰 메뉴, 위 탭 줄에는 보드만(체크보드를 골랐을 때만 보임). 아이패드·PC 는 예전 그대로 */
+   화면 아래에 큰 메뉴, 위 탭 줄에는 보드만(체크보드를 골랐을 때만 보임).
+   2026-12-18: 아이패드·PC 도 같은 아래 메뉴(떠 있는 독) — 위에 바로가기·탭 두 줄·아랫줄이 겹쳐 혼잡했다 */
 .s-bnav{display:none}
-@media (max-width:560px){
+@media all{
   .s-bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:0;
     padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line)}
   .s-bnav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 1px;border:0;border-radius:12px;background:transparent;color:var(--sub);font-size:11.5px;font-weight:700;white-space:nowrap}
@@ -348,6 +349,16 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   body:has(.s-bnav) #tabs,body:has(.s-bnav) #subtabs{flex-wrap:wrap;overflow:visible;gap:6px;padding-bottom:8px}
   body:has(.s-bnav) #tabs .tab,body:has(.s-bnav) #subtabs .tab{flex:0 1 auto;max-width:100%;min-height:40px;padding:6px 12px;font-size:14.5px}
   body:has(.s-bnav) #tabs .tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* 아이패드·PC: 가운데 떠 있는 독(가로·세로 같음) */
+@media (min-width:561px){
+  .s-bnav{left:50%;right:auto;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(720px,calc(100% - 32px));padding:6px;border:1.5px solid var(--line);border-radius:24px;box-shadow:0 8px 28px rgba(27,31,59,.16);background:rgba(255,255,255,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .s-bnav button{min-height:62px;font-size:13.5px;border-radius:18px;gap:3px}
+  .s-bnav button i{font-size:26px}
+  .s-bnav .cnt{left:calc(50% + 13px);top:3px;font-size:12px}
+  body:has(.s-bnav) #app{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  body:has(.s-bnav) .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+  body:has(.s-bnav) #tabs .tab,body:has(.s-bnav) #subtabs .tab{min-height:46px;padding:8px 16px;font-size:16px}
 }
 
 /* ---------- 📌 게시판 · 💬 채팅 · 🤝 짝 매칭 (2026-12-11) ---------- */

@@ -152,32 +152,26 @@
   }
   function markSeen(D, keys) { const seen = store.get('dock_seen') || {}; keys.forEach((k) => (seen[k] = D.sig[k])); store.set('dock_seen', seen); }
   const todoHtml = (D) => (D.G.alerts.length ? '<div class="h-alerts">' + D.G.alerts.join('') + '</div>' : '<p class="muted">지금 처리할 일이 없어요 👍</p>');
-  function dockOpen(k) {
+  /** 🔔 종 = '지금 처리할 일'만(2026-12-18). 우리 반 살펴보기(살펴볼 친구·지난주)는 🏫 학급 운영 → 🫶 우리 반 살펴보기 메뉴로 옮겼다 */
+  function dockOpen() {
     const D = dockState();
-    if (k === 'care') { markSeen(D, ['care']); T.dockRender(); return T.insightCare(); }
-    if (k === 'week') { markSeen(D, ['week']); T.dockRender(); return T.insightWeek(D.mon); }
-    const all = k === 'all';
     const m = T.modal('<h3>🔔 지금 처리할 일' + (D.G.alerts.length ? ' ' + D.G.alerts.length + '개' : '') + '</h3>' + todoHtml(D) +
-      (all && T.insightHome ? '<h3 class="h-cap">우리 반 살펴보기</h3>' + (T.insightHome() || '<p class="muted small">아직 모인 기록이 없어요.</p>') : '') +
       '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide dock-pop');
     bindGo(m, () => m.close());
-    m.querySelectorAll('[data-ins]').forEach((b) => (b.onclick = () => { m.close(); dockOpen(b.dataset.ins); }));
-    markSeen(D, all ? ['todo', 'care', 'week'] : ['todo']); T.dockRender();
+    markSeen(D, ['todo']); T.dockRender();
   }
   T.dockOpen = dockOpen;
   T.dockRender = () => {
     const shell = document.getElementById('shell'); if (!shell || !T.students) return;
     let el = document.getElementById('tdock');
-    if (!el) { el = document.createElement('div'); el.id = 'tdock'; el.className = 'noprint'; shell.appendChild(el); document.body.classList.add('has-dock'); }
-    if (!T.students().length) { el.innerHTML = ''; return; }
-    const D = dockState();
-    const btn = (k, ico, label, n, lit) => '<button class="dk ' + (lit ? 'lit' : 'seen') + '" data-dk="' + k + '" title="' + label + '"><i>' + ico + '</i><span>' + label + '</span>' + (n ? '<b>' + n + '</b>' : '') + (lit ? '<u></u>' : '') + '</button>';
-    const anyLit = D.lit.todo || D.lit.care || D.lit.week;
-    const html = btn('todo', '🔔', '처리할 일', D.n.todo, D.lit.todo) + btn('care', '🫶', '살펴보기', D.n.care, D.lit.care) + btn('week', '📊', '지난주', 0, D.lit.week) +
-      btn('all', '🔔', '알림', D.n.todo + D.n.care, anyLit);
+    if (!el) { el = document.createElement('div'); el.id = 'tdock'; el.className = 'noprint'; shell.appendChild(el); }
+    const D = T.students().length ? dockState() : null;
+    // 처리할 일이 없으면 종을 아예 없앤다. 읽은 뒤에는 반투명 + 숫자도 뺀다(새 일이 생기면 다시 불과 숫자)
+    const html = D && D.n.todo ? '<button class="dk ' + (D.lit.todo ? 'lit' : 'seen') + '" data-dk="todo" title="지금 처리할 일"><i>🔔</i><span>처리할 일</span>' + (D.lit.todo ? '<b>' + D.n.todo + '</b>' : '') + '</button>' : '';
+    document.body.classList.toggle('has-dock', !!html);
     if (el._html === html) return;   // 같으면 다시 안 그린다(깜빡임·누르는 중 사라짐 방지)
     el._html = html; el.innerHTML = html;
-    el.querySelectorAll('[data-dk]').forEach((b) => (b.onclick = () => dockOpen(b.dataset.dk)));
+    el.querySelectorAll('[data-dk]').forEach((b) => (b.onclick = () => dockOpen()));
   };
   // 어느 메뉴에 있든 데이터가 바뀌면 맞춘다(계산이 가볍지 않아 0.6초 모아서)
   let dkT = 0; T.dockSync = () => { clearTimeout(dkT); dkT = setTimeout(() => { try { T.dockRender(); } catch (e) {} }, 600); };

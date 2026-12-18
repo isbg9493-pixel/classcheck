@@ -2784,24 +2784,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.localStorage.removeItem('cc_dock_seen'); try { tw.store.set('dock_seen', null); } catch (e) {}
     tw.T.dockRender(); await tick(30);
     ok(!tw.document.querySelector('#p-home .h-alert:not(.bad)') && !tw.document.querySelector('#p-home [data-ins]'), '홈에는 처리할 일·살펴볼 친구 줄이 없음(알림 단추로 옮김)');
-    const care = tw.document.querySelector('#tdock [data-dk="care"]');
-    ok(care && tw.document.querySelectorAll('#tdock .dk').length === 4 && /\d+/.test(care.querySelector('b').textContent) && care.textContent.indexOf(X.name) < 0 && care.textContent.indexOf(Y.name) < 0, '알림 단추에는 몇 명인지만(이름 없음 — 교실 TV 대비)');
-    ok(care.classList.contains('lit'), '새 내용이 있으면 불');
+    // 🔔 종은 '처리할 일'만 — 새 일이면 불+숫자, 열어 보면 반투명·숫자 없음. 살펴보기는 🏫 학급 운영 → 🫶 우리 반 살펴보기
+    let bell = tw.document.querySelector('#tdock [data-dk="todo"]');
+    ok(bell && tw.document.querySelectorAll('#tdock .dk').length === 1 && bell.classList.contains('lit') && /\d+/.test(bell.querySelector('b').textContent), '종 하나: 새 처리할 일이 있으면 불과 숫자');
+    bell.click(); await tick(40);
+    bell = tw.document.querySelector('#tdock [data-dk="todo"]');
+    ok(bell && bell.classList.contains('seen') && !bell.querySelector('b'), '열어 보면 반투명 · 숫자 없음');
+    ok(tw.document.querySelector('.modal .h-alert') && !tw.document.querySelector('.modal [data-ins]'), '종 창에는 처리할 일만(살펴보기 없음)');
+    tw.document.querySelector('.modal [data-close]').click(); await tick(30);
+    ok(tw.T.menuGroups().find((g) => g.g === 'class').items.some((x) => x.k === 'ins'), '학급 운영 묶음에 🫶 우리 반 살펴보기 메뉴');
+    tw.T.menuOpenItem('ins'); await tick(80);
+    const care = tw.document.querySelector('#p-portal [data-ins="care"]');
+    ok(care && /\d+명/.test(care.textContent) && care.textContent.indexOf(X.name) < 0 && care.textContent.indexOf(Y.name) < 0, '살펴보기 화면에는 몇 명인지만(이름 없음 — 교실 TV 대비)');
     care.click(); await tick(40);
-    ok(tw.document.querySelector('#tdock [data-dk="care"]').classList.contains('seen'), '열어 보면 반투명');
     let md = tw.document.querySelector('.modal');
     ok(md && md.textContent.indexOf(X.name) >= 0 && /사흘/.test(md.textContent) && /사실/.test(md.textContent), '눌러야 이름·까닭이 창에');
     md.querySelector('[data-close]').click(); await tick(30);
     // --- 교사: 지난주 한눈에 ---
     const W = tw.T.insight.weekSummary(lastWk);
     ok(W.days.length >= 1 && W.goals.length === 1 && W.goals[0].s.sid === Y.sid && typeof W.mkl === 'number' && (W.rate == null || (W.rate >= 0 && W.rate <= 100)), '지난주 요약 계산(학교 간 날·목표·MKL·체크율)');
-    tw.T.go('settings'); await tick(60);
-    const wkBtn = tw.document.querySelector('#tdock [data-dk="week"]');
-    ok(wkBtn && wkBtn.classList.contains('lit') && wkBtn.textContent.indexOf(Y.name) < 0, '다른 메뉴에서도 알림 단추가 떠 있음(📊 지난주 불)');
-    tw.T.dockOpen('all'); await tick(40);
-    ok(tw.document.querySelector('.modal [data-ins="week"]') && /지난주 한눈에/.test(tw.document.querySelector('.modal').textContent) && tw.document.querySelector('.modal').textContent.indexOf(Y.name) < 0, '폰용 모아 보기 창: 처리할 일 + 살펴보기(숫자만)');
-    ok(Array.from(tw.document.querySelectorAll('#tdock .dk')).every((b) => b.classList.contains('seen')), '모아 보기 창을 열면 모두 반투명');
-    tw.document.querySelector('.modal [data-ins="week"]').click(); await tick(40);
+    const wkBtn = tw.document.querySelector('#p-portal [data-ins="week"]');
+    ok(wkBtn && /지난주 한눈에/.test(wkBtn.textContent) && wkBtn.textContent.indexOf(Y.name) < 0, '살펴보기 화면: 지난주 한눈에(숫자만)');
+    // 처리할 일이 하나도 없으면 종이 사라진다
+    const alerts0 = tw.document.querySelector('#tdock').innerHTML;
+    ok(alerts0.length > 0 && tw.document.body.classList.contains('has-dock'), '처리할 일이 있는 동안은 종이 떠 있음');
+    wkBtn.click(); await tick(40);
     md = tw.document.querySelector('.modal');
     ok(md && /지난주 목표/.test(md.textContent) && /해냈어요/.test(md.textContent) && md.textContent.indexOf(Y.name) >= 0 && /알림장 퀴즈/.test(md.textContent), '창: 주간 목표(되돌아보기 포함)·알림장·출결·칭찬');
     md.querySelector('#wkPrev').click(); await tick(40);

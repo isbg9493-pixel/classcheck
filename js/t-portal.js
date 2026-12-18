@@ -38,7 +38,7 @@
       el.innerHTML =
         (T.portalDenied ? '<p class="warn-text">⚠️ 이 기능을 쓰려면 Firebase 보안 규칙을 새로 게시해야 해요. (관리 → 설정 → 규칙 복사)</p>' : '') +
         '<div class="card pv" id="pv"></div>';
-      (Object.assign({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec }, X().render)[sec] || ttSec)($('pv'));
+      (Object.assign({ tt: ttSec, jobs: jobsSec, praise: praiseSec, cal: calSec, box: boxSec, vote: voteSec, ins: (e) => (T.insightSec ? T.insightSec(e) : ttSec(e)) }, X().render)[sec] || ttSec)($('pv'));
     }
   };
 
