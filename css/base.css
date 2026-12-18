@@ -133,10 +133,16 @@ button.link{background:none;border:0;padding:0;color:inherit;text-decoration:und
 .chip.abs{background:#ffe4e4;color:#a01d22}
 
 /* 🔗 보드 링크 단추 (교사·학생 같은 모양) */
-.b-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.b-links .link-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:800;color:#1d45b8;background:var(--pri-soft);border:1.5px solid #b9cbff;border-radius:12px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.b-links .link-btn:hover{background:#d8e3ff}
-.b-links .link-btn span{opacity:.6;font-size:.9em}
+/* 🔗 선생님 링크 = 화면에서 하나뿐인 '꽉 찬 파란 단추'(2026-12-18): 설명 바로 아래·체크 단추 위, 연한 칩이라 설명 밑에 묻혀 아이들이 못 찾았다 */
+.b-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.b-links .bl-cap{flex:1 0 100%;margin:0;font-size:15px;font-weight:800;color:#1d45b8}
+.b-links .link-btn{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#fff;background:var(--pri);border-radius:14px;padding:10px 12px 10px 16px;min-height:48px;max-width:100%;box-shadow:0 4px 0 #1d45b8;font-weight:800}
+.b-links .link-btn i{font-style:normal}
+.b-links .link-btn b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b-links .link-btn span{flex:none;margin-left:auto;background:#fff;color:#1d45b8;border-radius:10px;padding:4px 10px;font-size:.82em;white-space:nowrap}
+.b-links .link-btn:hover{background:#2857d8}
+.b-links .link-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d45b8}
+.b-links .link-btn:focus-visible{outline:3px solid #ffd451;outline-offset:2px}
 
 /* 🗓️ 달력 보기 (PORTAL.calHtml — 학생·교사 공용). 교실 벽 달력처럼: 빨간 날, 오늘 동그라미, 칸 안에 일정 쪽지 */
 .cal-bar{display:flex;align-items:center;gap:8px;margin:4px 0 10px}

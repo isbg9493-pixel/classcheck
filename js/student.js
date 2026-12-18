@@ -386,7 +386,7 @@
       (b.lead ? '<p class="b-memo lead-note">👑 <b>모둠장 제출</b> — 오늘은 내가 우리 모둠 모둠장이에요. 모둠을 대표해서 내 주세요!</p>' : '') +
       (b.memo && b.kind !== 'memo' ? '<p class="b-memo b-desc">' + esc(b.memo) + '</p>' : '') +   // 선생님 설명은 알림장처럼 크게(2026-12-18 — 작아서 안 읽혔다)
       // 🔗 선생님이 붙인 링크: 누르면 새 탭으로 그 페이지 (쉬는 날·마감이어도 열 수 있음)
-      (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener">🔗 ' + esc(x.n || '링크 열기') + ' <span>↗</span></a>').join('') + '</div>' : '');
+      (boardLinks(b).length ? '<div class="b-links"><p class="bl-cap">👇 여기를 눌러서 열어요</p>' + boardLinks(b).map((x) => '<a class="link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener"><i>🔗</i><b>' + esc(x.n || '링크 열기') + '</b><span>열기 ↗</span></a>').join('') + '</div>' : '');
     let body = '';
     if (b.kind === 'memo') {
       // 📢 알림장: 읽고 → 확인 퀴즈를 다 맞혀야 체크. 틀린 문제는 다시 골라 맞힐 때까지

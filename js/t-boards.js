@@ -193,12 +193,13 @@
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
         ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + '</p>' +
+        '</div>' +
+        '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
+        // 설명·모둠장·링크는 머리 줄 아래에 화면 너비 그대로 (2026-12-18 — 숫자 칸이 옆에 끼어 설명이 좁아지고 % 가 줄바꿈됐다)
         (b.memo && b.kind !== 'memo' ? '<p class="b-desc" id="bDesc">' + esc(b.memo) + '</p>' : '') +   // 설명은 따로 크게(교실 TV 에서도 읽히게)
         (b.lead ? (function () { const G = T.groups((b.date || '').slice(0, 7)) || {}, L = leadsOf(b), gs = Object.keys(G);
           return '<p class="small lead-line" id="leadLine">' + (gs.length ? '👑 ' + esc(b.date) + ' 모둠장 — ' + gs.map((g) => '<span class="chip">' + esc(G[g].name || g) + ' <b>' + (L[g] ? esc(T.name(L[g])) : '모두 결석') + '</b></span>').join(' ') : '⚠️ ' + esc(monthLabel((b.date || '').slice(0, 7))) + ' 모둠이 아직 없어서 모든 학생이 내는 보드로 보여요. 명단·모둠에서 모둠을 정해 주세요.') + '</p>'; })() : '') +
-        (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="btn sm link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '">🔗 ' + esc(x.n || '링크 열기') + '</a>').join('') + '</div>' : '') +
-        '</div>' +
-        '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
+        (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '"><i>🔗</i><b>' + esc(x.n || '링크 열기') + '</b><span>열기 ↗</span></a>').join('') + '</div>' : '') +
         '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat + memoStat +
         '<div class="row tools noprint">' +
         '<div class="seg"><button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">모두</button><button data-f="todo" class="' + (filter === 'todo' ? 'on' : '') + '">안 한 학생만</button></div>' +

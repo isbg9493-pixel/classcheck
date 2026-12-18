@@ -47,11 +47,14 @@ h3.sub{margin:18px 0 8px;font-size:16px}
 .seg.wide{display:flex;margin-bottom:14px}.seg.wide button{flex:1;min-height:46px}
 
 /* 보드 */
-.board-head{display:flex;gap:16px;align-items:center;margin-bottom:10px}
+.board-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:6px}
 .board-head h2{font-size:24px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.big-num{font-size:18px;color:var(--sub);text-align:right}
+.big-num{flex:none;font-size:18px;color:var(--sub);text-align:right;white-space:nowrap;line-height:1}
 .big-num b{font-size:40px;color:var(--ink)}
-.big-num small{display:block;font-size:14px}
+.big-num small{display:inline-block;margin-left:8px;padding:3px 9px;border-radius:999px;background:var(--paper2);font-size:14px;font-weight:800;vertical-align:6px}
+.board .b-desc{margin:4px 0 0}
+.board .b-links{margin:10px 0 12px}
+.board .lead-line{margin-top:8px}
 .item-stat{margin-top:10px}
 .stu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .stu{position:relative;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px;min-height:74px;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px;user-select:none;transition:background .15s,border-color .15s}
