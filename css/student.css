@@ -450,6 +450,16 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 @media (max-width:560px){.b-memo.b-desc{font-size:17px;padding:13px 15px}}
 
 /* 📱➡️ 아이패드·PC: 좌우가 많이 남아서 화면을 넓게 쓴다 (2026-12-18, 전에는 760px 고정) */
+/* 📐 아이패드 방향 자동 맞춤(2026-12-18): 탭 줄은 넘치면 다음 줄로 접고, 바로가기는 세로(좁은) 화면에서 그림 위·글자 아래로 한 줄에 다 담는다 — 오른쪽이 잘려 밀어야 보이던 것 */
+@media (min-width:561px){
+  #tabs,#subtabs{flex-wrap:wrap;overflow:visible}
+  .hub{flex-wrap:wrap;overflow:visible}
+}
+@media (min-width:561px) and (max-width:1000px){
+  .hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+  .hub-btn{flex-direction:column;justify-content:center;gap:3px;min-height:72px;padding:8px 4px;font-size:14px;white-space:normal;text-align:center;line-height:1.2;word-break:keep-all}
+  .hub-btn i{font-size:28px}
+}
 @media (min-width:700px){
   #app{max-width:1120px;padding-left:24px;padding-right:24px}
   .b-memo.b-desc,.memo-text{font-size:21px}
