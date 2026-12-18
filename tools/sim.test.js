@@ -1274,7 +1274,8 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(r1 && r2 && r3, '학생은 자기 것만 읽음 (누가 해당 없는지 친구는 모름)');
     const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.skip;
     ok(R && /hosts/.test(R['.write']) && /bind/.test(R.$bid.$sid['.read']), '규칙: skip 쓰기는 교사만, 읽기는 교사·본인');
-    // 새 보드: 같은 종류의 지난 보드 해당 없음을 미리 골라 둠
+    // 새 보드: 같은 종류의 바로 앞 보드 해당 없음을 미리 골라 둠 (이 보드를 가장 최근 것으로)
+    await tw.T.FB.update('', { ['boards/' + hw + '/created']: Date.now() }); await tick(60);
     tw.T.boardEditor(null, B.type); await tick();
     ok(tw.document.querySelector('.modal [data-ks="s01"]').classList.contains('on') && /같게 골라/.test(tw.document.querySelector('.modal .skip-box summary').textContent), '새 보드: 지난 보드와 같게 미리 골라 놓음');
     tw.document.querySelector('.modal #bt').value = '도움반 빼고 과제';
@@ -2421,7 +2422,9 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.boardEditor(null, 'hw'); await tick();
     const mm = d.querySelector('.modal');
     ok(mm.querySelector('#leadBox') && !mm.querySelector('#leadBox').classList.contains('hidden'), '과제 보드 편집 창에 👑 모둠장만 제출');
-    mm.querySelector('#bt').value = '모둠 활동지'; mm.querySelector('#lead').checked = true;
+    // 🙅 미리 골라 둔 해당 없음(직전 보드 것)이 있어도 모둠장 제출이면 무시 — 그 자리에서 모둠장만 남김
+    mm.querySelector('#bt').value = '모둠 활동지'; mm.querySelector('#lead').checked = true; mm.querySelector('#lead').dispatchEvent(new tw.Event('change'));
+    ok(mm.querySelector('.skip-box').classList.contains('hidden') && /모둠장만 남고/.test(mm.querySelector('#leadNote').textContent), '모둠장만 제출을 켜면 해당 없음 칸은 숨기고 안내');
     click(tw, '.modal #ok'); await tick(250);
     const lb = Object.keys(db.data.boards).find((x) => db.data.boards[x].title === '모둠 활동지');
     const sk = () => Object.keys((db.data.skip || {})[lb] || {}).sort().join();
@@ -2453,6 +2456,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.update('', { ['att/' + today + '/' + L1]: null }); await tick(250);
     ok(sk() === want([L1b, L2]), '이미 낸 모둠은 출결이 바뀌어도 낸 학생이 그대로 모둠장');
     // (모둠장이 아닌 학생 화면에서 보드가 안 보이는 것은 '해당 없음'의 길 그대로 — ㉔ 에서 확인)
+    // 직전 보드 따라가기(2026-12-18): 같은 종류 바로 앞 보드의 해당 없음만 — 그 보드에 없으면 아무도 안 고름
+    { const tp = Object.keys(db.data.types || {})[0];
+      if (tp) {
+        const t0 = Date.now();
+        await tw.T.FB.update('', { ['boards/zOld']: { title: '옛 공익광고', kind: 'hw', type: tp, date: today, created: t0 - 5000, order: 90 }, ['skip/zOld']: { [sids[0]]: true },
+          ['boards/zNew']: { title: '바로 앞 과제', kind: 'hw', type: tp, date: today, created: t0 - 1000, order: 91 } }); await tick(80);
+        tw.T.boardEditor(null, 'hw'); await tick();
+        const me = d.querySelector('.modal'); me.querySelector('.type-chips [data-t="' + tp + '"]') && me.querySelector('.type-chips [data-t="' + tp + '"]').click(); await tick(30);
+        ok(!me.querySelector('.skip-wrap .skip-chip.on') && !/옛 공익광고/.test(me.textContent), '새 보드 해당 없음: 바로 앞 보드에 없으면 아무도 안 고름(옛 보드 것을 끌고 오지 않음)');
+        me.closest('.modal-bg') ? me.closest('.modal-bg').remove() : 0; await tick(30);
+        await tw.T.FB.update('', { ['boards/zOld']: null, ['skip/zOld']: null, ['boards/zNew']: null }); await tick(60);
+      } }
     // 👑 순서 창: 차례로 눌러 저장
     const m0 = tw.T.M; tw.T.M = M; tw.T.go('roster'); await tick(80);
     ok(/모둠 안 번호/.test(d.querySelector('#p-roster').textContent) && d.querySelectorAll('#p-roster .grp .chip small').length === sids.length, '모둠 카드: 이름 앞에 모둠 안 번호');

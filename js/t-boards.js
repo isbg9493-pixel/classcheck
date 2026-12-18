@@ -41,8 +41,15 @@
    *  - 모둠장 = 그 달 모둠의 모둠 안 번호순으로 등교일마다 한 칸씩(leaderOf), 결석이면 다음 번호. 이미 낸 모둠원이 있으면 그 학생 그대로.
    *  - 선생님 화면이 열려 있을 때 맞춘다(출결을 넣으면 바로 다음 번호로). 날짜가 지난 보드는 건드리지 않는다(기록 고정). 그 달 모둠이 없으면 보통 보드처럼 둔다.
    */
+  /** 그 달 모둠이 아직 없으면 가장 가까운 지난달 모둠을 쓴다(2026-12-18 — 달이 바뀌고 모둠을 새로 안 만들면 모둠장 제출이 '모든 학생 보드'로 남았다) */
+  const grpFor = (m) => {
+    const g = T.groups(m) || {}; if (Object.keys(g).length) return g;
+    const ms = Object.keys(T.d.months || {}).filter((k) => k < m && Object.keys(((T.d.months[k] || {}).groups) || {}).length).sort();
+    return ms.length ? T.d.months[ms[ms.length - 1]].groups : {};
+  };
+  T.grpFor = grpFor;
   const leadsOf = (b) => {
-    const groups = T.groups((b.date || '').slice(0, 7)) || {}, cur = (T.d.skip || {})[b.bid] || {}, chk = (T.d.checks || {})[b.bid] || {}, out = {};
+    const groups = grpFor((b.date || '').slice(0, 7)), cur = (T.d.skip || {})[b.bid] || {}, chk = (T.d.checks || {})[b.bid] || {}, out = {};
     Object.keys(groups).forEach((g) => {
       const o = groupOrd(groups[g], T.d.roster);
       const done = o.find((x) => chk[x] && !cur[x]);
@@ -65,7 +72,7 @@
     });
     // 📣 오늘의 모둠장을 학생 화면에 알려 준다(months/{달}/lead/{오늘}/{gid} = sid — 결석까지 따진 것. 학생은 출석부를 못 읽어서 선생님 화면이 적어 준다)
     if (!offDay(today, { off: (T.d.meta || {}).off })) {
-      const M = today.slice(0, 7), G = T.groups(M) || {}, pub = ((((T.d.months || {})[M] || {}).lead || {})[today]) || {};
+      const M = today.slice(0, 7), G = grpFor(M), pub = ((((T.d.months || {})[M] || {}).lead || {})[today]) || {};
       Object.keys(G).forEach((g) => { const L = leaderOf(G[g], T.d.roster, today, T.d.meta, T.d.att); if ((pub[g] || null) !== (L || null)) up['months/' + M + '/lead/' + today + '/' + g] = L || null; });
       Object.keys(pub).forEach((g) => { if (!G[g]) up['months/' + M + '/lead/' + today + '/' + g] = null; });
     }
@@ -197,7 +204,7 @@
         '<div class="big-num"><b>' + done + '</b>/' + total + '<small>' + (total ? Math.round(done / total * 100) : 0) + '%</small></div></div>' +
         // 설명·모둠장·링크는 머리 줄 아래에 화면 너비 그대로 (2026-12-18 — 숫자 칸이 옆에 끼어 설명이 좁아지고 % 가 줄바꿈됐다)
         (b.memo && b.kind !== 'memo' ? '<p class="b-desc" id="bDesc">' + esc(b.memo) + '</p>' : '') +   // 설명은 따로 크게(교실 TV 에서도 읽히게)
-        (b.lead ? (function () { const G = T.groups((b.date || '').slice(0, 7)) || {}, L = leadsOf(b), gs = Object.keys(G);
+        (b.lead ? (function () { const G = grpFor((b.date || '').slice(0, 7)), L = leadsOf(b), gs = Object.keys(G);
           return '<p class="small lead-line" id="leadLine">' + (gs.length ? '👑 ' + esc(b.date) + ' 모둠장 — ' + gs.map((g) => '<span class="chip">' + esc(G[g].name || g) + ' <b>' + (L[g] ? esc(T.name(L[g])) : '모두 결석') + '</b></span>').join(' ') : '⚠️ ' + esc(monthLabel((b.date || '').slice(0, 7))) + ' 모둠이 아직 없어서 모든 학생이 내는 보드로 보여요. 명단·모둠에서 모둠을 정해 주세요.') + '</p>'; })() : '') +
         (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '"><i>🔗</i><b>' + esc(x.n || '링크 열기') + '</b><span>열기 ↗</span></a>').join('') + '</div>' : '') +
         '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>' + itemStat + memoStat +
@@ -602,9 +609,12 @@
     let skipFrom = '';
     /** 같은 종류의 가장 최근 보드에서 해당 없는 학생 가져오기 */
     const latestSkip = (type) => {
-      const same = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k])).filter((x) => x.type && x.type === type && (T.d.skip || {})[x.bid])
+      // 2026-12-18: 예전엔 '해당 없음이 있는 보드 중 가장 최근'을 골라서, 해당 없음이 있던 옛 보드(공익광고)가 계속 따라 나왔다
+      //  → 같은 종류의 **바로 앞 보드** 하나만 본다(모둠장 제출 보드는 해당 없음이 저절로 정해지니 빼고). 그 보드에 해당 없음이 없으면 모두 해야 하는 보드로
+      const same = Object.keys(T.d.boards || {}).map((k) => Object.assign({ bid: k }, T.d.boards[k])).filter((x) => x.type && x.type === type && !x.lead)
         .sort((a, c) => (c.created || 0) - (a.created || 0))[0];
-      return same ? { from: same.title, sel: Object.assign({}, T.d.skip[same.bid]) } : { from: '', sel: {} };
+      const sel = same ? Object.assign({}, (T.d.skip || {})[same.bid] || {}) : {};
+      return Object.keys(sel).length ? { from: same.title, sel } : { from: '', sel: {} };
     };
     const skipSel = isNew ? (() => { const x = latestSkip(st.type); skipFrom = x.from; return x.sel; })() : Object.assign({}, (T.d.skip || {})[b.bid] || {});
     const itemKeys = Object.keys(b.items || {});
@@ -637,6 +647,12 @@
       '<details class="field skip-box"' + (Object.keys(skipSel).length ? ' open' : '') + '><summary>🙅 해당 없는 학생 (도움반·우유 안 먹는 학생 등)<span class="skip-from">' + (isNew && skipFrom ? ' — 지난 "' + esc(skipFrom) + '" 보드와 같게 골라 놨어요' : '') + '</span></summary><div class="skip-wrap">' + skipGridHTML(skipSel) + '</div></details>' +
       '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">' + (isNew ? '만들기' : '저장') + '</button></div>', 'wide');
     wireSkipGrid(m, skipSel);
+    // 👑 모둠장만 제출을 켜면 해당 없음은 앱이 정한다 → 고르는 칸은 숨기고 안내만 (켰다 끄면 다시 보임)
+    const leadView = () => { const on = m.querySelector('#lead').checked && !m.querySelector('#leadBox').classList.contains('hidden'), bx = m.querySelector('.skip-box');
+      if (bx) bx.classList.toggle('hidden', on);
+      let n = m.querySelector('#leadNote'); if (!n) { n = document.createElement('p'); n.id = 'leadNote'; n.className = 'muted small'; m.querySelector('#leadBox').after(n); }
+      n.textContent = on ? '👑 저장하면 그날 모둠장만 남고 나머지 학생은 모두 해당 없음이 돼요. 모둠장이 결석이면 다음 번호가 모둠장이에요.' : ''; n.hidden = !on; };
+    m.querySelector('#lead').addEventListener('change', leadView); leadView();
     let getI1 = iconPicker(m, 'ic1', b.emoji), getI2 = iconPicker(m, 'ic2', b.done);
     wireSound(m);
     let items = itemKeys.length ? itemKeys.map((k) => ({ k, v: b.items[k] })) : [{ k: null, v: '' }];
@@ -775,7 +791,7 @@
       m.querySelector('#bmBox').classList.toggle('hidden', memo);
       m.querySelector('#memoBox').classList.toggle('hidden', !memo);
       m.querySelector('#quizBox').classList.toggle('hidden', !memo);
-      m.querySelector('#leadBox').classList.toggle('hidden', !hw || !!st.daily);   // 👑 모둠장 제출은 '한 번 체크' 보드에서만(매일 보드 아님)
+      m.querySelector('#leadBox').classList.toggle('hidden', !hw || !!st.daily); leadView();   // 👑 모둠장 제출은 '한 번 체크' 보드에서만(매일 보드 아님)
       m.querySelector('#schBox').classList.toggle('hidden', !!st.daily);   // 매일 보드는 예약 게시 없음
       syncSch();
       m.querySelector('#optRow').classList.toggle('hidden', !hw);
@@ -873,7 +889,12 @@
       const up = { ['boards/' + bid]: nb };
       // 🙅 해당 없는 학생 (교사만 읽는 따로 경로 — 학생은 자기 것만)
       const sk = {}; Object.keys(skipSel).forEach((k) => { if (skipSel[k]) sk[k] = true; });
-      if (lead) { /* 👑 모둠장 제출 보드의 '해당 없음'은 T.leadSync 가 맞춘다(모둠장만 남김) */ }
+      if (lead) {
+        // 👑 저장하는 순간 그날 모둠장만 남기고 나머지는 해당 없음 — 편집 창에 미리 골라 둔 해당 없음은 쓰지 않는다(그 뒤 출결이 바뀌면 T.leadSync 가 맞춤)
+        const L = leadsOf(Object.assign({ bid: bid }, nb)), isL = {}; Object.keys(L).forEach((g) => { isL[L[g]] = true; });
+        if (Object.keys(L).length) { const v = {}; T.students().forEach((x) => { if (!isL[x.sid]) v[x.sid] = true; }); up['skip/' + bid] = Object.keys(v).length ? v : null; }
+        else if (!isNew) up['skip/' + bid] = null;
+      }
       else if (!isNew && b.lead) up['skip/' + bid] = null;   // 모둠장 제출을 끄면 모두 다시 해야 하는 보드로
       else if (Object.keys(sk).length || !isNew) up['skip/' + bid] = Object.keys(sk).length ? sk : null;
       if (quizKey) up['quizKey/' + bid] = quizKey;
