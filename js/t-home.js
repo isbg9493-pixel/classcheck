@@ -28,7 +28,7 @@
 
       // ----- 보드: 보관·마감·예약 전·날짜 지난 알림장은 빼고 -----
       const boards = Object.keys(B).map((k) => Object.assign({ bid: k }, B[k]))
-        .filter((b) => !b.archived && !b.closed && !(b.pubAt && b.pubAt > Date.now()) && !(b.kind === 'memo' && memoDay(b) < day))
+        .filter((b) => !b.archived && !isShut(b) && !(b.pubAt && b.pubAt > Date.now()) && !(b.kind === 'memo' && memoDay(b) < day))
         .sort(boardSort);
       let needAll = 0, gotAll = 0, askAll = 0;
       const rows = boards.map((b) => {

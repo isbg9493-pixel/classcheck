@@ -57,7 +57,7 @@ function makeDB() {
     const k = parts(p), T = db.isTeacher(uid);
     nd = nd || getAt;
     const me = (sid) => { const b = getAt('bind/' + uid) || {}; return b.s === sid && b.p === getAt('pins/' + sid); };
-    const open = (bid, sid) => getAt('boards/' + bid) && getAt('boards/' + bid + '/closed') !== true && getAt('roster/' + sid);
+    const open = (bid, sid) => getAt('boards/' + bid) && getAt('boards/' + bid + '/closed') !== true && !(getAt('boards/' + bid + '/closeAt') && db.now >= getAt('boards/' + bid + '/closeAt')) && getAt('roster/' + sid);
     if (k[0] === 'hosts') return k[1] === uid;
     if (k[0] === 'secret') return !getAt('secret/pin') || T;
     // 2026-12-11 저녁에 게시된 규칙에는 chatmsg·pfile '통째로 쓰기'가 없었다 → 교사 코드가 방째·통째 쓰기에 기대지 않는지 지킨다
@@ -236,7 +236,7 @@ function makeDB() {
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261218a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261218b');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
@@ -476,6 +476,28 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   denied = false;
   await db.client('stuUID1').set('checks/' + hw + '/s01', { d: false, at: 2 }).catch(() => { denied = true; });
   ok(denied, '마감 보드는 학생이 못 바꿈');
+  // ⏰ 마감 시각(2026-12-18): 지나면 마감과 같고(학생 잠금·규칙 거절), 아직이면 그대로, [다시 열기]는 지난 시각을 지움
+  { const past = Math.min(db.now, sw.Date.now(), tw.Date.now()) - 60000, fut = Math.max(db.now, sw.Date.now(), tw.Date.now()) + 3600000;
+    await tw.T.FB.update('', { ['boards/' + hw + '/closed']: false, ['boards/' + hw + '/closeAt']: fut }); await tick(80);
+    click(sw, '#tabs .tab[data-t="' + hw + '"]'); await tick(40);
+    ok(!sw.document.getElementById('bc').disabled && /까지 내요/.test(sw.document.querySelector('.b-due') ? sw.document.querySelector('.b-due').textContent : ''), '마감 시각 전: 학생 단추 열림 + "⏰ ○○까지 내요"');
+    let okW = true; await db.client('stuUID1').set('checks/' + hw + '/s01', { d: true, at: 3 }).catch(() => { okW = false; });
+    ok(okW, '마감 시각 전: 학생 쓰기 허락');
+    await tw.T.FB.update('', { ['boards/' + hw + '/closeAt']: past }); await tick(80);
+    click(sw, '#tabs .tab[data-t="' + hw + '"]'); await tick(40);
+    ok(sw.document.getElementById('bc').disabled && /마감/.test(sw.document.querySelector('.b-head').textContent) && !sw.document.querySelector('.b-due'), '마감 시각이 지나면 학생 단추 잠김 + 마감 표시');
+    let dn = false; await db.client('stuUID1').set('checks/' + hw + '/s01', { d: false, at: 4 }).catch(() => { dn = true; });
+    ok(dn, '마감 시각이 지나면 규칙이 학생 쓰기 거절');
+    click(tw, '#p-boards .tab[data-b="' + hw + '"]'); await tick(60);
+    ok(/지남/.test(tw.document.querySelector('#p-boards .board-head').textContent) && /다시 열기/.test(tw.document.getElementById('close').textContent), '선생님 보드: 🔒 마감(시각 지남) + 다시 열기');
+    click(tw, '#close'); await tick(80);
+    ok(db.data.boards[hw].closed === false && db.data.boards[hw].closeAt == null, '다시 열기 = 지난 마감 시각도 지움');
+    // 새 과제 보드 편집 창: 마감 시각 기본값 = 보드 날짜 15:00
+    tw.T.boardEditor(null, 'hw'); await tick();
+    { const me = tw.document.querySelector('.modal'), v = me.querySelector('#dueAt').value;
+      ok(!me.querySelector('#dueBox').classList.contains('hidden') && /T15:00$/.test(v) && v.slice(0, 10) === me.querySelector('#bd').value, '새 과제 보드: 마감 시각 기본 = 그날 15:00');
+      me.closest('.modal-bg').remove(); }
+    await tw.T.FB.update('', { ['boards/' + hw + '/closed']: true }); await tick(60); }
 
   console.log('⑥ 보드 순서·하루 점수·보너스·발표');
   tw.T.go('boards'); await tick(60);

@@ -114,7 +114,7 @@
       const boardTab = (b, cls) => {
         const nd = needOf(b, st), n = nd.filter((s) => doneOf(b, s.sid)).length;
         return '<button class="tab' + (cls || '') + (b.bid === sel ? ' on' : '') + (b.archived ? ' arch' : '') + '" data-b="' + b.bid + '">' + esc(b.emoji || '📘') + ' ' + esc(b.title) +
-          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + nd.length + '</span>' + (b.closed ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
+          (b.daily ? '<span class="cnt">매일</span>' : '') + '<span class="cnt">' + n + '/' + nd.length + '</span>' + (isShut(b) ? '🔒' : '') + (waiting(b) ? '<span class="cnt wait">⏰ ' + hm(b.pubAt) + '</span>' : '') + '</button>';
       };
       const groups = boardGroups(bs, T.d.types);
       const curG = groups.find((g) => g.boards.some((b) => b.bid === sel));
@@ -197,7 +197,7 @@
         '<span class="chip ' + (b.kind !== 'hw' ? 'pri' : '') + '">' + kindLabel(b.kind) + '</span>' +
         (b.daily ? ' <span class="chip warn">📅 매일</span>' + (((T.d.meta || {}).dayHours || {}).on === true ? ' <span class="chip">⏰ ' + T.d.meta.dayHours.open + '~' + T.d.meta.dayHours.close + '시</span>' : '') : '') + (dual ? ' <span class="chip pri">👀 이중 확인</span>' : '') + (useProof ? ' <span class="chip">📎 증빙 ' + (b.proof === 'req' ? '필수' : '선택') + '</span>' : '') +
         (b.lead ? ' <span class="chip pri" id="leadChip">👑 모둠장만 제출</span>' : '') +
-        (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
+        (isShut(b) ? ' <span class="chip bad">🔒 마감' + (!b.closed ? ' (' + esc(dueLabel(b.closeAt)) + ' 지남)' : '') + '</span>' : b.closeAt && !b.daily ? ' <span class="chip">⏰ ' + esc(dueLabel(b.closeAt)) + '까지</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
         ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + '</p>' +
         '</div>' +
@@ -223,7 +223,7 @@
         (b.lead ? '<span class="hidden">' : '') + '<button class="btn sm" id="skipB" title="이 보드를 안 해도 되는 학생 (도움반·우유 안 먹는 학생 등)">🙅 해당 없음' + (skipN ? ' ' + skipN + '명' : '') + '</button>' +
         (b.lead ? '</span>' : '') +
         '<button class="btn sm' + (b.noScore ? ' off' : '') + '" id="scoreB" title="모둠 점수에 넣을지 (체크·MKL 은 그대로)">' + (b.noScore ? '⬜ 모둠 점수 빠짐' : '🏆 모둠 점수') + '</button>' +
-        '<button class="btn sm" id="close">' + (b.closed ? '🔓 다시 열기' : '🔒 마감') + '</button>' +
+        '<button class="btn sm" id="close">' + (isShut(b) ? '🔓 다시 열기' : '🔒 지금 마감') + '</button>' +
         '<button class="btn sm" id="arch">' + (b.archived ? '📤 꺼내기' : '📦 보관') + '</button>' +
         '<button class="btn sm ghost" id="del">🗑 지우기</button></div></details>' +
         '<p class="hint small muted">' + (dual ? '👀 <b>선생님 확인이 있어야</b> 인정돼요(학생 체크만으로는 안 돼요). 학생 칸을 누르면 확인(통과)하거나 풀어요 — 학생이 체크를 깜빡해도 선생님이 누르면 통과. 🙋 = 학생이 체크하고 확인을 기다려요.'
@@ -271,7 +271,10 @@
       };
       $('mvL').onclick = () => move(-1); $('mvR').onclick = () => move(1);
       $('mvL').disabled = gk === 0 && gi === 0; $('mvR').disabled = gk === curG.boards.length - 1 && gi === groups.length - 1;
-      $('close').onclick = () => T.save('boards/' + b.bid + '/closed', !b.closed, b.closed ? '다시 열었어요. 학생이 체크할 수 있어요.' : '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
+      // 🔓 다시 열기 = 마감 표시와 지난 마감 시각을 함께 없앤다(마감 시각이 아직 안 왔으면 그대로) / 🔒 지금 마감
+      $('close').onclick = () => isShut(b)
+        ? T.upd('', { ['boards/' + b.bid + '/closed']: false, ['boards/' + b.bid + '/closeAt']: b.closeAt && b.closeAt <= Date.now() ? null : (b.closeAt || null) }, '다시 열었어요. 학생이 체크할 수 있어요.')
+        : T.save('boards/' + b.bid + '/closed', true, '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
       $('edit').onclick = () => editor(b);
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
@@ -580,6 +583,7 @@
 
   /** 예약 기본값: 알림장 날짜(해당일)의 12:10 — 점심 무렵에 저절로 게시 (2026-12-13, 전에는 오늘 12:30 + 예약은 꺼짐) */
   const PUB_H = 12, PUB_M = 10;
+  const DUE_H = 15;   // ⏰ 보드 마감 시각 기본값: 당일 오후 3시
   function defaultPub(date) {
     const d = date ? new Date(date + 'T00:00:00') : new Date(); d.setHours(PUB_H, PUB_M, 0, 0);
     return d.getTime();
@@ -641,6 +645,8 @@
       // ⏰ 예약 게시: 모든 보드(매일 보드만 빼고). 알림장은 그 날짜 12:10 이 기본, 다른 보드는 기본 시각 없이 꺼져 있다
       '<div class="field" id="schBox"><div class="row sched"><label class="row small"><input type="checkbox" id="schOn"' + (waiting(b) ? ' checked' : '') + '> ⏰ 예약 게시</label>' +
         '<input type="datetime-local" id="schAt" value="' + (waiting(b) ? localDT(b.pubAt) : b.kind === 'memo' ? localDT(defaultPub(b.date)) : '') + '"><span class="small muted">이 시각부터 학생에게 보여요</span></div></div>' +
+      '<div class="field" id="dueBox"><div class="row sched"><label class="row small"><input type="checkbox" id="dueOn"' + (b.closeAt ? ' checked' : '') + '> ⏰ 마감 시각</label>' +
+        '<input type="datetime-local" id="dueAt" value="' + (b.closeAt ? localDT(b.closeAt) : '') + '"><span class="small muted">이 시각이 지나면 학생은 체크·증빙을 못 해요 (선생님은 계속 바꿀 수 있어요)</span></div></div>' +
       '<div class="field" id="linkBox"><span>🔗 링크 (선택 · 최대 3개 · 학생 화면에 단추로 보이고, 누르면 그 페이지가 새 탭으로 열려요)</span><div id="links"></div><button type="button" class="btn sm ghost" id="addL">＋ 링크 추가</button></div>' +
       '<div class="field" id="itemsBox"><span>통신문 항목 (최대 5개)</span><div id="items"></div><button type="button" class="btn sm ghost" id="addI">＋ 항목 추가</button></div>' +
       '<label class="row small"><input type="checkbox" id="inScore"' + (b.noScore ? '' : ' checked') + '> 🏆 모둠 점수에 넣기 (끄면 체크·MKL 만 하고 점수에는 안 들어가요)</label>' +
@@ -751,6 +757,18 @@
       m.querySelector('#schAt').value = localDT(t);
       m.querySelector('#schOn').checked = t > Date.now() + 60000;
     }
+    // ⏰ 마감 시각 기본값(2026-12-18): 과제·통신문 새 보드는 보드 날짜(당일) 15:00. 그 시각이 이미 지났으면 꺼 둔다. 선생님이 만진 뒤에는 그대로
+    let dueTouched = !isNew;
+    function syncDue() {
+      if (dueTouched) return;
+      if (st.kind === 'memo' || (st.kind === 'hw' && st.daily)) { m.querySelector('#dueOn').checked = false; m.querySelector('#dueAt').value = ''; return; }
+      const d = new Date((m.querySelector('#bd').value || todayStr()) + 'T00:00:00'); d.setHours(DUE_H, 0, 0, 0);
+      m.querySelector('#dueAt').value = localDT(d.getTime());
+      m.querySelector('#dueOn').checked = d.getTime() > Date.now() + 60000;
+    }
+    m.querySelector('#dueOn').addEventListener('change', () => { dueTouched = true; if (m.querySelector('#dueOn').checked && !m.querySelector('#dueAt').value) { const d = new Date((m.querySelector('#bd').value || todayStr()) + 'T00:00:00'); d.setHours(DUE_H, 0, 0, 0); m.querySelector('#dueAt').value = localDT(d.getTime()); } });
+    m.querySelector('#dueAt').addEventListener('change', () => { dueTouched = true; m.querySelector('#dueOn').checked = !!m.querySelector('#dueAt').value; });
+    m.querySelector('#bd').addEventListener('change', syncDue);
     m.querySelector('#schOn').addEventListener('change', () => { schTouched = true; });
     m.querySelector('#schAt').addEventListener('change', () => { schTouched = true; });
     m.querySelector('#bd').addEventListener('change', syncSch);
@@ -794,6 +812,8 @@
       m.querySelector('#leadBox').classList.toggle('hidden', !hw || !!st.daily); leadView();   // 👑 모둠장 제출은 '한 번 체크' 보드에서만(매일 보드 아님)
       m.querySelector('#schBox').classList.toggle('hidden', !!st.daily);   // 매일 보드는 예약 게시 없음
       syncSch();
+      m.querySelector('#dueBox').classList.toggle('hidden', !!st.daily || memo);   // ⏰ 마감 시각: 매일 보드(체크 시간이 따로)·알림장(집에서 읽음)은 없음
+      syncDue();
       m.querySelector('#optRow').classList.toggle('hidden', !hw);
       m.querySelector('#proofBox').classList.toggle('hidden', !hw || st.daily);
       m.querySelector('#dateBox').classList.toggle('hidden', hw && st.daily);
@@ -847,6 +867,14 @@
         if (!pubAt) return toast('예약 시각을 골라 주세요.');
         if (pubAt < Date.now() - 60000) return toast('지난 시각이에요. 지금 바로 올리려면 ⏰ 예약 게시를 꺼 주세요.');
         nb.pubAt = pubAt;
+      }
+      // ⏰ 마감 시각
+      if (!daily && st.kind !== 'memo' && m.querySelector('#dueOn').checked) {
+        const due = new Date(m.querySelector('#dueAt').value).getTime();
+        if (!due) return toast('마감 시각을 골라 주세요.');
+        if (pubAt && due <= pubAt) return toast('마감 시각이 예약 게시 시각보다 뒤여야 해요.');
+        if (due < Date.now() - 60000 && !(b.closeAt === due) && !(await ask('마감 시각이 이미 지났어요. 저장하면 바로 마감돼요. 그래도 저장할까요?', '저장'))) return;
+        nb.closeAt = due;
       }
       if (!isNew && b.archOld && pubAt) nb.archOld = true;   // 예약 알림장을 고쳐도 '게시될 때 지난 알림장 보관' 약속은 그대로
       // 순서: 고칠 때는 그대로, 새 보드는 맨 앞
@@ -1007,7 +1035,7 @@
    * ===================================================================================== */
   let ksel = store.get('ksel', null), kEl = null, kRaf = 0;
   const kDone = {};   // 보드별로 '모두 했어요' 축하를 한 번만
-  const kBoards = () => list().filter((b) => !b.archived && !b.closed && b.kind !== 'memo' && !waiting(b));
+  const kBoards = () => list().filter((b) => !b.archived && !isShut(b) && b.kind !== 'memo' && !waiting(b));
   /** 교사 비밀번호 확인 창 (가려서 입력). 맞으면 true */
   function askPw(msg) {
     return new Promise((res) => {

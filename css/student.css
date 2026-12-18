@@ -477,3 +477,7 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
   #app{max-width:1120px;padding-left:24px;padding-right:24px}
   .b-memo.b-desc,.memo-text{font-size:21px}
 }
+
+/* ⏰ 보드 마감 시각(2026-12-18): 설명 위에 한 줄 — 언제까지 내는지 */
+.b-due{margin:10px 0 0;padding:8px 14px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-size:16px;font-weight:700}
+.b-due b{color:#c2410c}

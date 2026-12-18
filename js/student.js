@@ -208,7 +208,8 @@
   // ⏰ 예약 게시: pubAt 이 지나야 보인다 / 📢 알림장은 가장 최근 것 하나만 탭으로, 지난 것은 알림장 안의 목록(드롭다운)으로
   const published = (b) => !(b.pubAt > Date.now());
   const memoTime = (b) => b.pubAt || b.created || 0;
-  const allBoards = () => Object.keys(S.boards || {}).map((k) => Object.assign({ bid: k }, S.boards[k]));
+  // ⏰ 마감 시각이 지난 보드는 마감(closed)과 똑같이 다룬다 — 단추 잠금·'아직 할 보드' 수에서 빠짐
+  const allBoards = () => Object.keys(S.boards || {}).map((k) => { const b = Object.assign({ bid: k }, S.boards[k]); b.closed = isShut(b); return b; });
   /** 학생이 볼 수 있는 알림장 전체(보관 포함), 최근 것부터 */
   function memoList() {
     return allBoards().filter((b) => b.kind === 'memo' && published(b) && !S.skip[b.bid]).sort((a, b) => memoTime(b) - memoTime(a) || String(b.date).localeCompare(String(a.date)));
@@ -321,7 +322,7 @@
     else if (S.tab === 'memos') boardView(memoShown(memoList()[0]), left);
     else boardView(memoShown(bs.find((x) => x.bid === S.tab)), left);
     // 다음 예약 시각이 되면 다시 그리기(새 알림장이 저절로 나타나게)
-    const next = allBoards().filter((b) => !published(b) && !b.archived).map((b) => b.pubAt).sort((a, c) => a - c)[0];
+    const next = allBoards().filter((b) => !b.archived).map((b) => [!published(b) ? b.pubAt : 0, b.closeAt && b.closeAt > Date.now() ? b.closeAt : 0]).reduce((a, x) => a.concat(x), []).filter(Boolean).sort((a, c) => a - c)[0];   // 예약 게시·마감 시각
     clearTimeout(S.pubT);
     if (next) S.pubT = setTimeout(() => { syncChecks(); renderAll(); }, Math.min(next - Date.now() + 1000, 2147483000));
     // ⏰ 매일 보드가 열리거나 닫히는 시각에 다시 그리기 (아침 8시·오후 3시) — 자정(날짜 바뀜·지난 알림장 빼기)도 함께
@@ -381,6 +382,7 @@
     const head = picker + '<div class="b-head"><span class="b-emoji' + P + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
       '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
+      (!b.closed && b.closeAt && !b.daily ? '<p class="b-due">⏰ <b>' + esc(dueLabel(b.closeAt)) + '</b>까지 내요</p>' : '') +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
       (shut && !off && !b.closed ? '<p class="b-memo">⏰ ' + esc(shut) + '</p>' : '') +
       (b.lead ? '<p class="b-memo lead-note">👑 <b>모둠장 제출</b> — 오늘은 내가 우리 모둠 모둠장이에요. 모둠을 대표해서 내 주세요!</p>' : '') +
@@ -437,7 +439,7 @@
         (b.gal === true && window.GAL ? '<button class="btn gal-open" id="galBtn">🖼️ 👆 친구 작품 보기 · ❤️ 💬</button>' : '') + '</div>';
     }
     const foot = done ? '<p class="b-foot ok">🎉 ' + (b.daily ? '오늘 것은 다 했어요' : '이 보드는 다 했어요') + (left ? ' · 남은 보드 ' + left + '개' : '') + '</p>'
-      : b.closed ? '<p class="b-foot">마감된 보드예요. 바꾸려면 선생님께 말씀드려요.</p>'
+      : b.closed ? '<p class="b-foot">' + (S.boards[b.bid] && !S.boards[b.bid].closed && S.boards[b.bid].closeAt ? '⏰ ' + esc(dueLabel(S.boards[b.bid].closeAt)) + '에 마감됐어요. ' : '마감된 보드예요. ') + '바꾸려면 선생님께 말씀드려요.</p>'
       : off && !memoOk ? '<p class="b-foot">🌙 쉬는 날에는 체크하지 않아요.</p>'
       : dual ? (c.d === true ? '<p class="b-foot">👀 선생님께 보여 드리고 확인받아요.</p>' : '<p class="b-foot">👀 이 보드는 <b>선생님이 확인해야</b> 통과예요.</p>')
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');

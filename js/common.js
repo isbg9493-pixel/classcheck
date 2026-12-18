@@ -398,6 +398,11 @@
   }
   const hourTxt = (h) => { h = +h; return h === 12 ? '낮 12시' : h > 12 ? '오후 ' + (h - 12) + '시' : h + '시'; };
   /** 📢 알림장이 어느 날 것인지 'YYYY-MM-DD' — 보드의 date(첫머리 '12월 4일'에서 읽은 날), 없으면 게시·만든 날 */
+  /** ⏰ 마감됐나(2026-12-18): 선생님이 🔒 마감했거나, 마감 시각(closeAt)이 지났으면. 규칙도 서버 시각으로 같은 것을 확인한다 */
+  function isShut(b, now) { return !!b && (b.closed === true || (!!b.closeAt && (now || Date.now()) >= b.closeAt)); }
+  /** 마감 시각 글: '오늘 15:00' · '12/19 15:00' */
+  function dueLabel(t) { const d = new Date(t), n = new Date(); const hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    return (d.toDateString() === n.toDateString() ? '오늘 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hm; }
   function memoDay(b) {
     if (b && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return b.date;
     const t = (b && (b.pubAt || b.created)) || Date.now(), d = new Date(t);
@@ -447,7 +452,7 @@
     return out;
   }
 
-  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, MOOD_C, MOOD_I, moodOf, moodLabel, moodLevel, moodCare, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, MOOD_C, MOOD_I, moodOf, moodLabel, moodLevel, moodCare, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, isShut, dueLabel, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);
