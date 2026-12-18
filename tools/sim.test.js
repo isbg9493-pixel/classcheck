@@ -1488,6 +1488,58 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     Object.keys(db.data.bank.ledger[sidB] || {}).forEach(() => {});
   }
 
+  // ㉗-2 📈 수요에 따른 물가 자동 조정 (지난주 신청 수 → 오르내림, 기준 밑·3배 위로는 안 감)
+  console.log('㉗-2 물가 자동 조정');
+  {
+    const B = tw.BANK;
+    ok(B.marketNext({ price: 10, stock: 2, period: 'week' }, 5).price === 12 && B.marketNext({ price: 10, stock: 2, period: 'week' }, 2).price === 11 &&
+       B.marketNext({ price: 10, base: 10, stock: 2, period: 'week' }, 0).price === 10 && B.marketNext({ price: 20, base: 10, stock: 2, period: 'week' }, 0).price === 18 &&
+       B.marketNext({ price: 29, base: 10, stock: 1, period: 'week' }, 9).price === 30 && B.marketNext({ price: 5, base: 5, stock: 0, period: 'none' }, 3).price === 6 &&
+       B.marketNext({ price: 10, base: 10, stock: 2, period: 'week' }, 1).price === 10,
+       '계산: 2배↑ +20% · 재고만큼 +10% · 절반 미만 −10% · 기준보다 안 내려감 · 기준의 3배에서 멈춤 · 재고 없는 품목은 한 주 3개가 보통');
+    const sid = Object.keys(db.data.roster).filter((k) => db.data.roster[k].active !== false).sort()[3];
+    const prevAt = db.now - 7 * 864e5;
+    await tw.T.FB.update('', {
+      'bank/shop/zmk1': { icon: '🍭', name: '사탕', price: 10, stock: 2, period: 'week', effect: '', order: 90, on: true },
+      'bank/shop/zmk2': { icon: '📘', name: '공책', price: 20, stock: 2, period: 'week', effect: '', order: 91, on: true },
+      'bank/shop/zmk3': { icon: '👑', name: '왕관', price: 29, stock: 1, period: 'week', effect: '', order: 92, on: true } });
+    tw.T.go('bank'); click(tw, '#bseg [data-v="shop"]'); await tick(80);
+    ok(/물가 자동 조정/.test(tw.document.querySelector('#bbody').textContent) && tw.document.querySelector('#bbody #mkT'), '선생님 상점에 [📈 물가 자동 조정] 켜기');
+    click(tw, '#bbody #mkT'); await tick(200);
+    ok(db.data.meta.market && db.data.meta.market.on === true && db.data.meta.market.wk === B.periodKey('week', new Date(db.now)) && db.data.bank.shop.zmk1.base === 10 && db.data.bank.shop.snack.base === 30, '켜면 지금 값이 기준 가격 · 이번 주부터 셈');
+    // 시험용: 왕관은 이미 많이 오른 상태(기준 10), 공책은 기준 10 에 지금 20
+    const ords = {};
+    for (let k = 0; k < 5; k++) ords['bank/orders/' + sid + '/zm1' + k] = { item: 'zmk1', name: '사탕', price: 10, at: prevAt, state: k % 2 ? 'ok' : 'no', pk: 'x' };
+    for (let k = 0; k < 4; k++) ords['bank/orders/' + sid + '/zm3' + k] = { item: 'zmk3', name: '왕관', price: 29, at: prevAt, state: 'wait', pk: 'x' };
+    ords['bank/orders/' + sid + '/zmnow'] = { item: 'zmk2', name: '공책', price: 20, at: db.now, state: 'wait', pk: 'x' };   // 이번 주 신청은 다음 주에 셈
+    await tw.T.FB.update('', Object.assign({}, ords, { 'bank/shop/zmk2/base': 10, 'bank/shop/zmk3/base': 10, 'meta/market/wk': '2000-01-03' }));
+    await tick(1800);
+    const S = db.data.bank.shop;
+    ok(S.zmk1.price === 12 && S.zmk1.chg === 1, '지난주 신청 5 / 재고 2 → +20% (10 → 12, ▲)');
+    ok(S.zmk2.price === 18 && S.zmk2.chg === -1, '지난주 신청 0 → −10% (20 → 18, ▼) · 이번 주 신청은 안 셈');
+    ok(S.zmk3.price === 30, '아무리 많이 찾아도 기준의 3배(30)에서 멈춤');
+    ok(S.snack.price === 30 && db.data.meta.market.wk === B.periodKey('week', new Date(db.now)) && /사탕 10→12/.test(db.data.meta.market.log), '기준 가격인 품목은 안 찾아도 그대로 · 이번 주 조정 기록');
+    await tw.T.FB.update('', { 'bank/shop/zmk1/on': true }); await tick(1500);
+    ok(db.data.bank.shop.zmk1.price === 12, '같은 주에는 다시 조정하지 않음');
+    click(tw, '#bseg [data-v="shop"]'); await tick(80);
+    ok(/기준 10 · 최고 30 · 지금 120%/.test(tw.document.querySelector('#bbody').textContent), '선생님 카드: 기준·최고·지금 %');
+    click(sw, '#tabs .tab[data-t="mkl"]'); await tick(120);
+    const st = sw.document.querySelector('#app').textContent;
+    ok(/물가가 움직여요/.test(st) && /▲ 인기!/.test(st) && /▼ 내렸어요/.test(st) && /처음 값 10 MKL/.test(st), '학생 상점: 물가 안내 · ▲ 인기 · ▼ 내렸어요 · 처음 값');
+    let bad = false; await sc.set('bank/orders/s01/zmx', { item: 'zmk1', name: '사탕', price: 10, at: db.now, state: 'wait', pk: 'x' }).catch(() => { bad = true; });
+    ok(bad, '옛 값(10)으로는 신청 못 함 — 지금 값(12)으로만');
+    // 선생님이 값을 고치면 새 기준
+    tw.document.querySelector('#bbody [data-e="zmk1"]').click(); await tick(60);
+    const m = tw.document.querySelector('.modal'); m.querySelector('#pr').value = '15'; m.querySelector('#ok').click(); await tick(150);
+    ok(db.data.bank.shop.zmk1.base === 15 && db.data.bank.shop.zmk1.price === 15, '물가 조정 중 값을 고치면 그 값이 새 기준 가격');
+    // 끄기 → 모두 기준 가격으로
+    click(tw, '#bbody #mkT'); await confirmAsk(tw); await tick(200);
+    ok(!db.data.meta.market.on && db.data.bank.shop.zmk2.price === 10 && db.data.bank.shop.zmk3.price === 10 && db.data.bank.shop.zmk2.base == null, '끄면 모든 값이 기준 가격으로 돌아감');
+    const del = { 'bank/shop/zmk1': null, 'bank/shop/zmk2': null, 'bank/shop/zmk3': null, 'meta/market': null };
+    Object.keys(ords).forEach((k) => { del[k] = null; });
+    await tw.T.FB.update('', del); await tick(150);
+  }
+
   // ㉘ 👥 명단을 다시 올린 뒤 (이름 고침·한 명 빠짐): 같은 번호 = 같은 학생, 기록은 남음
   console.log('㉘ 명단 다시 올리기 뒤 기록');
   {

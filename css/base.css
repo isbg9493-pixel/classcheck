@@ -286,3 +286,12 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 
 /* ♿ 이 앱은 밝은 화면 하나만 있다 → 기기가 다크 모드여도 입력칸·스크롤바가 어둡게 바뀌지 않게 (2026-12-16) */
 :root{color-scheme:light}
+
+/* 📈 물가 자동 조정 (2026-12-18) — 학생·선생님 상점 공용 */
+.mk-chg { font-size: .72em; font-weight: 900; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
+.mk-chg.up { background: #ffe3e3; color: #c92a2a; }
+.mk-chg.dn { background: #e3f2ff; color: #1864ab; }
+.mk-box { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin: 8px 0 12px; border-radius: 14px; background: rgba(0,0,0,.04); border: 1px dashed rgba(0,0,0,.15); }
+.mk-box.on { background: #fff8e1; border-color: #f0b400; }
+.mk-box .grow > b { margin-right: 4px; }
+.mk-note { margin: 0 0 8px; }

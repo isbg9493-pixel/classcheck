@@ -131,5 +131,19 @@
 
   /** 오늘 앱별로 받은 합 */
   const todayByApp = (daily, ms) => (daily || {})[dayNo(ms || Date.now())] || {};
-  root.BANK = { GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
+  /* 📈 수요에 따른 물가(2026-12-18): 지난주 신청 수 ÷ 한 주 재고 = 수요.
+   * 2배 넘게 몰리면 +20% · 재고만큼 이상 +10% · 재고의 절반도 안 되면 −10% · 그 사이면 그대로.
+   * 값은 기준 가격(base = 선생님이 정한 값)보다 내려가지 않고, 기준 가격의 3배를 넘지 않는다.
+   * 재고 제한이 없는 품목은 한 주 3개를 '보통'으로 본다. 매달·없음 기간 재고는 4로 나눠 한 주 몫으로 */
+  const MARKET = { up2: 2, up1: 1, down: 0.5, k2: 0.2, k1: 0.1, kd: 0.1, max: 3, free: 3 };
+  function marketCap(it) { if (!(it.stock > 0)) return MARKET.free; return it.period === 'week' ? it.stock : Math.max(1, it.stock / 4); }
+  function marketNext(it, req) {
+    const base = Number(it.base) || Number(it.price) || 1, now = Number(it.price) || base, r = (req || 0) / marketCap(it);
+    const k = r >= MARKET.up2 ? MARKET.k2 : r >= MARKET.up1 ? MARKET.k1 : r < MARKET.down ? -MARKET.kd : 0;
+    let p = now;
+    if (k) { let d = Math.round(now * k); if (!d) d = k > 0 ? 1 : -1; p = now + d; }
+    p = Math.max(base, Math.min(Math.round(base * MARKET.max), p));
+    return { price: p, base, chg: p > now ? 1 : p < now ? -1 : 0, r };
+  }
+  root.BANK = { MARKET, marketCap, marketNext, GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
 })(typeof window !== 'undefined' ? window : globalThis);

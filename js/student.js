@@ -720,7 +720,10 @@
     const left = (it) => (it.stock ? it.stock - (Number(((K.sold[it.id] || {})[BANK.periodKey(it.period)])) || 0) : Infinity);
     const shopHtml = shop.map((it) => {
       const l = left(it), can = bal - pend >= it.price && l > 0;
-      return '<div class="shop-card' + (can ? '' : ' cant') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b><div class="price">' + it.price + ' MKL</div>' +
+      const mk = S.meta.market && S.meta.market.on && it.base;   // 📈 물가: 지난주 인기에 따라 오르내림
+      return '<div class="shop-card' + (can ? '' : ' cant') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b><div class="price">' + it.price + ' MKL' +
+        (mk && it.chg > 0 ? ' <span class="mk-chg up">▲ 인기!</span>' : mk && it.chg < 0 ? ' <span class="mk-chg dn">▼ 내렸어요</span>' : '') + '</div>' +
+        (mk && it.price !== it.base ? '<div class="small muted">처음 값 ' + it.base + ' MKL</div>' : '') +
         '<div class="small muted">' + (it.stock ? (l > 0 ? '남은 ' + l + '개' : '이번 ' + (it.period === 'week' ? '주' : '달') + ' 다 팔렸어요') : '') + '</div>' +
         '<button class="btn sm' + (can ? ' primary' : '') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>' + (l > 0 ? (bal - pend >= it.price ? '사기' : (it.price - (bal - pend)) + ' MKL 더 모으기') : '품절') + '</button></div>';
     }).join('');
@@ -733,7 +736,7 @@
       : !Object.keys(K.apps || {}).length ? '<p class="b-foot">⏳ 선생님이 MKL을 준비하고 있어요. 선생님 화면이 한 번 열리면 시작돼요.</p>' : '';
     $('view').innerHTML = '<div class="card' + (S.anim ? ' fadein' : '') + '">' + notice + '<div class="mkl-bal">💰 ' + bal + ' <small>MKL</small></div>' + (pend ? '<p class="small muted">신청 중 ' + pend + ' MKL (선생님이 승인하면 빠져요)</p>' : '') +
       '<p class="small muted">오늘 모은 MKL (앱마다 하루 상한이 있어요)</p><div class="mkl-apps">' + (appsHtml || '<span class="muted small">아직 설정 전이에요.</span>') + '</div>' + goalHtml +
-      '<h3 class="sec">🏪 상점</h3>' + (shopHtml ? '<div class="shop-grid">' + shopHtml + '</div>' : '<p class="muted small">상점이 아직 열리지 않았어요.</p>') +
+      '<h3 class="sec">🏪 상점</h3>' + (S.meta.market && S.meta.market.on ? '<p class="small muted mk-note">📈 <b>물가가 움직여요!</b> 지난주에 많이 찾은 물건은 값이 오르고, 덜 찾은 물건은 내려요. 처음 값보다 싸지지는 않고, 처음 값의 3배를 넘지는 않아요. 월요일마다 바뀌어요.</p>' : '') + (shopHtml ? '<div class="shop-grid">' + shopHtml + '</div>' : '<p class="muted small">상점이 아직 열리지 않았어요.</p>') +
       (ordHtml ? '<h3 class="sec">🧾 내 구매 신청</h3><ul class="mkl-led">' + ordHtml + '</ul>' : '') +
       '<h3 class="sec">📒 최근 기록</h3>' + (led ? '<ul class="mkl-led">' + led + '</ul>' : '<p class="muted small">체크보드를 다 채우거나 원정·글쓰기를 하면 MKL이 쌓여요!</p>') + '</div>';
     $('view').querySelectorAll('[data-buy]').forEach((x) => (x.onclick = async () => {

@@ -86,6 +86,45 @@
     }, 1000);
   };
 
+  /* 📈 수요에 따른 물가 (2026-12-18, meta/market = {on, wk}) — 주가 바뀐 뒤 선생님 화면이 처음 열릴 때 한 번,
+   * 지난주 신청 수(대기·승인·반려 모두 = 사고 싶어 한 수)로 품목마다 BANK.marketNext → bank/shop/{품목}/price·base·chg.
+   * 이미 들어온 신청은 신청할 때 값 그대로 승인된다(주문에 가격이 들어 있음). 규칙 변경 없음(상점 칸은 더 넣을 수 있음) */
+  const MK = () => (T.d.meta || {}).market || {};
+  function lastWeekReq() {
+    const prev = BANK.periodKey('week', new Date(T.FB.now() - 7 * 864e5)), out = {};
+    Object.values(B().orders || {}).forEach((os) => Object.values(os || {}).forEach((o) => { if (o && o.item && BANK.periodKey('week', new Date(o.at)) === prev) out[o.item] = (out[o.item] || 0) + 1; }));
+    return out;
+  }
+  let mkTimer = null;
+  T.marketSync = () => {
+    clearTimeout(mkTimer);
+    mkTimer = setTimeout(() => {
+      const m = MK(); if (!m.on || !T.d.bank || T.bankDenied || !B().shop) return;
+      const wk = BANK.periodKey('week', new Date(T.FB.now()));
+      if (m.wk === wk) return;
+      const req = lastWeekReq(), up = { 'meta/market/wk': wk, 'meta/market/at': T.FB.now() }, log = [];
+      Object.keys(B().shop).forEach((id) => {
+        const it = B().shop[id]; if (!it || !it.name) return;
+        const n = BANK.marketNext(it, req[id] || 0);
+        up['bank/shop/' + id + '/base'] = n.base; up['bank/shop/' + id + '/chg'] = n.chg;
+        if (n.price !== it.price) { up['bank/shop/' + id + '/price'] = n.price; log.push((it.icon || '') + it.name + ' ' + it.price + '→' + n.price); }
+      });
+      up['meta/market/log'] = log.join(' · ').slice(0, 400) || '바뀐 값 없음';
+      T.FB.update('', up).catch(() => {});
+    }, 1200);
+  };
+  // 켜기: 지금 값을 기준 가격으로 · 이번 주부터 세기 / 끄기: 모든 값을 기준 가격으로 되돌림
+  async function marketToggle() {
+    const on = !MK().on, up = { 'meta/market/on': on || null, 'meta/market/wk': on ? BANK.periodKey('week', new Date(T.FB.now())) : null, 'meta/market/log': null };
+    if (!on && !(await ask('📈 물가 자동 조정을 끌까요?\n모든 품목 값이 처음 정한 기준 가격으로 돌아가요.', '끄기'))) return;
+    Object.keys(B().shop || {}).forEach((id) => {
+      const it = B().shop[id]; if (!it || !it.name) return;
+      if (on) { if (!it.base) up['bank/shop/' + id + '/base'] = it.price; up['bank/shop/' + id + '/chg'] = 0; }
+      else { if (it.base) up['bank/shop/' + id + '/price'] = it.base; up['bank/shop/' + id + '/chg'] = null; up['bank/shop/' + id + '/base'] = null; }
+    });
+    await T.FB.update('', up).then(() => toast(on ? '물가 자동 조정을 켰어요. 다음 주 월요일부터 지난주 인기에 따라 값이 바뀌어요.' : '껐어요. 값이 기준 가격으로 돌아갔어요.')).catch(() => toast('저장하지 못했어요.'));
+  }
+
   /* ---------- 학생 통장 ---------- */
   function acct(el) {
     const weekFrom = BANK.periodKey('week');
@@ -275,8 +314,12 @@
     Object.values(B().orders || {}).forEach((os) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') wait[o.item] = (wait[o.item] || 0) + 1; }));
     el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🏪 MKL 상점</h2><button class="btn primary" id="add">＋ 품목 추가</button></div>' +
       '<p class="small muted">가격은 보통 학생이 한 주에 40~60 MKL 버는 것을 기준으로 정했어요. 지운 품목의 지난 구매 기록은 남아요.</p>' +
+      '<div class="mk-box' + (MK().on ? ' on' : '') + '"><div class="grow"><b>📈 수요에 따라 물가 자동 조정</b> ' + (MK().on ? '<span class="chip ok">켜짐</span>' : '<span class="chip">꺼짐</span>') +
+        '<div class="small muted">매주 월요일, 지난주 신청이 재고의 2배 넘으면 +20% · 재고만큼 넘으면 +10% · 절반도 안 되면 −10%. <b>기준 가격 밑으로는 안 내려가고, 기준의 3배(300%)를 넘지 않아요.</b> 재고 제한이 없는 품목은 한 주 3개를 보통으로 봐요.</div>' +
+        (MK().on && MK().log ? '<div class="small">지난 조정(' + esc(MK().wk || '') + '): ' + esc(MK().log) + '</div>' : '') + '</div>' +
+        '<button class="btn sm' + (MK().on ? ' ghost' : ' primary') + '" id="mkT">' + (MK().on ? '끄기' : '켜기') + '</button></div>' +
       '<div class="shop-grid">' + list.map((it, i) => '<div class="shop-card' + (it.on ? '' : ' off') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b>' +
-        '<div class="price">' + it.price + ' MKL</div><div class="small muted">' + (it.stock ? '<b class="' + (it.stock - (cnt[it.id] || 0) <= 0 ? 'neg' : '') + '">남은 ' + Math.max(0, it.stock - (cnt[it.id] || 0)) + ' / ' + it.stock + '개</b> · ' + esc(BANK.PERIODS[it.period]) + (wait[it.id] ? ' · ⏳ 신청 ' + wait[it.id] : '') : '재고 제한 없음' + (cnt[it.id] ? ' · 팔린 ' + cnt[it.id] : '')) + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
+        '<div class="price">' + it.price + ' MKL' + (MK().on && it.base ? ' <span class="mk-chg ' + (it.chg > 0 ? 'up' : it.chg < 0 ? 'dn' : '') + '">' + (it.chg > 0 ? '▲' : it.chg < 0 ? '▼' : '') + '</span><div class="small muted">기준 ' + it.base + ' · 최고 ' + Math.round(it.base * BANK.MARKET.max) + (it.price !== it.base ? ' · 지금 ' + Math.round(it.price / it.base * 100) + '%' : '') + '</div>' : '') + '</div><div class="small muted">' + (it.stock ? '<b class="' + (it.stock - (cnt[it.id] || 0) <= 0 ? 'neg' : '') + '">남은 ' + Math.max(0, it.stock - (cnt[it.id] || 0)) + ' / ' + it.stock + '개</b> · ' + esc(BANK.PERIODS[it.period]) + (wait[it.id] ? ' · ⏳ 신청 ' + wait[it.id] : '') : '재고 제한 없음' + (cnt[it.id] ? ' · 팔린 ' + cnt[it.id] : '')) + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
         '<div class="row"><button class="btn sm" data-l="' + i + '"' + (i ? '' : ' disabled') + '>◀</button><button class="btn sm" data-r="' + i + '"' + (i < list.length - 1 ? '' : ' disabled') + '>▶</button>' +
         '<button class="btn sm" data-e="' + it.id + '">수정</button><button class="btn sm ghost" data-t="' + it.id + '">' + (it.on ? '끄기' : '켜기') + '</button><button class="btn sm ghost" data-d="' + it.id + '">삭제</button></div></div>').join('') + '</div></div>';
     const move = (i, j) => { const a = list.slice(); [a[i], a[j]] = [a[j], a[i]]; const up = {}; a.forEach((x, k) => { up['bank/shop/' + x.id + '/order'] = k; }); T.upd('', up).catch(() => {}); };
@@ -286,12 +329,13 @@
     el.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => T.save('bank/shop/' + x.dataset.t + '/on', !B().shop[x.dataset.t].on)));
     el.querySelectorAll('[data-d]').forEach((x) => (x.onclick = async () => { if (await ask('"' + B().shop[x.dataset.d].name + '" 품목을 지울까요?', '지우기', true)) T.save('bank/shop/' + x.dataset.d, null, '지웠어요.'); }));
     $('add').onclick = () => editItem(null);
+    $('mkT').onclick = marketToggle;
   }
   function editItem(id) {
     const it = id ? B().shop[id] : { icon: '🎁', name: '', price: 50, stock: 0, period: 'none', effect: '', on: true, order: 99 };
     const m = T.modal('<h3>' + (id ? '품목 수정' : '품목 추가') + '</h3>' +
       '<div class="row"><input id="ic" value="' + esc(it.icon || '') + '" maxlength="4" style="width:64px;font-size:24px;text-align:center"><input id="nm" class="grow" maxlength="30" placeholder="품목 이름" value="' + esc(it.name) + '"></div>' +
-      '<label class="field"><span>가격 (MKL)</span><input id="pr" type="number" min="1" max="100000" value="' + it.price + '"></label>' +
+      (MK().on && it.base ? '<p class="small muted">📈 물가 조정 중이에요. 여기 넣는 값이 새 <b>기준 가격</b>이 되고, 지금 값도 이 값으로 돌아가요.</p>' : '') + '<label class="field"><span>가격 (MKL)</span><input id="pr" type="number" min="1" max="100000" value="' + (MK().on && it.base ? it.base : it.price) + '"></label>' +
       '<label class="field"><span>재고 (0 = 제한 없음)</span><input id="st" type="number" min="0" max="999" value="' + it.stock + '"></label>' +
       '<label class="field"><span>재고가 다시 차는 때</span><select id="pe">' + Object.entries(BANK.PERIODS).map(([k, v]) => '<option value="' + k + '"' + (it.period === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       '<label class="field"><span>승인했을 때 자동 효과</span><select id="ef">' + Object.entries(BANK.EFFECTS).map(([k, v]) => '<option value="' + k + '"' + ((it.effect || '') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
@@ -300,6 +344,7 @@
       const v = { icon: m.querySelector('#ic').value.trim() || '🎁', name: m.querySelector('#nm').value.trim(), price: Math.round(Number(m.querySelector('#pr').value)), stock: Math.max(0, Math.round(Number(m.querySelector('#st').value) || 0)), period: m.querySelector('#pe').value, effect: m.querySelector('#ef').value, on: it.on !== false, order: it.order == null ? 99 : it.order };
       if (!v.name) return toast('품목 이름을 써 주세요.');
       if (!(v.price >= 1)) return toast('가격은 1 이상이에요.');
+      if (MK().on) { v.base = v.price; v.chg = 0; }   // 📈 물가 조정 중: 선생님이 넣은 값이 새 기준 가격(지금 값도 그 값으로)
       await T.save('bank/shop/' + (id || 'i' + BANK.newId().slice(-8)), v, '저장했어요.').catch(() => {});
       m.close();
     };
