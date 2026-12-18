@@ -437,6 +437,7 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .duel-box h2{margin:6px 0 4px;font-family:Jua,sans-serif;font-weight:400;font-size:26px;color:#b07a00}
 .duel-who{margin:0;font-size:18px}
 .duel-rec{margin:8px 0 10px;font-size:15px}
+.duel-rg{margin:-4px 0 10px;font-size:14px;color:#7a5200}
 .duel-g{display:inline-block;padding:2px 10px;border-radius:99px;background:#fff1c2;color:#7a5200;font-weight:800}
 .duel-bar{height:8px;border-radius:99px;background:#eee;overflow:hidden;margin-bottom:12px}.duel-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fbf71,#f5b800)}
 .duel-btns{display:flex;gap:8px}.duel-btns .btn{flex:1;font-size:19px}

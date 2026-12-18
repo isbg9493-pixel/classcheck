@@ -5,7 +5,7 @@
  * 화면 위에 알림 창이 뜬다. [⚔️ 받기] → 골든벨 혼자 연습이 새 탭으로 열리며 그 대결 방에 바로 들어간다.
  *
  * Firebase (체크보드)
- *   duelcall/{받는 sid}  {from: 보낸 sid, n: 보낸 친구 이름, code: 골든벨 대결 방 4자리, at, w, l, d, p(친구 전적·대결 점수), g?, st?: ok|no|busy}
+ *   duelcall/{받는 sid}  {from: 보낸 sid, n: 보낸 친구 이름, code: 골든벨 대결 방 4자리, at, w, l, d, p(친구 전적·대결 점수), g?, rg?(문제 범위 글), st?: ok|no|busy}
  *   보내기·취소 = 보낸 학생(골든벨이 wonri-engine bank-client 의 callSend 로 씀) · 답(st)·지우기 = 받는 학생(여기)
  *   규칙: database.rules.json 의 duelcall
  *
@@ -48,6 +48,7 @@
       '<div class="duel-ic">⚔️</div><h2>골든벨 대결 신청!</h2>' +
       '<p class="duel-who"><b>' + esc(v.n || '친구') + '</b> 님이 1대1 대결을 하자고 해요</p>' +
       '<p class="duel-rec"><span class="duel-g">' + g[1] + ' ' + g[2] + '</span> ' + recText(v) + ' · ' + (Number(v.p) || 0) + '점</p>' +
+      (v.rg ? '<p class="duel-rg">📚 문제: ' + esc(String(v.rg).slice(0, 40)) + ' · 7문제</p>' : '') +
       '<div class="duel-bar"><i id="duelBar"></i></div>' +
       '<div class="duel-btns"><button class="btn primary" id="duelOk">⚔️ 받기</button><button class="btn ghost" id="duelNo">다음에</button></div>' +
       '<p class="small muted">받으면 골든벨이 새 창으로 열리고 바로 시작해요.</p></div>';

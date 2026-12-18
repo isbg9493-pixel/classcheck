@@ -2942,7 +2942,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.update('', { ['pins/' + X.sid]: '2468', ['pinset/' + X.sid]: true, 'bind/stuDa': { s: X.sid, p: '2468' }, ['pins/' + Y.sid]: '1357', ['pinset/' + Y.sid]: true, 'bind/stuDb': { s: Y.sid, p: '1357' },
       ['pins/' + Z.sid]: '9753', ['pinset/' + Z.sid]: true, 'bind/stuDc': { s: Z.sid, p: '9753' }, duelcall: null, 'meta/hub/bell': null });
     const ca = db.client('stuDa'), cb = db.client('stuDb'), cz = db.client('stuDc');
-    const call = (o) => Object.assign({ from: X.sid, n: X.name, code: '4821', at: db.now, w: 2, l: 1, d: 0, p: 7 }, o || {});
+    const call = (o) => Object.assign({ from: X.sid, n: X.name, code: '4821', at: db.now, w: 2, l: 1, d: 0, p: 7, rg: '사회 1-1 외 2개' }, o || {});
     ok(!(await den(ca.set('duelcall/' + Y.sid, call()))) && db.data.duelcall[Y.sid].code === '4821', '보낸 학생이 친구에게 대결 신청을 씀');
     ok(await den(ca.set('duelcall/' + X.sid, call())), '나에게는 못 보냄');
     ok(await den(cz.set('duelcall/' + Y.sid, call({ from: Z.sid }))), '아직 답하지 않은 남의 신청은 덮어쓰지 못함');
@@ -2954,7 +2954,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const sw = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/s-duel.js', 'js/student.js'], cb); await tick(250);
     let opened = ''; sw.open = (u) => { opened = u; return {}; };
     const pop = () => sw.document.getElementById('duelPop');
-    ok(pop() && new RegExp(X.name).test(pop().textContent) && /2승 1패/.test(pop().textContent) && /7점/.test(pop().textContent), '체크보드 학생 화면에 알림 창(친구 이름·전적·점수)');
+    ok(pop() && new RegExp(X.name).test(pop().textContent) && /2승 1패/.test(pop().textContent) && /7점/.test(pop().textContent) && /사회 1-1 외 2개/.test(pop().textContent), '체크보드 학생 화면에 알림 창(친구 이름·전적·점수·문제 범위)');
     sw.document.getElementById('duelOk').click(); await tick(80);
     ok(/\/goldenbell\/practice\.html\?duel=4821$/.test(opened), '[받기] → 골든벨 혼자 연습이 새 창으로 (방 코드 함께)');
     ok(db.data.duelcall[Y.sid].st === 'ok' && !pop(), '받기 답(ok)이 적히고 창이 닫힘');
