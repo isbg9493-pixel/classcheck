@@ -279,6 +279,7 @@
           T._monthSet = true;
         }
         T.render();
+        if (T.dockSync) T.dockSync();   // 🔔 화면 옆 알림 단추 — 어느 메뉴에 있든 (t-home.js)
         if (T.arcSync) T.arcSync();   // 📚 점수 기록 맞추기 (t-score.js, 1초 모아서)
         if (k === 'bank' && T.soldSync) T.soldSync();
         if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤

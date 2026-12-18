@@ -621,7 +621,7 @@
       '<div class="field"><span>체크 전 아이콘</span><div id="ic1"></div></div>' +
       '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
-      '<label class="field" id="bmBox"><span>메모 (학생 화면에 보여요, 선택)</span><input id="bm" maxlength="80" value="' + esc(b.kind === 'memo' ? '' : b.memo || '') + '" placeholder="예) 내일까지 · 부모님 서명 꼭!"></label>' +
+      '<label class="field" id="bmBox"><span>📝 설명 (학생 화면에 크게 보여요 · 여러 줄 쓸 수 있어요 · 선택)</span><textarea id="bm" maxlength="1000" rows="5" style="width:100%" placeholder="예) 수학 익힘책 52~53쪽을 풀고 사진을 찍어 올려요.&#10;내일 아침까지!">' + esc(b.kind === 'memo' ? '' : b.memo || '') + '</textarea></label>' +   // 2026-12-18: 한 줄 칸(80자)이라 설명을 제대로 못 썼다 → 알림장처럼 큰 칸
       '<label class="field" id="memoBox"><span>📢 알림장 내용 (학생이 읽어요)</span><textarea id="bmL" maxlength="3000" rows="6" placeholder="1. 내일 준비물: 리코더, 색연필&#10;2. 수학 익힘책 52~53쪽&#10;3. 금요일 현장체험학습 동의서 내기">' + esc(b.kind === 'memo' ? b.memo || '' : '') + '</textarea></label>' +
       '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span>' +
         '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
@@ -1041,7 +1041,7 @@
     kEl.innerHTML = top + tabs +
       '<div class="k-head"><h1 class="jua">' + esc(b.emoji || '📘') + ' ' + esc(b.title) + '</h1>' + (askL.length ? '<button class="btn primary" id="kOk">👀 선생님 확인 ' + askL.length + '명</button>' : '') +
       '<div class="k-num"><b>' + done + '</b>/' + nd.length + '</div></div><div class="bar"><i style="width:' + (nd.length ? done / nd.length * 100 : 0) + '%"></i></div>' +
-      '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · <b class="k-memo">' + esc(b.memo) + '</b>' : '') + '</p>' +
+      '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · <b class="k-memo">' + esc(String(b.memo).split('\n')[0].slice(0, 60)) + (String(b.memo).length > 60 || /\n/.test(b.memo) ? '…' : '') + '</b>' : '') + '</p>' +
       '<div class="k-grid" id="kGrid">' + tiles + '</div>';
     kioskFit();
     $('kOut').onclick = kioskExit;

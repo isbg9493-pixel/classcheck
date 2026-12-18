@@ -11,8 +11,8 @@
   'use strict';
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
 
-  T.pages.home = {
-    render(el) {
+  /** 홈·알림 단추가 함께 쓰는 계산: 오늘 출결·보드·점수·MKL 을 보고 '지금 처리할 일' 줄을 만든다 */
+  function gather() {
       const day = todayStr(), now = new Date(), meta = T.d.meta || {};
       const st = T.students(), B = T.d.boards || {}, bank = T.d.bank || {};
       const off = typeof offDay === 'function' ? offDay(day, meta) : null;
@@ -78,6 +78,13 @@
       if (st.length && (bkAge < 0 || bkAge >= 14)) alerts.push('<button class="h-alert" data-bk="1"><i>💾</i><span><b>' + (bkAge < 0 ? '아직 백업을 받은 적이 없어요' : '백업한 지 ' + bkAge + '일 지났어요') + '</b><small>누르면 지금 백업 파일을 내려받아요 (명단·체크·사진·MKL 모두)</small></span><em>⬇</em></button>');
       if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
 
+      return { day, now, meta, st, off, attList, absent, mdN, mdCare, alerts };
+  }
+
+  T.pages.home = {
+    render(el) {
+      const { day, now, meta, st, off, attList, absent, mdN, mdCare, alerts } = gather();
+      const urgent = alerts.filter((h) => h.indexOf('h-alert bad') >= 0);   // 규칙 게시 같은 급한 것만 홈에도 그대로 둔다(나머지는 알림 단추)
       // ----- ② 오늘 네 가지: 출석 · 시간표 · 급식 · 학사일정 (쉬는 날이면 시간표·급식은 다음 학교 가는 날 것) -----
       const P = T.d.portal || {};
       let sd = day; for (let i = 0; i < 14 && offDay(sd, meta); i++) sd = PORTAL.addDays(sd, 1);
@@ -112,15 +119,66 @@
         '<div class="h-hello"><h2 class="jua">' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + WD[now.getDay()] + '요일</h2>' +
         '<p class="muted small">' + esc(meta.name || '우리반') + ' · 학생 ' + st.length + '명' + (off ? ' · <b class="warn-text">오늘은 쉬는 날(' + esc(typeof off === 'string' ? off : '휴일') + ')</b>' : '') + '</p></div>' +
         '<div class="h-four">' + cAtt + (T.workHome ? T.workHome() : '') + cCal + cMeal + cTt + '</div>' +   // 출석 → ✅ 오늘 할 일(내 업무) → 학사일정(모두 가로로 길게) → 급식 | 시간표 반반
-        (T.insightHome ? T.insightHome() : '') +   // 🫶 살펴볼 친구 · 📊 지난주 한눈에(숫자만 — 이름은 눌러야 뜨는 창에)
-        (alerts.length ? '<h3 class="h-cap">지금 처리할 일</h3><div class="h-alerts">' + alerts.join('') + '</div>' : '');   // 네 가지가 늘 맨 위(처리할 일이 많아도 안 밀리게)
+        (urgent.length ? '<div class="h-alerts">' + urgent.join('') + '</div>' : '');   // 🔔 처리할 일 · 🫶 살펴볼 친구 · 📊 지난주 한눈에는 화면 옆 알림 단추(#tdock)로 옮겼다(2026-12-18 — 홈에 길게 늘어져 자리만 차지했다)
+      T.dockRender();
 
       if (T.workBind) T.workBind(el);   // ✅ 오늘 할 일: 체크(끝냄)·자세히·업무 넣기 (t-work.js)
-      el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => T.go(x.dataset.go)));
-      if (T.insightBind) T.insightBind(el);
-      el.querySelectorAll('[data-bk]').forEach((x) => (x.onclick = () => { x.disabled = true; toast('백업 파일을 만드는 중이에요…'); T.backup().then(() => toast('백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요.'), () => toast('백업하지 못했어요. 설정 → 💾 데이터에서 다시 해 주세요.')); }));
-      el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => T.portalOpen(x.dataset.pv)));
-      el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { T.go('boards'); T.openBoard(x.dataset.b); }));
+      bindGo(el);
     },
   };
+
+  /** 알림 줄·홈 칸의 단추 잇기(data-go 메뉴 · data-pv 학급 칸 · data-b 보드 · data-bk 백업). after = 누른 뒤 할 일(창 닫기) */
+  function bindGo(el, after) {
+      const fin = () => { if (after) after(); };
+      el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => { fin(); T.go(x.dataset.go); }));
+      el.querySelectorAll('[data-bk]').forEach((x) => (x.onclick = () => { x.disabled = true; fin(); toast('백업 파일을 만드는 중이에요…'); T.backup().then(() => toast('백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요.'), () => toast('백업하지 못했어요. 설정 → 💾 데이터에서 다시 해 주세요.')); }));
+      el.querySelectorAll('[data-pv]').forEach((x) => (x.onclick = () => { fin(); T.portalOpen(x.dataset.pv); }));
+      el.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { fin(); T.go('boards'); T.openBoard(x.dataset.b); }));
+  }
+
+  /* ---------- 🔔 화면 옆 알림 단추 (#tdock, 2026-12-18) ----------
+   * 홈 아래에 길게 늘어져 있던 '지금 처리할 일'·'살펴볼 친구'·'지난주 한눈에'를 화면 오른쪽에 늘 떠 있는 단추 셋으로 옮겼다.
+   *  - 어느 메뉴에 있든 보인다. 누르면 창(이름·내용은 창 안에만 — 교실 TV 대비는 그대로).
+   *  - 새 내용이 있으면 불(.lit), 한 번 열어 보면 반투명(.seen). '봤다'는 이 기기에 기억(dock_seen) — 내용이 달라지면 다시 불.
+   *  - 폰(560px 이하)은 단추 하나(🔔)로 모아 아래 메뉴 위에 띄우고, 누르면 세 가지를 한 창에. */
+  const strip = (h) => String(h).replace(/<small>[\s\S]*?<\/small>/g, '').replace(/<[^>]+>/g, '').trim();
+  function dockState() {
+    const G = gather(), sg = T.insight ? T.insight.signals() : [];
+    const mon = PORTAL.addDays(PORTAL.mondayOf(G.day), -7), W = T.insight ? T.insight.weekSummary(mon) : { days: [] };
+    const seen = store.get('dock_seen') || {};
+    const sig = { todo: G.alerts.map(strip).join('|'), care: sg.map((x) => x.s.sid + ':' + x.why.join(',')).join('|'), week: W.days.length ? mon : '' };
+    const lit = { todo: !!sig.todo && sig.todo !== seen.todo, care: !!sig.care && sig.care !== seen.care, week: !!sig.week && sig.week !== seen.week };
+    return { G, sg, W, mon, sig, lit, n: { todo: G.alerts.length, care: sg.length, week: 0 } };
+  }
+  function markSeen(D, keys) { const seen = store.get('dock_seen') || {}; keys.forEach((k) => (seen[k] = D.sig[k])); store.set('dock_seen', seen); }
+  const todoHtml = (D) => (D.G.alerts.length ? '<div class="h-alerts">' + D.G.alerts.join('') + '</div>' : '<p class="muted">지금 처리할 일이 없어요 👍</p>');
+  function dockOpen(k) {
+    const D = dockState();
+    if (k === 'care') { markSeen(D, ['care']); T.dockRender(); return T.insightCare(); }
+    if (k === 'week') { markSeen(D, ['week']); T.dockRender(); return T.insightWeek(D.mon); }
+    const all = k === 'all';
+    const m = T.modal('<h3>🔔 지금 처리할 일' + (D.G.alerts.length ? ' ' + D.G.alerts.length + '개' : '') + '</h3>' + todoHtml(D) +
+      (all && T.insightHome ? '<h3 class="h-cap">우리 반 살펴보기</h3>' + (T.insightHome() || '<p class="muted small">아직 모인 기록이 없어요.</p>') : '') +
+      '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide dock-pop');
+    bindGo(m, () => m.close());
+    m.querySelectorAll('[data-ins]').forEach((b) => (b.onclick = () => { m.close(); dockOpen(b.dataset.ins); }));
+    markSeen(D, all ? ['todo', 'care', 'week'] : ['todo']); T.dockRender();
+  }
+  T.dockOpen = dockOpen;
+  T.dockRender = () => {
+    const shell = document.getElementById('shell'); if (!shell || !T.students) return;
+    let el = document.getElementById('tdock');
+    if (!el) { el = document.createElement('div'); el.id = 'tdock'; el.className = 'noprint'; shell.appendChild(el); document.body.classList.add('has-dock'); }
+    if (!T.students().length) { el.innerHTML = ''; return; }
+    const D = dockState();
+    const btn = (k, ico, label, n, lit) => '<button class="dk ' + (lit ? 'lit' : 'seen') + '" data-dk="' + k + '" title="' + label + '"><i>' + ico + '</i><span>' + label + '</span>' + (n ? '<b>' + n + '</b>' : '') + (lit ? '<u></u>' : '') + '</button>';
+    const anyLit = D.lit.todo || D.lit.care || D.lit.week;
+    const html = btn('todo', '🔔', '처리할 일', D.n.todo, D.lit.todo) + btn('care', '🫶', '살펴보기', D.n.care, D.lit.care) + btn('week', '📊', '지난주', 0, D.lit.week) +
+      btn('all', '🔔', '알림', D.n.todo + D.n.care, anyLit);
+    if (el._html === html) return;   // 같으면 다시 안 그린다(깜빡임·누르는 중 사라짐 방지)
+    el._html = html; el.innerHTML = html;
+    el.querySelectorAll('[data-dk]').forEach((b) => (b.onclick = () => dockOpen(b.dataset.dk)));
+  };
+  // 어느 메뉴에 있든 데이터가 바뀌면 맞춘다(계산이 가볍지 않아 0.6초 모아서)
+  let dkT = 0; T.dockSync = () => { clearTimeout(dkT); dkT = setTimeout(() => { try { T.dockRender(); } catch (e) {} }, 600); };
 })();

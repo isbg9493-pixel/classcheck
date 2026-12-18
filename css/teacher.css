@@ -817,3 +817,33 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .b-desc{margin:8px 0 2px;padding:12px 16px;border-radius:14px;background:#fffdf4;border:2px solid #f3e3b0;font-size:19px;line-height:1.6;font-weight:600;white-space:pre-line;word-break:keep-all}
 .k-memo{color:var(--ink,#223);font-size:1.25em}
 @media (max-width:560px){.b-desc{font-size:16px;padding:10px 12px}}
+
+/* 🔔 화면 옆 알림 단추 (#tdock, 2026-12-18) — 늘 떠 있고, 새 내용이면 불(.lit) · 본 뒤엔 반투명(.seen) */
+#tdock{position:fixed;right:max(10px,calc((100vw - 1280px)/2 - 78px));top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:12px}
+#tdock:empty{display:none}
+#tdock .dk{position:relative;width:62px;min-height:62px;padding:8px 2px 6px;border-radius:18px;background:#fff;border:2px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.10);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:opacity .2s,transform .15s,box-shadow .2s}
+#tdock .dk i{font-style:normal;font-size:24px;line-height:1}
+#tdock .dk span{font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap}
+#tdock .dk b{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--sub);color:#fff;font-size:12px;line-height:22px;text-align:center}
+#tdock .dk.seen{opacity:.42}
+#tdock .dk.seen:hover,#tdock .dk.seen:focus-visible{opacity:1}
+#tdock .dk.lit{border-color:#f5a623;background:#fff8e6;box-shadow:0 0 0 4px rgba(245,166,35,.22),0 6px 18px rgba(245,166,35,.35)}
+#tdock .dk.lit span{color:#8a5a00}
+#tdock .dk.lit b{background:#e5484d}
+#tdock .dk u{position:absolute;left:-5px;top:-5px;width:12px;height:12px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px #fff;animation:dkPulse 1.6s ease-in-out infinite}
+@keyframes dkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+#tdock .dk:active{transform:scale(.95)}
+#tdock .dk[data-dk="all"]{display:none}
+/* 화면이 1440px 보다 좁으면(아이패드·노트북) 단추가 내용 위에 얹히므로 오른쪽에 자리를 비운다 */
+@media (min-width:561px) and (max-width:1440px){body.has-dock .t-main{padding-right:88px}}
+/* 📱 폰: 단추 하나로 모아 아래 메뉴 바로 위 오른쪽에(엄지 닿는 자리) — 누르면 세 가지를 한 창에 */
+@media (max-width:560px){
+  #tdock{top:auto;transform:none;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));gap:0}
+  #tdock .dk{display:none}
+  #tdock .dk[data-dk="all"]{display:flex;width:56px;min-height:56px;border-radius:50%;padding:0}
+  #tdock .dk[data-dk="all"] span{display:none}
+  #tdock .dk[data-dk="all"] i{font-size:26px}
+}
+@media (prefers-reduced-motion:reduce){#tdock .dk u{animation:none}}
+.dock-pop .h-alerts{margin-top:8px}
+.dock-pop .h-ins{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
