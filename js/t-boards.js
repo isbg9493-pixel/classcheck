@@ -192,7 +192,8 @@
         (b.lead ? ' <span class="chip pri" id="leadChip">👑 모둠장만 제출</span>' : '') +
         (b.closed ? ' <span class="chip bad">🔒 마감</span>' : '') + (b.archived ? ' <span class="chip">📦 보관됨</span>' : '') + (waiting(b) ? ' <span class="chip warn">⏰ ' + hm(b.pubAt) + ' 게시 예정 · 아직 학생에게 안 보여요</span>' : '') + '</h2>' +
         '<p class="muted small">' + (b.daily ? '날짜 <input type="date" id="day" value="' + day + '" max="' + todayStr() + '"> ' + (day === todayStr() ? '(오늘)' : '') : esc(b.date)) +
-        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + (b.memo && b.kind !== 'memo' ? ' · ' + esc(b.memo) : '') + '</p>' +
+        ' · 체크하면 ' + esc(b.emoji || '') + '→' + esc(b.done || '✅') + ' · ' + esc((SOUNDS[b.sound] || '').replace(/^\S+\s/, '')) + '</p>' +
+        (b.memo && b.kind !== 'memo' ? '<p class="b-desc" id="bDesc">' + esc(b.memo) + '</p>' : '') +   // 설명은 따로 크게(교실 TV 에서도 읽히게)
         (b.lead ? (function () { const G = T.groups((b.date || '').slice(0, 7)) || {}, L = leadsOf(b), gs = Object.keys(G);
           return '<p class="small lead-line" id="leadLine">' + (gs.length ? '👑 ' + esc(b.date) + ' 모둠장 — ' + gs.map((g) => '<span class="chip">' + esc(G[g].name || g) + ' <b>' + (L[g] ? esc(T.name(L[g])) : '모두 결석') + '</b></span>').join(' ') : '⚠️ ' + esc(monthLabel((b.date || '').slice(0, 7))) + ' 모둠이 아직 없어서 모든 학생이 내는 보드로 보여요. 명단·모둠에서 모둠을 정해 주세요.') + '</p>'; })() : '') +
         (boardLinks(b).length ? '<div class="b-links">' + boardLinks(b).map((x) => '<a class="btn sm link-btn" href="' + esc(normUrl(x.u)) + '" target="_blank" rel="noopener" title="' + esc(x.u) + '">🔗 ' + esc(x.n || '링크 열기') + '</a>').join('') + '</div>' : '') +
@@ -1040,7 +1041,7 @@
     kEl.innerHTML = top + tabs +
       '<div class="k-head"><h1 class="jua">' + esc(b.emoji || '📘') + ' ' + esc(b.title) + '</h1>' + (askL.length ? '<button class="btn primary" id="kOk">👀 선생님 확인 ' + askL.length + '명</button>' : '') +
       '<div class="k-num"><b>' + done + '</b>/' + nd.length + '</div></div><div class="bar"><i style="width:' + (nd.length ? done / nd.length * 100 : 0) + '%"></i></div>' +
-      '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · ' + esc(b.memo) : '') + '</p>' +
+      '<p class="k-hint">' + (dual ? '내 이름을 누르고 선생님 확인을 받아요.' : items ? '내 이름을 누르고 한 것을 골라요.' : '내 이름을 눌러요!') + (b.memo ? ' · <b class="k-memo">' + esc(b.memo) + '</b>' : '') + '</p>' +
       '<div class="k-grid" id="kGrid">' + tiles + '</div>';
     kioskFit();
     $('kOut').onclick = kioskExit;

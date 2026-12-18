@@ -444,3 +444,7 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .duel-btns .btn.primary{animation:duelPulse 1s ease-in-out infinite}
 @keyframes duelIn{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 @keyframes duelPulse{50%{transform:scale(1.05)}}
+
+/* 📝 보드 설명(선생님 메모)은 알림장처럼 크게 (2026-12-18) */
+.b-memo.b-desc{margin-top:16px;padding:16px 20px;border-radius:18px;background:#fffdf4;border:2px solid #f3e3b0;font-size:20px;line-height:1.65;font-weight:600;word-break:keep-all}
+@media (max-width:560px){.b-memo.b-desc{font-size:17px;padding:13px 15px}}
