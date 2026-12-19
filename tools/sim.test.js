@@ -417,7 +417,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   await db.client('evil').update('', { 'pins/s01': '9999', 'pinset/s01': true, 'bind/evil': { s: 's01', p: '9999' } }).catch(() => { denied = true; });
   ok(denied && db.data.pins.s01 === '2580', '이미 정한 PIN은 다른 기기가 못 바꿈');
   ok(sw.document.querySelectorAll('#tabs .tab').length === 5, '탭 5개 (보드 3 + 우리 모둠 + MKL)');
-  ok(sw.document.querySelectorAll('#hub .hub-btn').length === 6 && /maeumwriting/.test(sw.document.querySelector('#hub .hub-btn').href) && [...sw.document.querySelectorAll('#hub .hub-btn')].some((a) => /\/worksheet\/$/.test(a.href)) && [...sw.document.querySelectorAll('#hub .hub-btn')].some((a) => /\/mathrun\/$/.test(a.href)), '🚀 바로가기 6개(글쓰기·몽몽 카드섬·골든벨 연습·팀게임·학습지 저장소·원리 달리기)');
+  ok(sw.document.querySelectorAll('#hub .hub-btn').length === 7 && /maeumwriting/.test(sw.document.querySelector('#hub .hub-btn').href) && [...sw.document.querySelectorAll('#hub .hub-btn')].some((a) => /\/worksheet\/$/.test(a.href)) && [...sw.document.querySelectorAll('#hub .hub-btn')].some((a) => /\/mathrun\/$/.test(a.href)) && [...sw.document.querySelectorAll('#hub .hub-btn')].some((a) => /\/relay\/$/.test(a.href)), '🚀 바로가기 7개(글쓰기·몽몽 카드섬·골든벨 연습·팀게임·학습지 저장소·원리 달리기·이어하기 놀이)');
   // 우유 (매일)
   click(sw, '#tabs .tab[data-t="' + milk + '"]'); await tick(40);
   ok(/🐄/.test(sw.document.getElementById('bc').textContent), '체크 전 🐄');
@@ -954,7 +954,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   console.log('⑪ 바로가기 설정');
   await tw.T.save('meta/hub/bell', false); await tw.T.save('meta/hub/code', 'ABC'); await tick(150);
   const hubs = [...sw.document.querySelectorAll('#hub .hub-btn')];
-  ok(hubs.length === 5 && hubs.some((a) => /monstudy\/\?code=ABC/.test(a.href)) && hubs.some((a) => /teamgamewagle\/$/.test(a.href)), '골든벨 숨김 + 몽몽 카드섬 반 코드 붙음 + 팀게임 참가');
+  ok(hubs.length === 6 && hubs.some((a) => /monstudy\/\?code=ABC/.test(a.href)) && hubs.some((a) => /teamgamewagle\/$/.test(a.href)), '골든벨 숨김 + 몽몽 카드섬 반 코드 붙음 + 팀게임 참가');
   await tw.T.save('meta/thub/team', false); await tick(150);
   ok(tw.document.getElementById('extTeam').hidden === true && tw.document.getElementById('extBell').hidden === false, '선생님 메뉴: 팀게임 바로가기 끄기');
   // 설정 화면은 보이는 값이 그대로면 다시 그리지 않는다 (API 키 칸 깜빡임 막기)

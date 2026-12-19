@@ -23,7 +23,7 @@
   const PORTAL_RESET = ['wgoal', 'praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'nread', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
-  const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판'], ['run', '🏃 원리 달리기', '🏃 원리 달리기']];
+  const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판'], ['run', '🏃 원리 달리기', '🏃 원리 달리기'], ['relay', '🔗 이어하기 놀이', '🔗 이어하기 진행']];
   let lastSig = '', qrCache = { url: '', svg: '' };
 
   /** 이 반 Firebase 콘솔의 Realtime Database 규칙 화면 주소 (연결 코드 = apiKey.projectId.region) */
