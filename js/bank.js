@@ -26,7 +26,8 @@
     study: { name: '📚 몽몽 공부', cap: 7, max: 1, on: true, order: 5 },  // 몽몽 카드섬: 과목마다 그날 30개를 다 모으면 +1 (과목 7개)
     class: { name: '🏫 학급 생활', cap: 2, max: 1, on: true, order: 7 },   // 학급 포털: 1인 1역 [했어요] 하루 한 번 +1 (s-portal.js)
     mathrun: { name: '🏃 원리 달리기', cap: 3, max: 1, on: true, order: 8 },   // 달려라! 원리 원정대(mathrun): 단원 드릴 통과(한 번에 8/10 + 완주) +1, 같은 단원은 하루 한 번
-    teamgame: { name: '🎉 팀게임', cap: 5, max: 5, on: true, order: 6 }   // 와글와글 팀게임: 진행 기기가 게임방마다 참가 1 + 최종 순위 보너스(1등 +3·2등 +2·3등 +1)
+    teamgame: { name: '🎉 팀게임', cap: 5, max: 5, on: true, order: 6 },   // 와글와글 팀게임: 진행 기기가 게임방마다 참가 1 + 최종 순위 보너스(1등 +3·2등 +2·3등 +1)
+    relay: { name: '🪜 이어달리기', cap: 5, max: 5, on: true, order: 9 }   // 수학 이어달리기(relay): 진행 기기가 경기마다 참가 1 + 모둠 순위 보너스(1등 +3·2등 +2·3등 +1)
   };
   // 'teacher'(선생님 보너스·취소)와 'shop'(구매)은 교사만 쓰는 특별 항목이라 apps 에 넣지 않는다
   const SPECIAL = { teacher: '🎁 선생님', shop: '🛒 상점' };
