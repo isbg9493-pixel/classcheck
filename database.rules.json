@@ -787,9 +787,26 @@
         ".validate": "!newData.exists() || (newData.hasChildren(['from', 'n', 'code', 'at']) && newData.child('from').isString() && root.child('roster/' + newData.child('from').val()).exists() && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('code').isString() && newData.child('code').val().matches(/^\\d{4}$/) && newData.child('at').isNumber() && (!newData.child('st').exists() || (newData.child('st').isString() && newData.child('st').val().matches(/^(ok|no|busy)$/))))"
       }
     },
+    "applog": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$app": {
+        ".validate": "$app.matches(/^[a-z]{2,16}$/)",
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists()",
+          "$key": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists()",
+            ".validate": "$key.matches(/^[A-Za-z0-9_-]{1,40}$/) && (!newData.exists() || (newData.hasChildren(['at']) && newData.child('at').isNumber()))",
+            "$f": {
+              ".validate": "$f.matches(/^[a-z]{1,4}$/) && (newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 400))"
+            }
+          }
+        }
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261218b'",
+        ".read": "$v === 'r20261220a'",
         ".write": false
       }
     }

@@ -231,12 +231,14 @@ function makeDB() {
       return nv ? nv.from === mine && !!getAt('roster/' + to) && (!old || old.from === mine || old.st != null || old.at < db.now - 60000) : !!old && old.from === mine;
     }
     // 💭 감정 출석: 학생은 자기 칸만 쓰기(읽기는 교사만) — 마음 쑥쑥 글쓰기가 체크보드 로그인으로 씀 (database.rules.json 과 같게)
+    // 📒 앱 기록(applog/{앱}/{sid}/{칸}): 학생은 자기 칸만, 값은 짧은 이름 → 숫자·참거짓·글(≤400) + at
+    if (k[0] === 'applog' && k.length === 4) return /^[a-z]{2,16}$/.test(k[1]) && /^[A-Za-z0-9_-]{1,40}$/.test(k[3]) && me(k[2]) && !!getAt('roster/' + k[2]) && (v == null || (typeof v === 'object' && typeof v.at === 'number' && Object.keys(v).every((x) => /^[a-z]{1,4}$/.test(x) && (typeof v[x] === 'number' || typeof v[x] === 'boolean' || (typeof v[x] === 'string' && v[x].length <= 400)))));
     if (k[0] === 'mood' && k.length === 3) return me(k[2]) && !!getAt('roster/' + k[2]) && (v == null || (/^(red|yellow|blue|green)$/.test(v.c) && typeof v.e === 'string' && v.e.length <= 12 && typeof v.at === 'number' && (v.i == null || (v.i >= 1 && v.i <= 5)) && (v.r == null || String(v.r).length <= 300) && Object.keys(v).every((x) => ['c', 'e', 'i', 'r', 'at'].indexOf(x) >= 0)));
     return false;
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261218b');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261220a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
@@ -255,6 +257,7 @@ function makeDB() {
       const who = k[0] === 'maniImg' ? k[1] : k[2], b = getAt('bind/' + uid) || {};
       if (b.s && b.p === getAt('pins/' + b.s) && getAt('roster/' + b.s + '/active') !== false && (b.s === who || getAt('portal/mani/res/' + b.s) === who)) return true;
     }
+    if (k[0] === 'applog' && k[1] && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'portal' && ['jobdone', 'inbox', 'suggest', 'cast', 'nread', 'wgoal'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     const sid = k[0] === 'days' ? k[3] : (['checks', 'proofs', 'proofImg', 'proofThumb', 'quizTry', 'quizOk', 'skip'].indexOf(k[0]) >= 0 ? k[2] : null);
     if (sid && (k[0] === 'days' ? k.length === 4 : k.length === 3)) { const b = getAt('bind/' + uid) || {}; if (b.s === sid && b.p === getAt('pins/' + sid)) return true; }
@@ -2693,6 +2696,27 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const hm = tw.document.getElementById('hMood');
     ok(hm && /감정 출석 1/.test(hm.textContent) && /속상함/.test(hm.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기');
     await tw.T.FB.set('mood', null); await tick(60);
+  }
+
+  // ㊹ 📒 앱 기록(applog — 달려라! 원리 원정대 단원 기록 → 몽몽섬 교사 현황판): 학생은 자기 칸만 쓰기·읽기, 교사는 전부
+  console.log('㊹ 앱 기록(applog)');
+  {
+    const b1 = Object.entries(db.data.bind || {}).find(([u, b]) => b && b.s && b.p === (db.data.pins || {})[b.s]);
+    const [uid1, bd1] = b1, me1 = bd1.s, other = Object.keys(db.data.roster).find((x) => x !== me1 && db.data.roster[x].active !== false);
+    const sc1 = db.client(uid1);
+    await sc1.set('applog/mathrun/' + me1 + '/e5-1-03', { s: 3, p: true, b: 8341, bw: 1, w: '1-1/8=?', at: Date.now() });
+    ok(db.data.applog && db.data.applog.mathrun[me1]['e5-1-03'].b === 8341, '학생 기기가 자기 단원 기록을 씀');
+    ok(((await sc1.get('applog/mathrun/' + me1)) || {})['e5-1-03'], '학생은 자기 기록을 읽음');
+    let w1 = false; await sc1.set('applog/mathrun/' + other + '/e5-1-03', { s: 1, at: 1 }).catch(() => { w1 = true; });
+    let w2 = false; await sc1.set('applog/mathrun/' + me1 + '/e5-1-04', { s: 1 }).catch(() => { w2 = true; });
+    let w3 = false; await sc1.set('applog/mathrun/' + me1 + '/e5-1-04', { s: { x: 1 }, at: 1 }).catch(() => { w3 = true; });
+    let w4 = false; await sc1.get('applog/mathrun').catch(() => { w4 = true; });
+    let w5 = false; await sc1.set('applog/Math/' + me1 + '/x', { s: 1, at: 1 }).catch(() => { w5 = true; });
+    ok(w1 && w2 && w3 && w4 && w5, '남의 칸·at 없음·이상한 값·반 전체 읽기·이상한 앱 이름 → 모두 거절');
+    ok(((await tw.T.FB.get('applog/mathrun')) || {})[me1], '교사는 반 전체 기록을 읽음');
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.applog;
+    ok(R && /hosts/.test(R['.read']) && /bind/.test(R.$app.$sid.$key['.write']) && /bind/.test(R.$app.$sid['.read']), '규칙: applog 는 교사 전부 · 학생은 자기 칸만');
+    await tw.T.FB.set('applog', null); await tick(30);
   }
 
   // ㊱ 🗂️ 내 업무: 📥 업무 넣기(가짜 Gemini) → 이름·전화번호 가리기 → 미리보기(학생 일정은 꺼 둠) → 저장 → 홈 오늘 할 일·달력 보라색·끝냄·이미 있음·학생 못 읽음
