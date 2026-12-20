@@ -862,3 +862,52 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 
 .dock-pop .h-alerts{margin-top:8px}
 .dock-pop .h-ins{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+
+/* ---------- 🖥️ PC 화면 넉넉하게 (2026-12-21, '글자가 너무 꽉차 보여요') ----------
+   마우스 쓰는 넓은 화면에서만: 굵은 글씨를 한 단계 낮추고(700 → 600, 제목은 그대로), 단추·칩·카드 안쪽 여백과 사이 간격을 넓힌다.
+   아이패드(손가락)·폰은 예전 그대로. 머리 줄 높이가 바뀌면 둘째 줄(.sub-nav)의 top 도 같이 고친다. */
+@media (min-width:1101px) and (hover:hover) and (pointer:fine){
+  body{line-height:1.6}
+  .t-head{padding:14px 32px;gap:18px}
+  .g-nav{gap:8px}
+  .g-nav button{padding:9px 18px;font-weight:600}
+  .g-nav button.on{font-weight:700}
+  .sub-nav{top:71px;max-width:1340px;padding:16px 32px 2px;gap:10px}
+  .sub-nav button{padding:8px 18px;font-weight:600;gap:7px}
+  .t-main{max-width:1340px;padding:24px 32px 48px}
+  .page>.card+.card,.two-col+.card{margin-top:22px}
+  .two-col{gap:22px}
+  .card{padding:26px 30px}
+  .hint{line-height:1.65}
+  /* 버튼·칩: 굵기 한 단계 아래, 안쪽 여백 넉넉히 */
+  .btn{font-weight:600;padding:10px 20px}
+  .btn.sm{padding:7px 15px;font-size:15px}
+  .btn.primary,.btn.ok,.btn.red,.btn.warn{font-weight:700}
+  .row{gap:12px}
+  .tabs{gap:10px;padding:4px 2px 14px}
+  .tab{padding:9px 20px;font-weight:600;gap:8px}
+  .tab.on{font-weight:700}
+  .tab .cnt{font-size:12.5px;padding:2px 8px;font-weight:600}
+  .tabs.sub{gap:10px;padding:10px 14px 12px 30px;margin:-6px 0 14px}
+  .tabs.sub::before{left:11px;top:17px}
+  .tabs.sub .tab{padding:6px 16px;font-size:15px}
+  .seg button{padding:6px 18px;font-weight:600}
+  .seg button.on{font-weight:700}
+  /* 보드 */
+  .board-head{margin-bottom:10px}
+  .stu-grid{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px}
+  .stu{padding:14px 16px}
+  /* 표 */
+  .tbl th{padding:10px 12px}
+  .tbl td{padding:10px 12px}
+  /* 홈 */
+  .h-four{gap:18px}
+  .h-card{padding:22px 26px;gap:12px}
+  .h-alerts{gap:10px}
+  .h-alert{padding:12px 18px}
+  /* 설정 단 */
+  .set-cols{columns:380px 3;column-gap:24px}
+  .set-cols>.card{padding:24px 26px}
+  .card input:not([type=checkbox]):not([type=radio]),.card select,.card textarea{max-width:100%}
+  .set-cols>.card{margin-bottom:22px}
+}
