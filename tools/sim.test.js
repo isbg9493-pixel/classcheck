@@ -683,7 +683,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   // 학생: 상점에서 간식 사기
   click(sw, '#tabs .tab[data-t="mkl"]'); await tick(80);
   ok(/38/.test(sw.document.querySelector('.mkl-bal').textContent), '학생 MKL 탭에 잔액 38');
-  ok(sw.document.querySelectorAll('.shop-card').length === 7, '상점 7개 보임');
+  ok(sw.document.querySelectorAll('.shop-card').length === 5, '상점 5개 보임 (DJ권·보드게임 대여권은 2026-12-20부터 기본으로 꺼 둠)');
   click(sw, '[data-buy="snack"]'); await confirmAsk(sw); await tick(120);
   const ords = () => Object.values((db.data.bank.orders || {}).s01 || {});
   ok(ords().length === 1 && ords()[0].state === 'wait' && ords()[0].price === 30, '간식 구매 신청 (대기)');
@@ -1380,7 +1380,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     D2.querySelector('#bnav [data-g="admin"]').click(); await tick(80);
     ok(tw.T.page === 'roster' && D2.querySelectorAll('#bnav [data-g]').length === 6 && D2.querySelector('#bnav [data-g="admin"].on'), '폰 아래 메뉴도 같은 6칸 · [관리] → 명단·모둠');
     D2.querySelector('#gnav [data-g="tools"]').click(); await tick(80);
-    ok(tw.T.portalSec() === 'pick' && D2.querySelector('#subnav [data-sk="kiosk"]') && D2.querySelectorAll('#subnav a.sn-x').length >= 1, '[수업 도구] → 뽑기 + 칠판 모드·다른 앱 단추');
+    ok(tw.T.portalSec() === 'mani' && !D2.querySelector('#subnav [data-sk="pick"]') && D2.querySelector('#subnav [data-sk="kiosk"]') && D2.querySelectorAll('#subnav a.sn-x').length >= 1, '[수업 도구] → 마니또 + 칠판 모드·다른 앱 단추 (뽑기·짝 매칭은 2026-12-20부터 숨김)');
     await tw.T.FB.update('', { 'portal/events/hE1': null, 'portal/tt': null, 'portal/meal': null }); await tick(40);   // 뒤 시험(학급 포털)이 빈 상태에서 시작하게
     tw.T.go('home'); await tick(40);
   }

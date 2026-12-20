@@ -261,6 +261,13 @@
           const dji = (T.d.bank.shop || {}).dj; if (dji && !dji.effect) up3['bank/shop/dj/effect'] = 'dj';   // 🎵 DJ권: 살 때 신청곡을 적게
           T.FB.update('', up3).catch(() => { T._bg1 = false; });
         }
+        // 🙈 2026-12-20 앱 정리: 발표자 뽑기·짝 매칭 메뉴와 상점의 DJ권·보드게임 대여권을 한 번만 숨긴다(meta/seed/hide1220).
+        //    지우지 않고 끄기만 한다 — 설정 › 메뉴, MKL › 상점에서 언제든 다시 켤 수 있다
+        if ((k === 'bank' || k === 'meta') && T._bankLoaded && T.d.bank && T.d.meta && !(T.d.meta.seed || {}).hide1220 && !T._hide1220) {
+          T._hide1220 = true; const up4 = { 'meta/seed/hide1220': true, 'meta/tmenu/pick': false };
+          ['dj', 'boardgame'].forEach((id) => { if ((T.d.bank.shop || {})[id]) up4['bank/shop/' + id + '/on'] = false; });
+          T.FB.update('', up4).catch(() => { T._hide1220 = false; });
+        }
         // 체크 종류가 하나도 없으면(처음 쓰는 반) 기본 4가지(우유·잔반 통과·과제 제출·가정통신문)를 넣어 준다
         if (k === 'types' && !v && !T._seeded) { T._seeded = true; T.FB.set('types', DEFAULT_TYPES).catch(() => {}); }
         if (k === 'types' || k === 'meta') seedMemoType();
