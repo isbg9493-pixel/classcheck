@@ -42,6 +42,17 @@
   };
   /** 나중에 더한 기본 품목(2026-12-12): 이미 쓰던 반에도 교사 화면이 열릴 때 **한 번만** 넣어 준다(meta/seed/shop2 — 선생님이 지우면 다시 안 넣음) */
   const SHOP_ADD = ['dj', 'boardgame'];
+  /* 🔗 하루 MKL 과 물가 연동(2026-12-20): 처음 값은 '학생이 한 주에 보통 50 MKL 번다'를 기준으로 정했는데,
+   * 앱이 늘면서 하루에 받을 수 있는 MKL(앱 하루 상한의 합)이 크게 늘었다(4개 23 → 9개 45). 그래서 품목 값을
+   * '한 주 벌이의 몇 배'(w)로 들고, 한 주 벌이 = 하루 최대 × 학교 5일 × 보통 버는 비율(rate, 기본 45%)로 다시 계산한다.
+   * 앱 상한을 바꾸거나 앱을 켜고 끄면 값이 저절로 따라간다(선생님 화면이 열릴 때, T.linkSync). */
+  const LINK = { days: 5, rate: 0.45, ref: 50 };
+  const W_DEF = { snack: 0.6, group_point: 0.5, game_choice: 2.4, seat_choice: 3, pe_time: 6, dj: 0.4, boardgame: 1 };   // 기본 품목: 예전 값 ÷ 50
+  const dailyMax = (apps) => Object.values(apps || {}).reduce((s, a) => s + (a && a.on !== false ? Math.max(0, Number(a.cap) || 0) : 0), 0);
+  const weekRef = (apps, rate) => Math.max(1, Math.round(dailyMax(apps) * LINK.days * (rate > 0 ? rate : LINK.rate)));
+  const linkPrice = (w, W) => Math.max(1, Math.round(w * W));
+  /** 연동할 때 품목의 '한 주 벌이의 몇 배': 이미 있으면 그것, 기본 품목이면 정한 값, 그 밖은 지금 값 ÷ 50(예전 기준) */
+  const wOf = (id, it) => (it && it.w > 0) ? it.w : (W_DEF[id] || Math.max(0.02, Math.round(((Number(it && it.base) || Number(it && it.price) || 50) / LINK.ref) * 100) / 100));
   const EFFECTS = { '': '없음 (선생님이 직접 줘요)', groupPoint: '👥 승인하면 모둠 보너스 +1 자동', seatPick: '🪑 승인하면 다음 달 자리 우선권 표시', dj: '🎵 신청곡 — 살 때 듣고 싶은 노래(제목·가수)를 적어요', boardgame: '🎲 보드게임 대여 — 살 때 게임·함께할 친구를 고르고, 산 날만 써요(대여 기록이 남아요)' };
   /** 🎲 반에 있는 보드게임 (bank/games/{gid}) — 선생님 화면이 처음 한 번 넣는다(meta/seed/bg1). img 는 선생님이 찍은 상자 사진(data:), 없으면 icon. max = 최대 인원 */
   const GAMES = {
@@ -146,5 +157,5 @@
     p = Math.max(base, Math.min(Math.round(base * MARKET.max), p));
     return { price: p, base, chg: p > now ? 1 : p < now ? -1 : 0, r };
   }
-  root.BANK = { MARKET, marketCap, marketNext, GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
+  root.BANK = { LINK, W_DEF, dailyMax, weekRef, linkPrice, wOf, MARKET, marketCap, marketNext, GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1543,6 +1543,49 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.update('', del); await tick(150);
   }
 
+  // ㉗-3 🔗 하루 MKL 과 물가 연동 (앱 하루 상한 합 → 한 주 벌이 → 품목 값)
+  console.log('㉗-3 하루 MKL 과 물가 연동');
+  {
+    const B = tw.BANK, shop0 = JSON.parse(JSON.stringify(db.data.bank.shop)), apps0 = JSON.parse(JSON.stringify(db.data.bank.apps)), meta0 = db.data.meta.market;
+    ok(B.dailyMax(B.APPS) === 45 && B.weekRef(B.APPS) === 101 && B.dailyMax({ a: { cap: 3, on: true }, b: { cap: 9, on: false } }) === 3, '계산: 켠 앱 하루 상한 합 · 한 주 = 하루 최대 × 5일 × 45%');
+    const W0 = B.weekRef(db.data.bank.apps);
+    tw.T.go('bank'); click(tw, '#bseg [data-v="shop"]'); await tick(80);
+    ok(/하루 MKL 과 물가 연동/.test(tw.document.querySelector('#bbody').textContent) && /한 주 약 /.test(tw.document.querySelector('#bbody').textContent), '선생님 상점에 [🔗 하루 MKL 과 물가 연동] · 하루 최대·한 주 벌이 보임');
+    click(tw, '#bbody #lkT'); await confirmAsk(tw); await tick(250);
+    let S = db.data.bank.shop, L = db.data.meta.shopLink || {};
+    ok(L.on === true && L.W === W0 && S.snack.w === 0.6 && S.snack.price === Math.round(0.6 * W0) && S.pe_time.price === Math.round(6 * W0), '연동하면 기본 품목 값 = 한 주 벌이 × 정한 배수 (간식 0.6배 · 체육 6배)');
+    // 앱 하루 상한을 올리면 값이 따라감
+    await tw.T.FB.update('', { 'bank/apps/check/cap': (db.data.bank.apps.check.cap || 0) + 10 }); await tick(1900);
+    const W1 = B.weekRef(db.data.bank.apps); S = db.data.bank.shop; L = db.data.meta.shopLink;
+    ok(W1 > W0 && L.W === W1 && S.snack.price === Math.round(0.6 * W1) && /한 주 벌이 /.test(L.log), '앱 하루 상한을 올리면 한 주 벌이가 늘고 값이 저절로 따라감');
+    // 물가 자동 조정이 켜져 있으면 기준 가격을 옮기고 지금 % 는 그대로
+    await tw.T.FB.update('', { 'meta/market/on': true, 'meta/market/wk': B.periodKey('week', new Date(db.now)), 'bank/shop/snack/base': S.snack.price, 'bank/shop/snack/price': S.snack.price * 2 });
+    await tw.T.FB.update('', { 'bank/apps/check/cap': db.data.bank.apps.check.cap + 10 }); await tick(1900);
+    const W2 = B.weekRef(db.data.bank.apps); S = db.data.bank.shop;
+    ok(S.snack.base === Math.round(0.6 * W2) && Math.abs(S.snack.price - S.snack.base * 2) <= 1, '물가 조정 중이면 기준 가격이 옮겨 가고 지금 값은 같은 비율(200%)');
+    await tw.T.FB.update('', { 'meta/market': meta0 || null, 'bank/shop/snack/base': null, 'bank/shop/snack/chg': null, 'bank/shop/snack/price': S.snack.base });
+    // 선생님이 값을 고치면 그 값의 배수를 기억
+    click(tw, '#bseg [data-v="shop"]'); await tick(80);
+    tw.document.querySelector('#bbody [data-e="dj"]').click(); await tick(60);
+    let m = tw.document.querySelector('.modal'); ok(/연동 중이에요/.test(m.textContent), '품목 수정 창에 연동 안내');
+    m.querySelector('#pr').value = String(W2); m.querySelector('#ok').click(); await tick(150);
+    ok(db.data.bank.shop.dj.price === W2 && db.data.bank.shop.dj.w === 1, '고친 값 = 한 주 벌이 1배로 기억');
+    // 비율(%) 바꾸기
+    await tw.T.FB.update('', { 'meta/shopLink/rate': 0.9 }); await tick(1900);
+    const W3 = B.weekRef(db.data.bank.apps, 0.9);
+    ok(W3 === W2 * 2 || Math.abs(W3 - W2 * 2) <= 1, '보통 버는 비율 45% → 90% 면 한 주 벌이 두 배');
+    ok(db.data.bank.shop.dj.price === W3 && db.data.bank.shop.pe_time.price === Math.round(6 * W3), '비율을 바꾸면 모든 값이 다시 맞춰짐');
+    // 끄기 → 값은 그대로, 상한을 바꿔도 안 따라감
+    click(tw, '#bseg [data-v="shop"]'); await tick(80);
+    click(tw, '#bbody #lkT'); await confirmAsk(tw); await tick(200);
+    const keep = db.data.bank.shop.snack.price;
+    await tw.T.FB.update('', { 'bank/apps/check/cap': 1 }); await tick(1900);
+    ok(!(db.data.meta.shopLink || {}).on && db.data.bank.shop.snack.price === keep, '끄면 값은 그대로 남고 앱 상한을 바꿔도 안 따라감');
+    click(tw, '#bseg [data-v="apps"]'); await tick(60);
+    ok(/하루에 받을 수 있는 MKL/.test(tw.document.querySelector('#bbody').textContent), '앱 상한 화면에 하루 최대 합계');
+    await tw.T.FB.update('', { 'bank/shop': shop0, 'bank/apps': apps0, 'meta/shopLink': null }); await tick(150);
+  }
+
   // ㉘ 👥 명단을 다시 올린 뒤 (이름 고침·한 명 빠짐): 같은 번호 = 같은 학생, 기록은 남음
   console.log('㉘ 명단 다시 올리기 뒤 기록');
   {

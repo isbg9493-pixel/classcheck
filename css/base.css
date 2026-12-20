@@ -295,3 +295,6 @@ button.cal-cell:active{transform:none;filter:brightness(.97)}
 .mk-box.on { background: #fff8e1; border-color: #f0b400; }
 .mk-box .grow > b { margin-right: 4px; }
 .mk-note { margin: 0 0 8px; }
+
+/* 🔗 하루 MKL 연동 칸 단추 두 개 (2026-12-20) */
+.mk-box .mk-acts { display: flex; flex-direction: column; gap: 6px; }

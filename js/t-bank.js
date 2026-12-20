@@ -125,6 +125,58 @@
     await T.FB.update('', up).then(() => toast(on ? '물가 자동 조정을 켰어요. 다음 주 월요일부터 지난주 인기에 따라 값이 바뀌어요.' : '껐어요. 값이 기준 가격으로 돌아갔어요.')).catch(() => toast('저장하지 못했어요.'));
   }
 
+  /* 🔗 하루 MKL 과 물가 연동 (2026-12-20, meta/shopLink = {on, rate, W(마지막으로 맞춘 한 주 벌이), log}) —
+   * 품목마다 w(한 주 벌이의 몇 배)를 들고, 기준 값 = w × 한 주 벌이(하루 최대 × 5일 × rate).
+   * 앱 상한·켜기를 바꿔 한 주 벌이가 달라지면 선생님 화면이 열릴 때 값을 다시 맞춘다. 물가 자동 조정이 켜져 있으면
+   * 기준 가격(base)을 바꾸고 지금 값은 같은 비율로 옮긴다. 이미 들어온 신청은 신청한 값 그대로. 규칙 변경 없음 */
+  const LK = () => (T.d.meta || {}).shopLink || {};
+  const weekNow = () => BANK.weekRef(B().apps || BANK.APPS, LK().rate);
+  /** 한 품목을 새 한 주 벌이 W 에 맞춘 값 → update 칸에 넣고 바뀐 내용 글을 돌려줌(안 바뀌면 '') */
+  function relink(up, id, it, W) {
+    const w = BANK.wOf(id, it), nb = BANK.linkPrice(w, W), mk = MK().on && it.base;
+    const ob = mk ? Number(it.base) : Number(it.price);
+    if (!(it.w > 0)) up['bank/shop/' + id + '/w'] = w;
+    if (nb === ob) return '';
+    if (mk) {
+      const np = Math.max(nb, Math.min(Math.round(nb * BANK.MARKET.max), Math.round(Number(it.price) * nb / ob)));
+      up['bank/shop/' + id + '/base'] = nb; up['bank/shop/' + id + '/price'] = np;
+      return (it.icon || '') + it.name + ' ' + it.price + '→' + np;
+    }
+    up['bank/shop/' + id + '/price'] = nb;
+    return (it.icon || '') + it.name + ' ' + it.price + '→' + nb;
+  }
+  let lkTimer = null;
+  T.linkSync = () => {
+    clearTimeout(lkTimer);
+    lkTimer = setTimeout(() => {
+      const l = LK(); if (!l.on || !T.d.bank || T.bankDenied || !B().shop || !B().apps) return;
+      const W = weekNow(); if (l.W === W) return;
+      const up = { 'meta/shopLink/W': W, 'meta/shopLink/at': T.FB.now() }, log = [];
+      Object.keys(B().shop).forEach((id) => { const it = B().shop[id]; if (it && it.name) { const t = relink(up, id, it, W); if (t) log.push(t); } });
+      up['meta/shopLink/log'] = ('한 주 벌이 ' + (l.W || '?') + ' → ' + W + ' MKL' + (log.length ? ' · ' + log.join(' · ') : '')).slice(0, 400);
+      T.FB.update('', up).catch(() => {});
+    }, 1300);
+  };
+  async function linkToggle() {
+    const on = !LK().on;
+    if (!on) {
+      if (!(await ask('🔗 하루 MKL 과 물가 연동을 끌까요?\n지금 값은 그대로 남고, 앞으로 앱 상한을 바꿔도 값이 따라 바뀌지 않아요.', '끄기'))) return;
+      return T.FB.update('', { 'meta/shopLink/on': null, 'meta/shopLink/W': null, 'meta/shopLink/log': null }).then(() => toast('연동을 껐어요.')).catch(() => toast('저장하지 못했어요.'));
+    }
+    const W = weekNow(), up = { 'meta/shopLink/on': true, 'meta/shopLink/W': W, 'meta/shopLink/at': T.FB.now() }, log = [];
+    Object.keys(B().shop || {}).forEach((id) => { const it = B().shop[id]; if (it && it.name) { const t = relink(up, id, it, W); if (t) log.push(t); } });
+    if (!(await ask('🔗 하루 MKL 과 물가를 연동할까요?\n\n지금 하루 최대 ' + BANK.dailyMax(B().apps) + ' MKL → 한 주 보통 약 ' + W + ' MKL 로 보고 값을 맞춰요.\n\n' + (log.length ? log.join('\n') : '바뀌는 값이 없어요.') + '\n\n이미 들어온 신청은 신청한 값 그대로 승인돼요.', '연동하기'))) return;
+    up['meta/shopLink/log'] = ('켬 · 한 주 벌이 ' + W + ' MKL' + (log.length ? ' · ' + log.join(' · ') : '')).slice(0, 400);
+    await T.FB.update('', up).then(() => toast('연동했어요. 앞으로 앱 상한을 바꾸면 값이 저절로 따라가요.')).catch(() => toast('저장하지 못했어요.'));
+  }
+  async function linkRate() {
+    const cur = Math.round((LK().rate || BANK.LINK.rate) * 100);
+    const v = await (window.AK ? AK.prompt : (m) => Promise.resolve(prompt(m)))('학생이 하루 최대 MKL 의 몇 %쯤 번다고 볼까요? (10~100)\n지금 ' + cur + '%', { value: String(cur) });
+    if (v == null) return;
+    const n = Math.round(Number(v)); if (!(n >= 10 && n <= 100)) return toast('10에서 100 사이 숫자로 넣어 주세요.');
+    T.FB.update('', { 'meta/shopLink/rate': n / 100 }).then(() => toast(LK().on ? '바꿨어요. 값을 다시 맞춰요.' : '바꿨어요.')).catch(() => toast('저장하지 못했어요.'));
+  }
+
   /* ---------- 학생 통장 ---------- */
   function acct(el) {
     const weekFrom = BANK.periodKey('week');
@@ -313,12 +365,18 @@
     const cnt = soldCount(), wait = {};   // 남은 재고 = 재고 − 이번 기간에 승인한 수, ⏳ = 아직 승인 안 한 신청
     Object.values(B().orders || {}).forEach((os) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') wait[o.item] = (wait[o.item] || 0) + 1; }));
     el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🏪 MKL 상점</h2><button class="btn primary" id="add">＋ 품목 추가</button></div>' +
-      '<p class="small muted">가격은 보통 학생이 한 주에 40~60 MKL 버는 것을 기준으로 정했어요. 지운 품목의 지난 구매 기록은 남아요.</p>' +
+      '<p class="small muted">지운 품목의 지난 구매 기록은 남아요.</p>' +
+      (() => { const dm = BANK.dailyMax(B().apps || BANK.APPS), W = weekNow(), rt = Math.round((LK().rate || BANK.LINK.rate) * 100);
+        return '<div class="mk-box' + (LK().on ? ' on' : '') + '" id="lkBox"><div class="grow"><b>🔗 하루 MKL 과 물가 연동</b> ' + (LK().on ? '<span class="chip ok">켜짐</span>' : '<span class="chip">꺼짐</span>') +
+          '<div class="small muted">하루에 받을 수 있는 MKL(켠 앱 하루 상한 합) <b>' + dm + '</b> × 학교 5일 × 보통 <b>' + rt + '%</b> = 한 주 약 <b>' + W + ' MKL</b>. 품목 값을 이 한 주 벌이의 몇 배로 정해서, ⚖️ 앱 상한을 바꾸거나 앱을 켜고 끄면 값이 저절로 따라가요.' + (LK().on ? '' : ' <b>지금 값은 예전 기준(한 주 50 MKL)이에요.</b>') + '</div>' +
+          (LK().on && LK().log ? '<div class="small">지난 맞춤: ' + esc(LK().log) + '</div>' : '') + '</div>' +
+          '<div class="mk-acts"><button class="btn sm' + (LK().on ? ' ghost' : ' primary') + '" id="lkT">' + (LK().on ? '끄기' : '연동하기') + '</button><button class="btn sm ghost" id="lkR">' + rt + '% 바꾸기</button></div></div>'; })() +
       '<div class="mk-box' + (MK().on ? ' on' : '') + '"><div class="grow"><b>📈 수요에 따라 물가 자동 조정</b> ' + (MK().on ? '<span class="chip ok">켜짐</span>' : '<span class="chip">꺼짐</span>') +
         '<div class="small muted">매주 월요일, 지난주 신청이 재고의 2배 넘으면 +20% · 재고만큼 넘으면 +10% · 절반도 안 되면 −10%. <b>기준 가격 밑으로는 안 내려가고, 기준의 3배(300%)를 넘지 않아요.</b> 재고 제한이 없는 품목은 한 주 3개를 보통으로 봐요.</div>' +
         (MK().on && MK().log ? '<div class="small">지난 조정(' + esc(MK().wk || '') + '): ' + esc(MK().log) + '</div>' : '') + '</div>' +
         '<button class="btn sm' + (MK().on ? ' ghost' : ' primary') + '" id="mkT">' + (MK().on ? '끄기' : '켜기') + '</button></div>' +
       '<div class="shop-grid">' + list.map((it, i) => '<div class="shop-card' + (it.on ? '' : ' off') + '"><div class="ico">' + esc(it.icon || '🎁') + '</div><b>' + esc(it.name) + '</b>' +
+        (LK().on ? '<div class="small muted">🔗 한 주 벌이 × ' + BANK.wOf(it.id, it) + '</div>' : '') +
         '<div class="price">' + it.price + ' MKL' + (MK().on && it.base ? ' <span class="mk-chg ' + (it.chg > 0 ? 'up' : it.chg < 0 ? 'dn' : '') + '">' + (it.chg > 0 ? '▲' : it.chg < 0 ? '▼' : '') + '</span><div class="small muted">기준 ' + it.base + ' · 최고 ' + Math.round(it.base * BANK.MARKET.max) + (it.price !== it.base ? ' · 지금 ' + Math.round(it.price / it.base * 100) + '%' : '') + '</div>' : '') + '</div><div class="small muted">' + (it.stock ? '<b class="' + (it.stock - (cnt[it.id] || 0) <= 0 ? 'neg' : '') + '">남은 ' + Math.max(0, it.stock - (cnt[it.id] || 0)) + ' / ' + it.stock + '개</b> · ' + esc(BANK.PERIODS[it.period]) + (wait[it.id] ? ' · ⏳ 신청 ' + wait[it.id] : '') : '재고 제한 없음' + (cnt[it.id] ? ' · 팔린 ' + cnt[it.id] : '')) + (it.effect ? '<br>' + esc(BANK.EFFECTS[it.effect]) : '') + '</div>' +
         '<div class="row"><button class="btn sm" data-l="' + i + '"' + (i ? '' : ' disabled') + '>◀</button><button class="btn sm" data-r="' + i + '"' + (i < list.length - 1 ? '' : ' disabled') + '>▶</button>' +
         '<button class="btn sm" data-e="' + it.id + '">수정</button><button class="btn sm ghost" data-t="' + it.id + '">' + (it.on ? '끄기' : '켜기') + '</button><button class="btn sm ghost" data-d="' + it.id + '">삭제</button></div></div>').join('') + '</div></div>';
@@ -330,11 +388,13 @@
     el.querySelectorAll('[data-d]').forEach((x) => (x.onclick = async () => { if (await ask('"' + B().shop[x.dataset.d].name + '" 품목을 지울까요?', '지우기', true)) T.save('bank/shop/' + x.dataset.d, null, '지웠어요.'); }));
     $('add').onclick = () => editItem(null);
     $('mkT').onclick = marketToggle;
+    $('lkT').onclick = linkToggle; $('lkR').onclick = linkRate;
   }
   function editItem(id) {
     const it = id ? B().shop[id] : { icon: '🎁', name: '', price: 50, stock: 0, period: 'none', effect: '', on: true, order: 99 };
     const m = T.modal('<h3>' + (id ? '품목 수정' : '품목 추가') + '</h3>' +
       '<div class="row"><input id="ic" value="' + esc(it.icon || '') + '" maxlength="4" style="width:64px;font-size:24px;text-align:center"><input id="nm" class="grow" maxlength="30" placeholder="품목 이름" value="' + esc(it.name) + '"></div>' +
+      (LK().on ? '<p class="small muted">🔗 연동 중이에요. 지금 한 주 벌이는 약 ' + weekNow() + ' MKL — 넣은 값을 그 몇 배인지로 기억해서, 앱 상한이 바뀌면 같은 비율로 따라가요.</p>' : '') +
       (MK().on && it.base ? '<p class="small muted">📈 물가 조정 중이에요. 여기 넣는 값이 새 <b>기준 가격</b>이 되고, 지금 값도 이 값으로 돌아가요.</p>' : '') + '<label class="field"><span>가격 (MKL)</span><input id="pr" type="number" min="1" max="100000" value="' + (MK().on && it.base ? it.base : it.price) + '"></label>' +
       '<label class="field"><span>재고 (0 = 제한 없음)</span><input id="st" type="number" min="0" max="999" value="' + it.stock + '"></label>' +
       '<label class="field"><span>재고가 다시 차는 때</span><select id="pe">' + Object.entries(BANK.PERIODS).map(([k, v]) => '<option value="' + k + '"' + (it.period === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
@@ -345,6 +405,7 @@
       if (!v.name) return toast('품목 이름을 써 주세요.');
       if (!(v.price >= 1)) return toast('가격은 1 이상이에요.');
       if (MK().on) { v.base = v.price; v.chg = 0; }   // 📈 물가 조정 중: 선생님이 넣은 값이 새 기준 가격(지금 값도 그 값으로)
+      if (LK().on) v.w = Math.max(0.02, Math.round(v.price / weekNow() * 100) / 100);   // 🔗 연동 중: 넣은 값을 '한 주 벌이의 몇 배'로 기억 → 앱 상한이 바뀌면 같은 비율로 따라감
       await T.save('bank/shop/' + (id || 'i' + BANK.newId().slice(-8)), v, '저장했어요.').catch(() => {});
       m.close();
     };
@@ -355,6 +416,7 @@
     const a = B().apps || {};
     const keys = Object.keys(a).sort((x, y) => (a[x].order || 0) - (a[y].order || 0));
     el.innerHTML = '<div class="card"><h2>⚖️ 앱별 MKL 상한</h2><p class="small muted">학생 기기에서 들어오는 MKL은 앱마다 <b>한 번 최대</b>·<b>하루 상한</b>까지만 받아요(보안 규칙이 막아요). 선생님 보너스는 제한이 없어요.</p>' +
+      '<p class="small">하루에 받을 수 있는 MKL(켠 앱 하루 상한 합): <b>' + BANK.dailyMax(a) + '</b>' + (LK().on ? ' · 🔗 상점 값이 이 숫자를 따라가요' : ' · 🏪 상점에서 [🔗 연동하기]를 켜면 상점 값이 이 숫자를 따라가요') + '</p>' +
       '<table class="tbl"><thead><tr><th>앱</th><th>한 번 최대</th><th>하루 상한</th><th>켜기</th></tr></thead><tbody>' + keys.map((k) =>
         '<tr><td>' + esc(a[k].name) + '</td><td><input type="number" min="1" max="100" data-m="' + k + '" value="' + a[k].max + '" style="width:72px"></td><td><input type="number" min="0" max="100" data-c="' + k + '" value="' + a[k].cap + '" style="width:72px"></td>' +
         '<td><input type="checkbox" data-o="' + k + '"' + (a[k].on ? ' checked' : '') + '></td></tr>').join('') + '</tbody></table>' +
