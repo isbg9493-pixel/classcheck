@@ -103,7 +103,7 @@
       const sumW = [['abs', '결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']].filter((x) => cntW[x[0]]).map((x) => x[1] + ' ' + cntW[x[0]]).join(' · ');
       const cAtt = '<button class="h-card h-att" data-go="att"><div class="h-att-l"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +
         (attList.length ? '<div class="h-whos">' + attRows + '</div>' : '<p class="h-ok">오늘 모두 출석했어요</p>') +
-        (mdN ? '<p class="h-mood" id="hMood">💭 감정 출석 <b>' + mdN + '</b>/' + st.length + (mdCare.length ? ' · <span class="md-care">🫂 ' + mdCare.map((x) => esc(x.s.name) + ' ' + esc(moodLabel(x.m))).join(', ') + '</span>' : '') + '</p>' : '') + '</div>' +
+        (mdN ? '<p class="h-mood" id="hMood">💭 감정 출석 <b>' + mdN + '</b>/' + st.length + '</p>' + (mdCare.length ? '<div class="h-mdcare">' + mdCare.map((x) => '<span class="md-care">🫂 ' + esc(x.s.name) + ' <em>' + esc(moodLabel(x.m)) + '</em></span>').join('') + '</div>' : '') : '') + '</div>' +
         '<div class="h-att-r"><h3>이번 주 특이사항 <small>' + (anyW ? esc(sumW) : '') + '</small></h3>' + (anyW ? '<div class="h-week">' + weekCols + '</div>' : '<p class="h-ok" id="hWeekNone">이번 주 특이사항 없음</p>') + '</div></button>';
       const tt = PORTAL.ttOf(P.tt, sd);
       const cTt = '<button class="h-card" data-pv="tt"><h3>🗓️ ' + when + ' 시간표</h3>' + (tt.length ? '<ol class="h-tt">' + tt.map((x) => {

@@ -2737,7 +2737,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     click(tw, '.modal [data-close], .modal .x'); tw.document.querySelectorAll('.modal').forEach((m) => m.remove()); await tick(20);
     tw.T.go('home'); await tick(80);
     const hm = tw.document.getElementById('hMood');
-    ok(hm && /감정 출석 1/.test(hm.textContent) && /속상함/.test(hm.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기');
+    const hc = tw.document.querySelector('.h-mdcare'); ok(hm && /감정 출석 1/.test(hm.textContent) && hc && /속상함/.test(hc.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기(칩 줄)');
     await tw.T.FB.set('mood', null); await tick(60);
   }
 
