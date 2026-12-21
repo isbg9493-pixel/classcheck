@@ -934,3 +934,14 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 @media (min-width:1880px) and (any-hover:hover){ body{--z:1.16} }
 @media (min-width:2300px) and (any-hover:hover){ body{--z:1.3} }
 @media (min-width:3000px) and (any-hover:hover){ body{--z:1.6} }
+
+/* ◀ ▶ 하위 메뉴 넘기기 (2026-12-21) — 둘째 줄은 틀만, 안쪽 .sn-rail 이 옆으로 밀린다. 넘칠 때만 끝에 화살표 */
+.sub-nav{overflow:visible;gap:0}
+.sub-nav .sn-rail{flex:1;min-width:0;display:flex;gap:inherit;align-items:center;overflow-x:auto;scrollbar-width:none;gap:6px;padding:2px 0 4px;scroll-padding:0 52px}
+.sub-nav .sn-rail::-webkit-scrollbar{display:none}
+.sub-nav.sn-over .sn-rail{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);padding-left:4px;padding-right:4px}
+.sub-nav .sn-arr{flex:none;position:relative;z-index:2;width:40px;min-height:40px;padding:0;margin:0 4px;border-radius:50%;background:#fff;border:1.5px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.10);font-size:24px;line-height:1;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.sub-nav .sn-arr:hover{border-color:var(--pri);color:var(--pri)}
+.sub-nav .sn-arr[hidden]{display:inline-flex;visibility:hidden}
+.sub-nav:not(.sn-over) .sn-arr{display:none}
+@media (max-width:560px){ .sub-nav .sn-arr{width:34px;min-height:34px;font-size:20px} }

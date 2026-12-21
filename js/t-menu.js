@@ -115,13 +115,53 @@
     // 둘째 줄: 지금 묶음의 하위 메뉴 (홈에서는 숨김). 칠판 모드·다른 앱처럼 '화면이 아닌 것'도 여기 단추로
     const sub = $('subnav'); if (!sub) return;
     sub.classList.toggle('hidden', !w);
-    if (w && put('subnav', w.g.items.map((x) => (x.href
+    if (!w) return;
+    const rail = subRail(sub);
+    const html = w.g.items.map((x) => (x.href
       ? '<a class="sn-x" href="' + x.href + '" target="_blank" rel="noopener">' + x.i + ' ' + esc(x.n) + ' ↗</a>'
-      : '<button data-sk="' + x.k + '" class="' + (x.k === w.it.k ? 'on' : '') + (x.act ? ' sn-x' : '') + '">' + x.i + ' ' + esc(x.n) + badge(x.nb) + '</button>')).join(''))) {
-      sub.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => open(findItem(b.dataset.sk))));
-      const on = sub.querySelector('.on'); if (on && sub.scrollWidth > sub.clientWidth) sub.scrollLeft = Math.max(0, on.offsetLeft - sub.offsetLeft - (sub.clientWidth - on.offsetWidth) / 2);
+      : '<button data-sk="' + x.k + '" class="' + (x.k === w.it.k ? 'on' : '') + (x.act ? ' sn-x' : '') + '">' + x.i + ' ' + esc(x.n) + badge(x.nb) + '</button>')).join('');
+    const key = w.g.g + '|' + w.it.k;          // 묶음·고른 메뉴가 바뀔 때만 고른 칸으로 민다
+    if (last.subRail !== html) {
+      const keep = rail.scrollLeft;            // 빨간 숫자만 바뀌어 다시 그릴 때는 밀어 둔 자리 그대로(되감기 없음)
+      last.subRail = html; rail.innerHTML = html; rail.scrollLeft = keep;
+      rail.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => open(findItem(b.dataset.sk))));
     }
+    if (last.subKey !== key) {
+      const sameGroup = last.subKey && last.subKey.split('|')[0] === w.g.g;
+      last.subKey = key;
+      if (!sameGroup) rail.scrollLeft = 0;     // 다른 묶음으로 오면 처음부터
+      const on = rail.querySelector('.on');
+      if (on && !sameGroup) { const r = on.offsetLeft + on.offsetWidth - rail.clientWidth; if (r > 0) rail.scrollLeft = r + 40; }
+    }
+    subArrows(sub);
   };
+  /* ◀ ▶ 하위 메뉴 넘기기 (2026-12-21, PC 는 옆으로 밀 수 없어서) — 단추는 한 번만 만들고, 안쪽 줄(.sn-rail)만 바꾼다 */
+  function subRail(sub) {
+    let rail = sub.querySelector('.sn-rail');
+    if (rail) return rail;
+    sub.innerHTML = '<button class="sn-arr l" type="button" aria-label="앞 메뉴 보기" hidden>‹</button><div class="sn-rail"></div><button class="sn-arr r" type="button" aria-label="뒤 메뉴 보기" hidden>›</button>';
+    rail = sub.querySelector('.sn-rail');
+    const step = (d) => rail.scrollBy({ left: d * Math.max(200, rail.clientWidth * 0.7), behavior: 'smooth' });
+    sub.querySelector('.sn-arr.l').onclick = () => step(-1);
+    sub.querySelector('.sn-arr.r').onclick = () => step(1);
+    rail.addEventListener('scroll', () => subArrows(sub), { passive: true });
+    // 마우스 휠(위아래)로도 옆으로 넘어가게 — 넘칠 때만, 끝에 닿으면 화면이 내려가게 둔다
+    rail.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || rail.scrollWidth <= rail.clientWidth) return;
+      const max = rail.scrollWidth - rail.clientWidth, at = rail.scrollLeft;
+      if ((e.deltaY > 0 && at >= max - 1) || (e.deltaY < 0 && at <= 0)) return;
+      e.preventDefault(); rail.scrollLeft = at + e.deltaY;
+    }, { passive: false });
+    addEventListener('resize', () => subArrows(sub));
+    return rail;
+  }
+  function subArrows(sub) {
+    const rail = sub.querySelector('.sn-rail'); if (!rail) return;
+    const max = rail.scrollWidth - rail.clientWidth, over = max > 2;
+    const L = sub.querySelector('.sn-arr.l'), R = sub.querySelector('.sn-arr.r');
+    L.hidden = !over || rail.scrollLeft <= 2; R.hidden = !over || rail.scrollLeft >= max - 2;
+    sub.classList.toggle('sn-over', over);
+  }
   // 화면을 다시 그릴 때마다 메뉴(고른 칸·빨간 숫자)도 맞춘다
   const render0 = T.render;
   T.render = function () { render0.apply(T, arguments); requestAnimationFrame(T.drawNav); };
