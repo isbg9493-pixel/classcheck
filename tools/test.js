@@ -191,7 +191,7 @@ console.log('④ 보안 규칙');
 t('database.rules.json 파싱', () => { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')); });
 
 console.log('⑤ 📄 결석신고서 (t-attdoc.js)');
-global.window = global.window || global; Object.assign(global, { attOf: C.attOf, pad2: C.pad2 });
+global.window = global.window || global; Object.assign(global, { attOf: C.attOf, pad2: C.pad2, absentOn: C.absentOn });
 require('../js/t-attdoc.js');
 const D = global.window.ATTDOC;
 const off = (d) => !!C.offDay(d, {});
@@ -203,6 +203,15 @@ t('묶기: 주말을 끼고 이어지면 한 장 · 사유가 다르거나 사�
   };
   const g = D.groups(att, ['s01', 's02'], off);
   assert.deepStrictEqual(g.map((x) => [x.r, x.days.length]), [['sick', 3], ['etc', 1], ['etc', 1]]);
+});
+t('제출 날짜: 다음 등교일 · 주말·공휴일·쉬는 날 건너뜀 · 이어진 다른 결석도 건너뜀 · 지각은 등교', () => {
+  const one = (days, more, meta) => { const att = Object.assign({}, more); days.forEach((d) => { att[d] = { s01: ab('sick', '감기') }; });
+    return D.returnDay(att, { sid: 's01', days }, (d) => !!C.offDay(d, meta || {})); };
+  assert.strictEqual(one(['2026-12-08']), '2026-12-09');
+  assert.strictEqual(one(['2026-12-18']), '2026-12-21');            // 금 → 월
+  assert.strictEqual(one(['2026-12-24']), '2026-12-28');            // 성탄절(금)·주말
+  assert.strictEqual(one(['2026-12-08'], { '2026-12-09': { s01: ab('etc', '가정 사정') }, '2026-12-10': { s01: { t: 'late', r: 'sick' } } }), '2026-12-10');
+  assert.strictEqual(one(['2026-12-08'], {}, { off: '2026-12-09 재량휴업일' }), '2026-12-10');
 });
 t('보호자 명단: 칸 제목 찾기 · 이름이 안 맞으면 빈칸 · 없는 번호', () => {
   const r = D.parseGuardians([['5-1 명단'], ['번호', '학생 이름', '보호자 전화번호', '보호자 성명'], ['1', '가나다', '010', '라마바'], ['2', '사아자', '', '차카타']]);

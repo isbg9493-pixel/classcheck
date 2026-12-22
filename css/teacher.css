@@ -952,4 +952,5 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .ad-in .field{margin-bottom:4px}
 .ad-in #adGr,.ad-in #adB{width:64px}
 .ad-in #adT{width:150px}
+#adL input[type=date]{width:150px;padding:6px 8px;font-size:14px}
 #adL input[type=checkbox]{width:20px;height:20px}

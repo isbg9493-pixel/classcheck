@@ -38,6 +38,13 @@
     return out.sort((a, b) => (a.days[0] < b.days[0] ? -1 : a.days[0] > b.days[0] ? 1 : sids.indexOf(a.sid) - sids.indexOf(b.sid)));
   }
 
+  /** 제출 날짜 기본값 = 결석이 끝난 뒤 그 학생이 처음 등교한 날(주말·공휴일·쉬는 날, 사유가 달라 이어진 다른 결석도 건너뜀) */
+  function returnDay(att, g, isOff) {
+    let d = next(g.days[g.days.length - 1]);
+    for (let n = 0; n < 120; n++, d = next(d)) if (!isOff(d) && !absentOn(att, g.sid, d)) return d;
+    return '';                                      // 넉 달 안에 등교일이 없으면 빈칸(손으로)
+  }
+
   /** 엑셀 표(줄마다 칸 배열) → {map: {번호: {name, guard}}, err}. 첫 줄(들)에서 '보호자' 칸 제목을 찾는다 */
   function parseGuardians(rows) {
     const cell = (v) => String(v == null ? '' : v).trim();
@@ -107,7 +114,7 @@
     }
     return out.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: 'application/hwp+zip' });
   }
-  window.ATTDOC = { groups, parseGuardians, guardOf, values, buildSection, makeHwpx, isTrip };
+  window.ATTDOC = { groups, returnDay, parseGuardians, guardOf, values, buildSection, makeHwpx, isTrip };
   if (typeof T === 'undefined') return;             // node 시험
 
   const loadZip = () => (window.JSZip ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; s.onload = res; s.onerror = () => rej(new Error('파일 만들기 도구를 불러오지 못했어요.')); document.head.appendChild(s); }));
@@ -134,16 +141,16 @@
     const later = (g) => !o.sid && g.days[g.days.length - 1].slice(0, 7) > o.M;
     let map = null;                                 // 🔒 보호자 명단: 이 창이 열려 있는 동안만
     const m = T.modal('<h3>📄 결석신고서 뽑기</h3>' +
-      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>학생</th><th>기간</th><th>사유</th><th>보호자</th></tr></thead><tbody id="adL"></tbody></table></div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>학생</th><th>기간</th><th>사유</th><th>제출 날짜</th><th>보호자</th></tr></thead><tbody id="adL"></tbody></table></div>' +
       '<div class="field"><span>보호자 성명 (선택 · 안 고르면 빈칸)</span><div class="row"><label class="btn sm">📁 보호자 명단 엑셀 고르기<input type="file" id="adF" accept=".xlsx,.xls,.csv" hidden></label><span class="small" id="adG"></span></div>' +
       "<p class=\"small muted\">첫 줄에 '번호 · 학생 이름 · 보호자 성명'이라고 적은 엑셀이에요. 🔒 이 화면에서만 읽고 어디에도 올리거나 저장하지 않아요. 창을 닫으면 사라져요.</p></div>" +
       '<div class="row ad-in"><label class="field"><span>학년</span><input id="adGr" inputmode="numeric" maxlength="1" value="' + esc(String(meta.grade || '')) + '"></label>' +
       '<label class="field"><span>반</span><input id="adB" maxlength="3" value="' + esc((/(\d+)\s*반/.exec(meta.name || '') || [])[1] || mem('cc_ad_ban')) + '"></label>' +
       '<label class="field"><span>담임 성명 (이 기기에만 기억)</span><input id="adT" maxlength="10" value="' + esc(mem('cc_ad_teacher')) + '"></label>' +
-      '<label class="field"><span>제출 날짜 (비우면 손으로)</span><input type="date" id="adD"></label></div>' +
-      '<p class="small muted">신고서는 결석을 시작한 날부터 5일 이내에 받아요. 내려받은 파일에는 개인정보가 들어 있으니 낸 뒤에는 지워 주세요.</p>' +
+      '</div>' +
+      '<p class="small muted">제출 날짜는 결석이 끝나고 처음 등교한 날이에요(쉬는 날은 건너뜀). 다르면 고치고, 지우면 손으로 쓰게 빈칸으로 나와요. 신고서는 결석을 시작한 날부터 5일 이내에 받아요. 내려받은 파일에는 개인정보가 들어 있으니 낸 뒤에는 지워 주세요.</p>' +
       '<div class="row end"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="adOk">내려받기</button></div>', 'wide');
-    const q = (s) => m.querySelector(s), on = list.map((g) => !isTrip(g) && !later(g) || !!o.sid);
+    const q = (s) => m.querySelector(s), on = list.map((g) => !isTrip(g) && !later(g) || !!o.sid), dates = list.map((g) => returnDay(T.d.att || {}, g, isOff));
     const draw = () => {
       q('#adL').innerHTML = list.map((g, i) => {
         const s = byId[g.sid], p = guardOf(map, s), a = g.days[0], z = g.days[g.days.length - 1];
@@ -151,9 +158,11 @@
           '<td>' + short(a) + (z !== a ? ' ~ ' + short(z) : '') + ' <span class="muted">(' + g.days.length + '일)</span></td>' +
           '<td>' + R_NAME[g.r] + (g.why ? ' · ' + esc(g.why) : ' <span class="warn-text">· 사유 글 없음</span>') +
           tips(g).concat(later(g) ? ['다음 달까지 이어짐 — 끝나는 달에 뽑기'] : []).map((t) => '<br><small class="muted">' + esc(t) + '</small>').join('') + '</td>' +
+          '<td><input type="date" data-dt="' + i + '" value="' + dates[i] + '" aria-label="' + s.no + '번 제출 날짜"></td>' +
           '<td>' + (p.v ? esc(p.v) : p.bad ? '<b class="warn-text">' + p.bad + '</b>' : '<span class="muted">빈칸</span>') + '</td></tr>';
       }).join('');
       m.querySelectorAll('[data-i]').forEach((c) => { c.onchange = () => { on[+c.dataset.i] = c.checked; count(); }; });
+      m.querySelectorAll('[data-dt]').forEach((c) => { c.onchange = () => { dates[+c.dataset.dt] = c.value; }; });
       count();
     };
     const count = () => { const n = on.filter(Boolean).length; q('#adOk').disabled = !n; q('#adOk').textContent = n ? '한글 파일 ' + n + '장 내려받기' : '뽑을 결석을 골라 주세요'; };
@@ -174,7 +183,7 @@
       draw();
     };
     q('#adOk').onclick = async () => {
-      const b = q('#adOk'), val = (s) => q(s).value.trim(), pick = list.filter((g, i) => on[i]);
+      const b = q('#adOk'), val = (s) => q(s).value.trim(), pick = list.map((g, i) => ({ g, date: dates[i] })).filter((x, i) => on[i]);
       mem('cc_ad_teacher', val('#adT')); mem('cc_ad_ban', val('#adB'));
       b.disabled = true;
       try {
@@ -182,8 +191,8 @@
         const res = await fetch('forms/absence.hwpx?v=1');   // 양식을 바꾸면 이 숫자를 올린다
         if (!res.ok) throw new Error('양식 파일을 불러오지 못했어요.');
         const school = (((T.d.portal || {}).cfg || {}).school || {}).n;
-        const out = await makeHwpx(window.JSZip, await res.arrayBuffer(), pick.map((g) => values({ g, s: byId[g.sid], guard: guardOf(map, byId[g.sid]).v, grade: val('#adGr'), ban: val('#adB'), teacher: val('#adT'), date: val('#adD'), school })));
-        const name = '결석신고서_' + (o.sid ? pick[0].days[0] + '_' + byId[o.sid].no + '번' : o.M) + '.hwpx';   // 파일 이름에는 학생 이름을 넣지 않는다
+        const out = await makeHwpx(window.JSZip, await res.arrayBuffer(), pick.map(({ g, date }) => values({ g, date, s: byId[g.sid], guard: guardOf(map, byId[g.sid]).v, grade: val('#adGr'), ban: val('#adB'), teacher: val('#adT'), school })));
+        const name = '결석신고서_' + (o.sid ? pick[0].g.days[0] + '_' + byId[o.sid].no + '번' : o.M) + '.hwpx';   // 파일 이름에는 학생 이름을 넣지 않는다
         download(name, out, 'application/hwp+zip');
         toast('📄 결석신고서 ' + pick.length + '장을 내려받았어요.');
       } catch (err) { toast(err.message || '파일을 만들지 못했어요.'); }
