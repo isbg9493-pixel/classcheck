@@ -90,7 +90,9 @@
       let sd = day; for (let i = 0; i < 14 && offDay(sd, meta); i++) sd = PORTAL.addDays(sd, 1);
       const when = sd === day ? '오늘' : PORTAL.shortDay(sd);
       // 📋 출석: 가로로 긴 칸 — 왼쪽 오늘, 오른쪽 이번 주(월~금) 특이사항만. 없으면 '없음'
-      const attRows = attList.map((x) => '<span class="h-who' + (x.a.t === 'abs' ? ' abs' : '') + '"><b>' + esc(x.s.name) + '</b> ' + esc(attLabel(x.a)) + '</span>').join('');
+      // 색은 출석부 월별 표와 같게: 출석인정 초록 · 결석 빨강 · 지각 주황 · 조퇴 노랑 · 결과 보라 (css 의 .h-who.*)
+      const whoCls = (a) => ' ' + (a.r === 'ok' ? 'r-ok' : a.t);
+      const attRows = attList.map((x) => '<span class="h-who' + whoCls(x.a) + '"><b>' + esc(x.s.name) + '</b> ' + esc(attLabel(x.a)) + '</span>').join('');
       const mon = PORTAL.mondayOf(day), WK = ['월', '화', '수', '목', '금'], cntW = { abs: 0, late: 0, early: 0, out: 0 };
       let anyW = false;
       const weekCols = WK.map((w, i) => {
@@ -98,7 +100,7 @@
         const list = st.map((x) => ({ s: x, a: attOf(T.d.att, x.sid, d) })).filter((x) => x.a);
         list.forEach((x) => { cntW[x.a.t] = (cntW[x.a.t] || 0) + 1; anyW = true; });
         return '<div class="h-wd' + (d === day ? ' today' : '') + (d > day ? ' later' : '') + '"><b>' + w + ' <small>' + Number(d.slice(8)) + '</small></b>' +
-          (list.length ? list.map((x) => '<span class="h-who' + (x.a.t === 'abs' ? ' abs' : '') + '">' + esc(x.s.name) + ' <em>' + esc(attShort(x.a)) + '</em></span>').join('') : '<span class="h-none">' + (offD ? '쉬는 날' : d > day ? '' : '–') + '</span>') + '</div>';
+          (list.length ? list.map((x) => '<span class="h-who' + whoCls(x.a) + '">' + esc(x.s.name) + ' <em>' + esc(attShort(x.a)) + '</em></span>').join('') : '<span class="h-none">' + (offD ? '쉬는 날' : d > day ? '' : '–') + '</span>') + '</div>';
       }).join('');
       const sumW = [['abs', '결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']].filter((x) => cntW[x[0]]).map((x) => x[1] + ' ' + cntW[x[0]]).join(' · ');
       const cAtt = '<button class="h-card h-att" data-go="att"><div class="h-att-l"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +

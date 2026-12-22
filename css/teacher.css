@@ -633,7 +633,11 @@ body.kiosk-on{overflow:hidden}
 .h-ok{color:#0d6b40;font-weight:700;margin:0}
 .h-whos{display:flex;flex-wrap:wrap;gap:6px}
 .h-who{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;background:var(--paper2);font-size:14px;white-space:nowrap}
-.h-who.abs{background:#ffe3e3;color:#a01d22}
+.h-who.abs{background:#ffe4e4;color:#a01d22}   /* 색은 출석부 월별 표(.att-tbl td.att-*)와 같게 */
+.h-who.late{background:#fff0d6;color:#8a5200}
+.h-who.early{background:#fff7c2;color:#6b5a00}
+.h-who.out{background:#efe6ff;color:#5b2db0}
+.h-who.r-ok{background:#e2f6ea;color:#0d6b40}
 .h-who em{font-style:normal;font-size:12px;opacity:.8}
 .h-week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;flex:1}
 .h-wd{display:flex;flex-direction:column;gap:5px;align-items:flex-start;padding:8px 10px;border-radius:14px;background:var(--paper);min-width:0}

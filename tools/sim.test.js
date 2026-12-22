@@ -1373,6 +1373,13 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const H = tw.document.getElementById('p-home'), D2 = tw.document;
     // 🏠 홈(2026-12-12): 처리할 일(있을 때만) + 오늘 네 가지 — 출석 · 시간표 · 급식 · 학사일정
     ok(H.querySelectorAll('.h-four .h-card').length === 5 && H.querySelector('.h-four #hWork') && /출석/.test(H.querySelector('.h-att').textContent) && /현장체험학습/.test(H.querySelector('.h-evs').textContent) && /D-2/.test(H.querySelector('.h-evs').textContent), '홈: 출석·✅ 오늘 할 일·시간표·급식·학사일정 (일정은 D-day 와 함께)');
+    {
+      const keep = db.data.att && db.data.att[today] ? JSON.parse(JSON.stringify(db.data.att[today])) : null;
+      await tfb.set('att/' + today, { s01: { t: 'abs', r: 'ok', at: 1 }, s02: { t: 'abs', r: 'sick', at: 1 }, s03: { t: 'late', r: 'sick', at: 1 } }); await tick(120);
+      const hc = [...tw.document.querySelectorAll('#p-home .h-whos .h-who')].map((e) => e.className);
+      ok(hc.join() === 'h-who r-ok,h-who abs,h-who late', '홈 출석 색: 출석인정 초록 · 질병결석 빨강 · 지각 주황');
+      await tfb.set('att/' + today, keep); await tick(120);
+    }
     ok(/이번 주 특이사항/.test(H.querySelector('.h-att').textContent) && (H.querySelector('#hWeekNone') || H.querySelectorAll('.h-week .h-wd').length === 5), '출석 칸: 이번 주 특이사항(없으면 "없음", 있으면 월~금)');
     const offNow = tw.offDay(tw.todayStr(), db.data.meta || {});
     ok(offNow || (H.querySelectorAll('.h-tt li').length === 4 && H.querySelector('.h-tt li.none') && /미역국/.test(H.querySelector('.h-meal').textContent)), '오늘 시간표(빈 교시 표시)·급식이 보임');
