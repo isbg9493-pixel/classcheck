@@ -339,7 +339,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1165,6 +1165,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(!((db.data.att || {})[today] || {})[ls], '출석으로 고치면 기록이 지워짐');
     // 월별 표
     click(tw, '#p-att .seg [data-v="month"]'); await tick(80);
+    // 📄 결석신고서: 창 목록 · 체험학습은 기본으로 안 고름 · 사유가 같은 기간은 한 장 · 저장소·서버에 아무것도 안 씀
+    {
+      const snap = JSON.stringify(db.data);
+      click(tw, '#p-att #aDoc'); await tick();
+      const boxes = tw.document.querySelectorAll('.modal #adL [data-i]');
+      ok(boxes.length === 1 && !boxes[0].checked && tw.document.querySelector('.modal #adOk').disabled, '📄 신고서 창: 기간 결석 한 줄, 체험학습은 안 골라 둠');
+      click(tw, '.modal [data-close]'); await tick();
+      click(tw, '#p-att [data-doc]'); await tick();
+      ok(/1장/.test(tw.document.querySelector('.modal #adOk').textContent), '📄 줄 단추: 그 결석 한 장이 골라져 있음');
+      click(tw, '.modal [data-close]'); await tick();
+      ok(JSON.stringify(db.data) === snap, '📄 신고서 창은 읽기만 함');
+    }
     ok(tw.document.querySelectorAll('#p-att .att-tbl tbody tr').length === 11 && tw.document.querySelector('#p-att .att-tbl td.att-abs'), '월별 표: 11줄 + 결석 칸 색');
     // 묶음 한 번에 지우기
     if (want.length > 1) {

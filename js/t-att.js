@@ -75,7 +75,7 @@
       '<p class="hint small muted">아무것도 안 누르면 <b>출석</b>이에요. 결석·지각·조퇴·결과인 학생만 눌러서 종류와 사유를 적어 주세요. 🤒 결석한 학생은 그날 <b>모둠 점수 계산에서 빠져요</b>(지각·조퇴는 그대로).</p>' +
       '<div class="att-grid">' + cards + '</div>' +
       (list.length ? '<h3 class="sub">이날 기록</h3><table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>구분</th><th>사유</th><th class="noprint"></th></tr></thead><tbody>' +
-        list.map((s) => { const x = attOf(att(), s.sid, day); return '<tr data-s="' + s.sid + '" class="att-row"><td>' + s.no + '</td><td>' + esc(s.name) + '</td><td><span class="chip att-' + x.t + '">' + T_ICON[x.t] + ' ' + esc(attLabel(x)) + '</span></td><td>' + esc(x.why || '') + '</td><td class="noprint"><button class="btn sm ghost x-del" data-del="' + s.sid + '|' + day + '" title="이 기록 지우기">🗑</button></td></tr>'; }).join('') + '</tbody></table>' : '') +
+        list.map((s) => { const x = attOf(att(), s.sid, day); return '<tr data-s="' + s.sid + '" class="att-row"><td>' + s.no + '</td><td>' + esc(s.name) + '</td><td><span class="chip att-' + x.t + '">' + T_ICON[x.t] + ' ' + esc(attLabel(x)) + '</span></td><td>' + esc(x.why || '') + '</td><td class="noprint"><button class="btn sm ghost x-del" data-del="' + s.sid + '|' + day + '" title="이 기록 지우기">🗑</button>' + docBtn(s.sid, day, x) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       '</div>';
     wireHead();
     $('aToday').onclick = () => { day = todayStr(); T.render(); };
@@ -190,8 +190,12 @@
   }
   T.attModal = attModal;
 
-  /** 목록의 🗑: 그 한 날 기록만 지움(확인 한 번) */
+  /** 결석 줄의 📄: 그 결석(이어진 날 모두) 신고서 한 장 — js/t-attdoc.js */
+  const docBtn = (sid, d, x) => (x.t === 'abs' ? '<button class="btn sm ghost" data-doc="' + sid + '|' + d + '" title="이 결석의 신고서 뽑기">📄 신고서</button>' : '');
+
+  /** 목록의 🗑: 그 한 날 기록만 지움(확인 한 번) · 📄: 신고서 */
   function wireDel(el) {
+    el.querySelectorAll('[data-doc]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const [sid, d] = b.dataset.doc.split('|'); T.attDoc({ sid, day: d }); }; });
     el.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = async (e) => {
         e.stopPropagation();
@@ -223,7 +227,7 @@
     ds.forEach((d) => st.forEach((s) => { const x = attOf(att(), s.sid, d); if (x) recs.push({ d, s, x }); }));
     el.innerHTML = '<div class="card">' + head +
       '<p class="muted small">' + esc(monthLabel(M)) + ' · 학교 가는 날 ' + ds.filter((d) => !offOf(d)).length + '일 · 칸을 누르면 그날 기록을 고쳐요 · 기호: 사유 한 글자(질병·미인정·기타·출석<b>인</b>정) + 종류 한 글자(<b>결</b>석·<b>지</b>각·<b>조</b>퇴·결<b>과</b>)</p>' +
-      '<div class="row tools noprint"><span class="grow"></span><button class="btn sm" id="aPrint">🖨 인쇄</button><button class="btn sm ghost" id="aCsv">📥 CSV</button></div>' +
+      '<div class="row tools noprint"><span class="grow"></span><button class="btn sm primary" id="aDoc">📄 결석신고서 뽑기</button><button class="btn sm" id="aPrint">🖨 인쇄</button><button class="btn sm ghost" id="aCsv">📥 CSV</button></div>' +
       '<div class="tbl-wrap att-wrap"><table class="tbl att-tbl"><thead><tr><th class="sticky">번호</th><th class="sticky n">이름</th>' +
       ds.map((d) => '<th class="dcol' + (offOf(d) ? ' offd' : '') + (d === todayStr() ? ' today' : '') + '">' + Number(d.slice(8)) + '<br><small>' + WD[new Date(d + 'T00:00:00').getDay()] + '</small></th>').join('') +
       SUM_COLS.map(([, n]) => '<th class="sum">' + n.replace('결석', '<br>결석') + '</th>').join('') + '</tr></thead><tbody>' +
@@ -236,12 +240,13 @@
       }).join('') + '</tbody></table></div>' +
       '<h3 class="sub">사유 목록 (' + recs.length + '건)</h3>' +
       (recs.length ? '<table class="tbl"><thead><tr><th>날짜</th><th>번호</th><th>이름</th><th>구분</th><th>사유</th><th class="noprint"></th></tr></thead><tbody>' +
-        recs.map((o) => '<tr class="att-row" data-c="' + o.s.sid + '|' + o.d + '"><td>' + esc(dLabel(o.d)) + '</td><td>' + o.s.no + '</td><td>' + esc(o.s.name) + '</td><td><span class="chip att-' + o.x.t + '">' + esc(attLabel(o.x)) + '</span></td><td>' + esc(o.x.why || '') + '</td><td class="noprint"><button class="btn sm ghost x-del" data-del="' + o.s.sid + '|' + o.d + '" title="이 기록 지우기">🗑</button></td></tr>').join('') + '</tbody></table>'
+        recs.map((o) => '<tr class="att-row" data-c="' + o.s.sid + '|' + o.d + '"><td>' + esc(dLabel(o.d)) + '</td><td>' + o.s.no + '</td><td>' + esc(o.s.name) + '</td><td><span class="chip att-' + o.x.t + '">' + esc(attLabel(o.x)) + '</span></td><td>' + esc(o.x.why || '') + '</td><td class="noprint"><button class="btn sm ghost x-del" data-del="' + o.s.sid + '|' + o.d + '" title="이 기록 지우기">🗑</button>' + docBtn(o.s.sid, o.d, o.x) + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="muted small">이 달은 모두 출석이에요. 🎉</p>') +
       '</div>';
     wireHead();
     el.querySelectorAll('[data-c]').forEach((c) => { c.onclick = () => { const [sid, d] = c.dataset.c.split('|'); attModal(sid, d); }; });
     wireDel(el);
+    $('aDoc').onclick = () => T.attDoc({ M });
     $('aPrint').onclick = () => window.print();
     $('aCsv').onclick = () => {
       const rows = [['번호', '이름'].concat(ds.map((d) => d.slice(5).replace('-', '/')), SUM_COLS.map(([, n]) => n))];

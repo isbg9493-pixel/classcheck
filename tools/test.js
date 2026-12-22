@@ -12,6 +12,7 @@ const C = require('../js/common.js');
 const S = require('../js/seating.js');
 
 let fails = 0;
+const pend = [];   // 기다려야 하는 시험
 const t = (name, fn) => { try { fn(); console.log('  ✓', name); } catch (e) { fails++; console.log('  ✗', name, '\n    ', e.message); } };
 
 console.log('① 자리 배치');
@@ -189,5 +190,43 @@ t('보드 순서', () => {
 console.log('④ 보안 규칙');
 t('database.rules.json 파싱', () => { JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')); });
 
+console.log('⑤ 📄 결석신고서 (t-attdoc.js)');
+global.window = global.window || global; Object.assign(global, { attOf: C.attOf, pad2: C.pad2 });
+require('../js/t-attdoc.js');
+const D = global.window.ATTDOC;
+const off = (d) => !!C.offDay(d, {});
+const ab = (r, why) => ({ t: 'abs', r, why });
+t('묶기: 주말을 끼고 이어지면 한 장 · 사유가 다르거나 사이에 학교 간 날이 있으면 따로 · 달을 넘겨도 한 장', () => {
+  const att = {
+    '2026-11-27': { s01: ab('sick', '감기') }, '2026-11-30': { s01: ab('sick', '감기') }, '2026-12-01': { s01: ab('sick', '감기') },   // 금·월·화
+    '2026-12-02': { s01: ab('etc', '감기'), s02: { t: 'late', r: 'sick' } }, '2026-12-04': { s01: ab('etc', '감기') },
+  };
+  const g = D.groups(att, ['s01', 's02'], off);
+  assert.deepStrictEqual(g.map((x) => [x.r, x.days.length]), [['sick', 3], ['etc', 1], ['etc', 1]]);
+});
+t('보호자 명단: 칸 제목 찾기 · 이름이 안 맞으면 빈칸 · 없는 번호', () => {
+  const r = D.parseGuardians([['5-1 명단'], ['번호', '학생 이름', '보호자 전화번호', '보호자 성명'], ['1', '가나다', '010', '라마바'], ['2', '사아자', '', '차카타']]);
+  assert.strictEqual(r.err, '');
+  assert.deepStrictEqual(D.guardOf(r.map, { no: 1, name: '가나다' }), { v: '라마바', bad: '' });
+  assert.strictEqual(D.guardOf(r.map, { no: 2, name: '다른이' }).v, '');
+  assert.strictEqual(D.guardOf(r.map, { no: 3, name: '없음' }).bad, '명단에 없음');
+  assert(D.parseGuardians([['이름'], ['가']]).err);
+});
+t('양식 채우기: 두 장 · 빈칸 표시가 안 남음 · 특수문자 · 쪽 설정은 한 번', () => {
+  const zip = require('../vendor/jszip.min.js');
+  const mk = (r, why, no) => D.values({ g: { sid: 's0' + no, r, why, days: ['2026-12-07', '2026-12-08'] }, s: { no, name: '가나다' }, guard: no === 1 ? '라마바' : '', grade: '5', ban: '1', teacher: '', date: '' });
+  pend.push(D.makeHwpx(zip, fs.readFileSync(path.join(__dirname, '..', 'forms', 'absence.hwpx')), [mk('sick', '감기 <고열> & 기침', 1), mk('unexc', '', 2)]).then(async (u) => {
+    if (process.env.ATTDOC_OUT) fs.writeFileSync(process.env.ATTDOC_OUT, u);
+    const x = await (await zip.loadAsync(u)).file('Contents/section0.xml').async('string');
+    assert(!/\{\{/.test(x) && !/undefined/.test(x), '빈칸 표시가 남음');
+    assert.strictEqual(x.split('<hp:secPr ').length, 2); assert.strictEqual(x.split('담임확인서').length, 3);
+    assert(x.includes('감기 &lt;고열&gt; &amp; 기침') && x.includes('라마바') && x.split('○</hp:t>').length === 3);
+    const ids = x.match(/<hp:(?:rect|line|tbl) id="\d+"/g).map((s) => s.match(/\d+/)[0]); assert.strictEqual(new Set(ids).size, ids.length, '번호 겹침');
+    assert.strictEqual(Buffer.from(u.slice(30, 38)).toString(), 'mimetype'); assert.strictEqual(u[8], 0, 'mimetype 은 압축 없이');
+  }));
+});
+
+Promise.all(pend).then(() => console.log('  ✓ 만든 한글 파일 속 확인'), (e) => { fails++; console.log('  ✗ 만든 한글 파일 속 확인\n    ', e.message); }).then(() => {
 console.log(fails ? '\n실패 ' + fails + '개' : '\n모두 통과 ✅');
 process.exit(fails ? 1 : 0);
+});

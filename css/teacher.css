@@ -945,3 +945,11 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .sub-nav .sn-arr[hidden]{display:inline-flex;visibility:hidden}
 .sub-nav:not(.sn-over) .sn-arr{display:none}
 @media (max-width:560px){ .sub-nav .sn-arr{width:34px;min-height:34px;font-size:20px} }
+
+/* 📄 결석신고서 뽑기 창 (2026-12-22, t-attdoc.js) */
+.modal .tbl-wrap:has(#adL){margin-bottom:16px}
+.ad-in{align-items:flex-end;flex-wrap:wrap}
+.ad-in .field{margin-bottom:4px}
+.ad-in #adGr,.ad-in #adB{width:64px}
+.ad-in #adT{width:150px}
+#adL input[type=checkbox]{width:20px;height:20px}
