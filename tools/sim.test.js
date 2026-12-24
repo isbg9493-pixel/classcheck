@@ -762,6 +762,11 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
   click(tw, '#bseg [data-v="goal"]'); await tick(60);
   tw.document.getElementById('gt').value = '영화 보기'; tw.document.getElementById('gn').value = '500'; click(tw, '#gs'); await tick(120);
   ok(db.data.bank.goal && db.data.bank.goal.title === '영화 보기' && db.data.bank.goal.now > 0, '반 목표 저장 + 반 전체 합 계산(' + (db.data.bank.goal || {}).now + ')');
+  ok(/켜짐/.test(tw.document.getElementById('gst').textContent) && tw.document.getElementById('gx'), '목표 칸: ● 켜짐 표시 + [목표 끄기]');
+  click(tw, '#gx'); await confirmAsk(tw); await tick(150);
+  ok(db.data.bank.goal == null && /꺼짐/.test(tw.document.getElementById('gst').textContent) && !tw.document.getElementById('gx') && /켜기/.test(tw.document.getElementById('gs').textContent), '끄면 ○ 꺼짐 표시 + [🎯 목표 켜기] 단추로 바뀜');
+  tw.document.getElementById('gt').value = '영화 보기'; tw.document.getElementById('gn').value = '500'; click(tw, '#gs'); await tick(150);
+  ok(db.data.bank.goal && db.data.bank.goal.title === '영화 보기' && /켜짐/.test(tw.document.getElementById('gst').textContent), '[🎯 목표 켜기]로 다시 켜짐');
   tw.document.getElementById('sk').value = 'S2026';
   click(tw, '#end'); await confirmAsk(tw); await tick(60);
   tw.document.querySelector('.modal #v').value = '시즌 종료'; click(tw, '.modal #ok'); await tick(150);

@@ -958,3 +958,7 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .ad-in #adT{width:150px}
 #adL input[type=date]{width:150px;padding:6px 8px;font-size:14px}
 #adL input[type=checkbox]{width:20px;height:20px}
+
+/* 🎯 반 목표 켜짐·꺼짐 표시 (2026-12-24) */
+.g-st{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;background:var(--paper2);color:var(--sub)}
+.g-st.on{background:#e3f6ea;color:#1b7a3d}

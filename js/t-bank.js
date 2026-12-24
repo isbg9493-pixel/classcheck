@@ -452,17 +452,25 @@
     const sum = goalSum(from);
     T.goalSync();   // 학생은 남의 장부를 못 읽으니, 교사 기기가 반 전체 합을 계산해서 올려 준다
     const pct = g.target ? Math.min(100, Math.round((sum / g.target) * 100)) : 0;
-    el.innerHTML = '<div class="two-col"><div class="card"><h2>🎯 반 목표</h2>' +
+    const on = !!(g && g.title);   // 켜짐 = bank/goal 이 있음(학생 '우리 모둠'·MKL 탭에 막대가 보임)
+    el.innerHTML = '<div class="two-col"><div class="card"><h2>🎯 반 목표 <span class="g-st' + (on ? ' on' : '') + '" id="gst">' + (on ? '● 켜짐 · 학생 화면에 보여요' : '○ 꺼짐 · 학생 화면에 안 보여요') + '</span></h2>' +
+      (on ? '' : '<p class="small muted">목표를 켜면 학생 🏆 우리 모둠·💰 MKL 탭 맨 위에 반 전체 막대가 생겨요. 아래 칸을 채우고 [🎯 목표 켜기]를 눌러요.</p>') +
       '<label class="field"><span>목표 이름</span><input id="gt" maxlength="30" value="' + esc(g.title || '') + '" placeholder="예) 반 전체 MKL 1000 모으면 영화 보기"></label>' +
       '<label class="field"><span>목표 MKL (반 전체 합)</span><input id="gn" type="number" min="1" value="' + (g.target || 1000) + '"></label>' +
       '<label class="field"><span>세기 시작한 날</span><input id="gf" type="date" value="' + esc(from) + '"></label>' +
-      '<div class="gauge"><i style="width:' + pct + '%"></i></div><p><b>' + sum + '</b> / ' + (g.target || '-') + ' MKL (' + pct + '%)</p>' +
-      '<div class="row end"><button class="btn ghost" id="gx">목표 끄기</button><button class="btn primary" id="gs">저장</button></div></div>' +
+      (on ? '<div class="gauge"><i style="width:' + pct + '%"></i></div><p><b>' + sum + '</b> / ' + g.target + ' MKL (' + pct + '%)</p>'
+          : '<p class="small muted">지금 켜면 이 날부터 반 전체가 모은 MKL: <b>' + sum + '</b></p>') +
+      '<div class="row end">' + (on ? '<button class="btn ghost" id="gx">목표 끄기</button><button class="btn primary" id="gs">저장</button>'
+                                    : '<button class="btn primary" id="gs">🎯 목표 켜기</button>') + '</div></div>' +
       '<div class="card"><h2>🏁 시즌 종료</h2><p class="small muted">새 학년이 되면 "시즌 종료 → 뉴 시즌". 장부·구매·목표를 <b>archive</b>로 옮겨 보관하고 비워요. 상점 품목과 앱 상한은 그대로 남아요.</p>' +
       '<label class="field"><span>보관 이름</span><input id="sk" value="S' + (new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear()) + '"></label>' +
       '<button class="btn red" id="end">시즌 종료하기</button></div></div>';
-    $('gs').onclick = () => T.save('bank/goal', { title: $('gt').value.trim() || '반 목표', target: Math.max(1, Number($('gn').value) || 1), from: $('gf').value || from, now: sum, at: T.FB.now() }, '목표를 저장했어요.');
-    $('gx').onclick = () => T.save('bank/goal', null, '목표를 껐어요.');
+    $('gs').onclick = () => {
+      if (!$('gt').value.trim()) { toast('목표 이름을 써 주세요.'); $('gt').focus(); return; }
+      const f = $('gf').value || from;
+      T.save('bank/goal', { title: $('gt').value.trim(), target: Math.max(1, Number($('gn').value) || 1), from: f, now: goalSum(f), at: T.FB.now() }, on ? '목표를 저장했어요.' : '🎯 목표를 켰어요. 학생 화면에 보여요.');
+    };
+    if ($('gx')) $('gx').onclick = async () => { if (await ask('반 목표를 끌까요? 학생 화면에서 막대가 사라져요. (MKL 장부는 그대로)', '끄기')) T.save('bank/goal', null, '목표를 껐어요. 다시 켤 수 있어요.'); };
     $('end').onclick = async () => {
       const key = $('sk').value.trim().replace(/[.#$\[\]\/]/g, '');
       if (!key) return toast('보관 이름을 써 주세요.');
