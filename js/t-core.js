@@ -175,7 +175,7 @@
   /* 🛡️ 규칙 버전 확인 (2026-12-16): database.rules.json 맨 끝 _rv/{버전} 은 그 판 규칙이 게시돼 있을 때만 읽힌다.
      → 읽히면 최신(false), 거절이면 옛 규칙(true), 인터넷 문제 등은 모름(null). 규칙을 고치면 RULES_VER 와 _rv 를 **같이** 올린다.
      막힌 기능 목록(bankDenied…)은 새 경로를 '통째로 못 읽을 때'만 알 수 있어서, 필드 하나·쓰기 규칙만 바뀐 것은 이것으로 잡는다 */
-  T.RULES_VER = 'r20261220a';
+  T.RULES_VER = 'r20261224a';
   T.rulesOld = null;
   T.rulesCheck = () => T.FB.get('_rv/' + T.RULES_VER).then(() => false, (e) => (/permission|denied/i.test(String((e && (e.code || e.message)) || e)) ? true : null))
     .then((v) => { const ch = T.rulesOld !== v; T.rulesOld = v; if (ch && T.render) T.render(); return v; });
@@ -260,6 +260,13 @@
           const bgi = (T.d.bank.shop || {}).boardgame; if (bgi && !bgi.effect) up3['bank/shop/boardgame/effect'] = 'boardgame';
           const dji = (T.d.bank.shop || {}).dj; if (dji && !dji.effect) up3['bank/shop/dj/effect'] = 'dj';   // 🎵 DJ권: 살 때 신청곡을 적게
           T.FB.update('', up3).catch(() => { T._bg1 = false; });
+        }
+        // ☕ 보드게임 카페 이용권(2026-12-24): 쓰던 반 상점에 한 번만 더하고 기본 시간대(점심시간)를 넣는다(meta/seed/shop3 — 지우면 다시 안 넣음). hide1220 뒤에 — 대여권을 끄는 정리와 섞이지 않게
+        if ((k === 'bank' || k === 'meta') && T._bankLoaded && T.d.bank && T.d.bank.shop && T.d.meta && (T.d.meta.seed || {}).hide1220 && !(T.d.meta.seed || {}).shop3 && !T._shop3) {
+          T._shop3 = true; const up5 = { 'meta/seed/shop3': true };
+          if (!T.d.bank.shop.cafe) up5['bank/shop/cafe'] = Object.assign({}, BANK.SHOP.cafe, { order: Object.keys(T.d.bank.shop).length + 1 });
+          if (!(T.d.bank.cafe || {}).slots) up5['bank/cafe/slots'] = BANK.CAFE_SLOTS;
+          T.FB.update('', up5).catch(() => { T._shop3 = false; });
         }
         // 🙈 2026-12-20 앱 정리: 발표자 뽑기·짝 매칭 메뉴와 상점의 DJ권·보드게임 대여권을 한 번만 숨긴다(meta/seed/hide1220).
         //    지우지 않고 끄기만 한다 — 설정 › 메뉴, MKL › 상점에서 언제든 다시 켤 수 있다

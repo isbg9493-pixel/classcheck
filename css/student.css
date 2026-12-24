@@ -481,3 +481,9 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 /* ⏰ 보드 마감 시각(2026-12-18): 설명 위에 한 줄 — 언제까지 내는지 */
 .b-due{margin:10px 0 0;padding:8px 14px;border-radius:12px;background:#fff4e0;color:#8a5a00;font-size:16px;font-weight:700}
 .b-due b{color:#c2410c}
+
+/* ☕ 보드게임 카페 이용권 고르기 (2026-12-24) */
+.cf-pick .bg-games{max-height:34vh;overflow:auto}
+.cf-pick .bg-game .bg-ico{font-size:34px;line-height:48px}
+.cf-pick .bg-mate:disabled{opacity:.4}
+.cf-go{font-weight:800;color:#1d4ed8;text-decoration:underline}

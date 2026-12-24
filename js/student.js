@@ -169,11 +169,13 @@
       // 시즌(bank/season)은 없어도 되는 칸 — 옛 규칙이라 못 읽으면 '시즌 시작 없음'으로 보고 넘어간다
       if (k === 'season') { S.bank.season = {}; S.bankGot.season = true; syncEarn(); return; }
       if (k === 'games') { S.bank.games = {}; return; }
+      if (k === 'cafe') { S.bank.cafe = {}; return; }   // ☕ 카페 시간대 — 옛 규칙이면 없는 것으로
       S.bankErr = true; if (S.tab === 'mkl') renderAll();
     }));
     bk('apps', 'bank/apps'); bk('shop', 'bank/shop'); bk('sold', 'bank/sold'); bk('goal', 'bank/goal'); bk('season', 'bank/season');
     // 🎲 반 보드게임 목록 — 못 읽어도(옛 규칙) MKL 은 그대로 (아래 bkErr 에서 넘김)
     bk('games', 'bank/games');
+    bk('cafe', 'bank/cafe');   // ☕ 보드게임 카페 이용권의 시간대·카페 번호
     bk('ledger', 'bank/ledger/' + S.sid); bk('daily', 'bank/daily/' + S.sid); bk('orders', 'bank/orders/' + S.sid);
     // 🏫 학급 포털(오늘·우리 반·내 기록) — js/s-portal.js. 못 불러와도 체크보드는 그대로
     if (window.SP) SP.start({ FB, S, render: renderAll, badges: clsBadge, bankCtx: () => bankCtx(),
@@ -729,8 +731,8 @@
         '<button class="btn sm' + (can ? ' primary' : '') + '" data-buy="' + it.id + '"' + (can ? '' : ' disabled') + '>' + (l > 0 ? (bal - pend >= it.price ? '사기' : (it.price - (bal - pend)) + ' MKL 더 모으기') : '품절') + '</button></div>';
     }).join('');
     const myOrders = Object.keys(K.orders || {}).map((k) => Object.assign({ oid: k }, K.orders[k])).sort((a, b) => b.at - a.at).slice(0, 8);
-    const late = (o) => o.bg && o.state === 'wait' && o.bg.day < todayStr();   // 🎲 대여권은 신청한 날만 — 날짜가 지나면 못 씀
-    const ordHtml = myOrders.map((o) => '<li><span>' + (o.state === 'wait' ? '⏳' : o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(o.name) + (o.bg ? bgLine(o.bg) : '') + (o.song ? '<small class="bg-line"> · 🎵 ' + esc(o.song) + (o.played ? ' · 틀었어요!' : '') + '</small>' : '') + '</span><span class="small muted">' + (late(o) ? '⌛ 날짜가 지나서 못 써요 — 취소해 주세요' : o.state === 'wait' ? '선생님 확인 기다리는 중' : o.state === 'ok' ? '받았어요' : '돌려받았어요') + '</span>' +
+    const late = (o) => ((o.bg && o.bg.day < todayStr()) || (o.cf && o.cf.day < todayStr())) && o.state === 'wait';   // 🎲 대여권은 신청한 날만 — 날짜가 지나면 못 씀
+    const ordHtml = myOrders.map((o) => '<li><span>' + (o.state === 'wait' ? '⏳' : o.state === 'ok' ? '✅' : '↩️') + ' ' + esc(o.name) + (o.bg ? bgLine(o.bg) : '') + (o.cf ? cfLine(o) : '') + (o.song ? '<small class="bg-line"> · 🎵 ' + esc(o.song) + (o.played ? ' · 틀었어요!' : '') + '</small>' : '') + '</span><span class="small muted">' + (late(o) ? '⌛ 날짜가 지나서 못 써요 — 취소해 주세요' : o.state === 'wait' ? '선생님 확인 기다리는 중' : o.state === 'ok' ? '받았어요' : '돌려받았어요') + '</span>' +
       (o.state === 'wait' ? '<button class="btn sm ghost" data-cancel="' + o.oid + '">취소</button>' : '') + '<b>' + o.price + '</b></li>').join('');
     const led = BANK.entries(K.ledger).slice(0, 10).map((e) => '<li><span>' + esc(e.why) + '</span><span class="small muted">' + esc((e.day || '').slice(5).replace('-', '/')) + '</span><b class="' + (e.amt < 0 ? 'neg' : '') + '">' + (e.amt > 0 ? '+' : '') + e.amt + '</b></li>').join('');
     const notice = S.bankErr ? '<p class="b-foot">🔐 MKL을 아직 쓸 수 없어요. 선생님께 "보안 규칙 게시"를 부탁드려요.</p>'
@@ -748,10 +750,14 @@
       // 🎵 DJ권: 듣고 싶은 노래를 적는다(제목·가수)
       const song = it.effect === 'dj' ? await askSong(it) : null;
       if (it.effect === 'dj' && !song) return;
-      if (!bg && !song && !(await ask(it.icon + ' ' + it.name + '\n' + it.price + ' MKL로 살까요?\n선생님이 승인하면 MKL이 빠져요.', '사기'))) return;
+      // ☕ 보드게임 카페 이용권: 게임·시간·함께할 친구를 고른다 (선생님이 승인하면 그 시간에 카페가 열림)
+      const cf = it.effect === 'cafe' ? await pickCafe(it) : null;
+      if (it.effect === 'cafe' && !cf) return;
+      if (!bg && !song && !cf && !(await ask(it.icon + ' ' + it.name + '\n' + it.price + ' MKL로 살까요?\n선생님이 승인하면 MKL이 빠져요.', '사기'))) return;
       const o = { item: x.dataset.buy, name: it.name, price: it.price, at: FB.now(), state: 'wait', pk: BANK.periodKey(it.period) };
       if (bg) o.bg = bg;
       if (song) o.song = song;
+      if (cf) o.cf = cf;
       FB.set('bank/orders/' + S.sid + '/' + BANK.newId(), o).then(() => { SFX.pop(); toast('신청했어요! 선생님이 확인해 주실 거예요.'); }, () => toast('신청하지 못했어요. 가격이 바뀌었거나 판매가 끝났어요.'));
     }));
     $('view').querySelectorAll('[data-cancel]').forEach((x) => (x.onclick = async () => {
@@ -784,6 +790,64 @@
     return '<small class="bg-line"> · ' + esc((g.icon || '🎲') + ' ' + (g.name || '보드게임')) + (w.length ? ' · 함께: ' + esc(w.join(', ')) : '') + (bg.day !== todayStr() ? ' · ' + esc(bg.day.slice(5).replace('-', '/')) : '') + '</small>';
   }
   /** 게임과 함께할 친구 고르기 → {g, w:{sid:true}, day} 또는 null(취소) */
+  /* ☕ 보드게임 카페 이용권 (2026-12-24): 내 신청 줄에 게임·날짜·시간·친구를 보여 주고, 승인된 표는 그날까지 [카페 가기] */
+  function cfLine(o) {
+    const c = o.cf, g = BANK.cafeGame(c.g) || { icon: '☕', name: '보드게임' };
+    const w = Object.keys(c.w || {}).map((f) => (S.roster[f] || {}).name || '?');
+    const code = String(((S.bank || {}).cafe || {}).code || '').replace(/\D/g, '').slice(0, 4);
+    const go = o.state === 'ok' && c.day >= todayStr() ? ' · <a class="cf-go" href="../boardcafe/' + (code.length === 4 ? '?c=' + code : '') + '" target="_blank" rel="noopener">☕ 카페 가기</a>' : '';
+    return '<small class="bg-line"> · ' + esc(g.icon + ' ' + g.name) + ' · ' + esc(c.day === todayStr() ? '오늘' : c.day.slice(5).replace('-', '/')) + ' ' + esc(c.from + '~' + c.to) + (w.length ? ' · 함께: ' + esc(w.join(', ')) : '') + go + '</small>';
+  }
+  function pickCafe(it) {
+    return new Promise((res) => {
+      const slots = BANK.cafeSlots((S.bank || {}).cafe).filter((x) => x.on !== false);
+      if (!slots.length) { toast('아직 카페를 쓸 수 있는 시간이 없어요. 선생님께 여쭤 보세요.'); return res(null); }
+      const games = BANK.CAFE_GAMES;
+      const mates = Object.keys(S.roster).filter((x) => x !== S.sid && S.roster[x] && S.roster[x].active !== false).sort((a, b) => S.roster[a].no - S.roster[b].no);
+      // 날짜: 오늘(학교 가는 날이고 아직 안 끝난 시간이 있을 때) 또는 다음 학교 가는 날
+      const today = todayStr(), nowHm = BANK.hm();
+      let nx = new Date(); do { nx.setDate(nx.getDate() + 1); } while (offDay(todayStr(nx), S.meta));
+      const days = []; if (!offDay(today, S.meta) && slots.some((x) => x.to > nowHm)) days.push([today, '오늘']);
+      days.push([todayStr(nx), todayStr(nx).slice(5).replace('-', '/') + ' (다음 학교 가는 날)']);
+      let g = '', day = days[0][0], slot = '', w = {};
+      const d = document.createElement('div'); d.className = 'modal-bg';
+      d.innerHTML = '<div class="modal bg-pick cf-pick"><h3>' + esc((it.icon || '☕') + ' ' + it.name) + '</h3>' +
+        '<p class="bg-rule">☕ 고른 <b>게임</b>을 고른 <b>시간</b>에만 할 수 있어요. 선생님이 <b>승인</b>하면 켜져요. 함께할 친구도 같이 들어갈 수 있어요.</p>' +
+        '<h4>1. 어떤 게임을 할까요?</h4><div class="bg-games" id="cfG"></div>' +
+        '<h4>2. 언제 할까요?</h4><div class="bg-mates" id="cfD"></div><div class="bg-mates" id="cfS" style="margin-top:8px"></div>' +
+        '<h4>3. 함께할 친구 <small class="muted" id="cfN"></small></h4><div class="bg-mates" id="cfW"></div>' +
+        '<p class="small warn-text" id="cfMsg"></p>' +
+        '<div class="row end"><button class="btn ghost" id="cfNo">취소</button><button class="btn primary" id="cfOk">' + it.price + ' MKL로 신청</button></div></div>';
+      document.body.appendChild(d);
+      const msg = (t) => { d.querySelector('#cfMsg').textContent = t || ''; };
+      const need = () => (g ? BANK.cafeNeed(g) : 1);
+      const gone = (x) => day === today && x.to <= nowHm;   // 오늘 이미 끝난 시간
+      const draw = () => {
+        d.querySelector('#cfG').innerHTML = games.map((x) => '<button type="button" class="bg-game' + (x.id === g ? ' on' : '') + '" data-g="' + x.id + '"><span class="bg-ico">' + esc(x.icon) + '</span><b>' + esc(x.name) + '</b><small>' + x.min + '명부터</small></button>').join('');
+        d.querySelector('#cfD').innerHTML = days.map(([v, n]) => '<button type="button" class="bg-mate' + (v === day ? ' on' : '') + '" data-d="' + v + '">📅 ' + esc(n) + '</button>').join('');
+        d.querySelector('#cfS').innerHTML = slots.map((x) => '<button type="button" class="bg-mate' + (x.id === slot ? ' on' : '') + '" data-s="' + x.id + '"' + (gone(x) ? ' disabled' : '') + '>⏰ ' + esc(x.name) + ' <small>' + esc(x.from + '~' + x.to) + '</small></button>').join('');
+        const n = Object.keys(w).length;
+        d.querySelector('#cfN').textContent = g ? '꼭 ' + need() + '명 (지금 ' + n + '명 골랐어요)' : '게임을 먼저 골라요';
+        d.querySelector('#cfW').innerHTML = mates.map((x) => '<button type="button" class="bg-mate' + (w[x] ? ' on' : '') + '" data-w="' + x + '"><small>' + S.roster[x].no + '</small> ' + esc(S.roster[x].name) + '</button>').join('');
+        d.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { g = b.dataset.g; Object.keys(w).slice(need()).forEach((k) => delete w[k]); msg(); draw(); }; });
+        d.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { day = b.dataset.d; const sx = slots.find((x) => x.id === slot); if (sx && gone(sx)) slot = ''; msg(); draw(); }; });
+        d.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { slot = b.dataset.s; msg(); draw(); }; });
+        d.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => {
+          const k = b.dataset.w; if (w[k]) delete w[k]; else if (Object.keys(w).length >= need()) return msg(g ? '이 게임은 친구 ' + need() + '명만 고를 수 있어요.' : '게임을 먼저 골라요.'); else w[k] = true;
+          msg(); draw(); }; });
+      };
+      draw();
+      const done = (v) => { d.remove(); res(v); };
+      d.querySelector('#cfNo').onclick = () => done(null);
+      d.querySelector('#cfOk').onclick = () => {
+        const sx = slots.find((x) => x.id === slot);
+        if (!g) return msg('게임을 골라 주세요.');
+        if (!sx || gone(sx)) return msg('시간을 골라 주세요.');
+        if (Object.keys(w).length !== need()) return msg('함께할 친구를 ' + need() + '명 골라 주세요.');
+        done({ g, day, slot: sx.id, from: sx.from, to: sx.to, w: Object.assign({}, w) });
+      };
+    });
+  }
   function pickBoardgame(it) {
     return new Promise((res) => {
       const games = BANK.gameList((S.bank || {}).games).filter((g) => g.on !== false);

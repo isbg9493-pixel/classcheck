@@ -230,7 +230,9 @@
       const shopBuy = e.app === 'shop';   // 🛒 구매 환불: MKL 을 돌려주고, 재고도 다시 채워짐(soldSync), 학생 화면엔 '돌려받았어요'
       const [p, v] = teacherEntry(sid, -e.amt, (shopBuy ? '환불: ' : '취소: ') + e.why, 'teacher', x.dataset.x);
       const up = { [p]: v };
-      if (shopBuy && e.ref && ((B().orders || {})[sid] || {})[e.ref]) up['bank/orders/' + sid + '/' + e.ref + '/state'] = 'no';
+      const od = shopBuy && e.ref ? ((B().orders || {})[sid] || {})[e.ref] : null;
+      if (od) up['bank/orders/' + sid + '/' + e.ref + '/state'] = 'no';
+      if (od && od.cf) up['bank/cafepass/' + od.cf.day + '/' + e.ref] = null;   // ☕ 환불하면 카페 이용권도 꺼진다
       await T.upd('', up, shopBuy ? '환불했어요. 재고도 다시 채워져요.' : '취소했어요.').catch(() => {}); m.close(); history(sid);
     }));
   }
@@ -249,7 +251,7 @@
       (w.length ? '<table class="tbl"><thead><tr><th>신청</th><th>이름</th><th>품목</th><th>가격</th><th>잔액 → 승인 뒤</th><th>재고</th><th></th></tr></thead><tbody>' + w.map((o) => {
         const bal = BANK.balance(ledgerOf(o.sid)), it = shopD[o.item] || {}, used = usedNow(o.item);
         const stockTxt = it.stock ? (it.stock - used) + '/' + it.stock : '∞';
-        return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + (o.bg ? bgCell(o) : '') + (o.song ? '<div class="small">🎵 <b>' + esc(o.song) + '</b></div>' : '') + '</td><td class="num">' + o.price + '</td>' +
+        return '<tr><td>' + new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(T.name(o.sid)) + '</td><td>' + esc((it.icon || '') + ' ' + o.name) + (o.bg ? bgCell(o) : '') + (o.cf ? cfCell(o) : '') + (o.song ? '<div class="small">🎵 <b>' + esc(o.song) + '</b></div>' : '') + '</td><td class="num">' + o.price + '</td>' +
           '<td class="num ' + (bal < o.price ? 'neg' : '') + '">' + bal + ' → ' + (bal - o.price) + '</td><td>' + stockTxt + '</td>' +
           '<td><button class="btn sm primary" data-ok="' + o.sid + '|' + o.oid + '">승인</button> <button class="btn sm ghost" data-no="' + o.sid + '|' + o.oid + '">반려</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="muted">대기 중인 신청이 없어요.</p>') +
@@ -289,11 +291,24 @@
       const busy = bgOpen().filter((r) => r.g === o.bg.g && r.day === todayStr());
       if (busy.length && !(await ask(gameName(o.bg.g) + ' 은(는) 오늘 ' + busy.map((r) => T.name(r.sid)).join(', ') + ' 학생이 빌려 가서 아직 정리 확인 전이에요. 그래도 승인할까요?', '그래도 승인'))) return;
     }
-    const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name + (o.bg ? ' — ' + gameName(o.bg.g) : ''), 'shop', oid);
+    // ☕ 보드게임 카페 이용권: 날짜가 지난 신청은 반려를 권하고, 함께할 친구 수(게임 최소 인원 − 1)가 맞는지 본다
+    if (o.cf) {
+      if (o.cf.day < todayStr()) {
+        if (await ask(T.name(sid) + ' 학생의 ' + o.cf.day + ' 카페 이용권 신청이에요.\n날짜가 지나서 승인할 수 없어요. 반려할까요? (MKL 은 빠지지 않아요)', '반려하기')) await T.upd('', { ['bank/orders/' + sid + '/' + oid + '/state']: 'no' }, '반려했어요.').catch(() => {});
+        return;
+      }
+      const nw = Object.keys(o.cf.w || {}).length, need = BANK.cafeNeed(o.cf.g);
+      if (!BANK.cafeGame(o.cf.g) || nw !== need) { toast('게임이나 함께할 친구 수(' + need + '명)가 맞지 않는 신청이에요. 반려해 주세요.'); return; }
+    }
+    const [p, e] = teacherEntry(sid, -o.price, (it.icon || '🛒') + ' ' + o.name + (o.bg ? ' — ' + gameName(o.bg.g) : '') + (o.cf ? ' — ' + cafeName(o.cf.g) : ''), 'shop', oid);
     const up = { [p]: e, ['bank/orders/' + sid + '/' + oid + '/state']: 'ok', ['bank/sold/' + o.item + '/' + BANK.periodKey(it.period)]: used + 1 };   // 승인하는 지금의 기간에 더함
     // 상점 효과
     if (it.effect === 'groupPoint') up['bonus/' + todayStr() + '/' + BANK.newId()] = { s: sid, pts: 1, why: '🛒 MKL 모둠점수', at: T.FB.now() };
     if (it.effect === 'seatPick') up['bank/perks/' + sid + '/seatPick'] = addMonth(monthKey(), 1);
+    if (o.cf) {   // ☕ 이용권 켜기: 웹 보드게임 카페(boardcafe)가 읽는 표 — 게임·시간·들어갈 수 있는 학생(산 학생 + 친구). 일주일 넘은 표는 이때 치운다
+      up['bank/cafepass/' + o.cf.day + '/' + oid] = { g: o.cf.g, sn: (cafeSlot(o.cf.slot) || {}).name || '', from: o.cf.from, to: o.cf.to, o: sid, m: Object.assign({ [sid]: true }, o.cf.w || {}), at: T.FB.now() };
+      const old = new Date(); old.setDate(old.getDate() - 7); Object.keys(B().cafepass || {}).forEach((d) => { if (d < todayStr(old)) up['bank/cafepass/' + d] = null; });
+    }
     if (o.bg) up['bank/rentals/' + oid] = { sid, g: o.bg.g, gname: gameName(o.bg.g), w: o.bg.w || {}, day: o.bg.day, at: T.FB.now() };   // 🎲 대여 기록(누가·무엇을·누구와) — 정리·분실 책임 확인용
     await T.upd('', up, T.name(sid) + ' · ' + o.name + ' 승인' + (it.effect === 'groupPoint' ? ' (모둠 보너스 +1)' : '')).catch(() => {});
   }
@@ -307,12 +322,56 @@
   function bgOpen() { return rentals().filter((r) => !r.ret); }
   const withNames = (w) => Object.keys(w || {}).map((f) => T.name(f)).join(', ');
   function bgCell(o) { return '<div class="small muted">' + esc(gameName(o.bg.g)) + ' · 함께: ' + esc(withNames(o.bg.w) || '없음') + (o.bg.day !== todayStr() ? ' · <b class="neg">' + esc(o.bg.day) + ' 신청(날짜 지남)</b>' : '') + '</div>'; }
+  /* ---------- ☕ 보드게임 카페 이용권 (2026-12-24) ----------
+   * 웹 보드게임 카페(저장소 boardcafe)의 '자율 카페'를 여는 표. 학생이 살 때 게임·시간대·함께할 친구(게임 최소 인원 − 1)를 고르고(bank/orders/…/cf),
+   * 선생님이 승인하면 bank/cafepass/{날짜}/{주문 id} 가 생긴다 → 카페가 이 표를 읽어 그 게임·그 시간에만 연다. 시간대는 bank/cafe/slots.
+   */
+  const cafeName = (g) => { const x = BANK.cafeGame(g); return x ? x.icon + ' ' + x.name : '(모르는 게임)'; };
+  const cafeSlot = (id) => ((B().cafe || {}).slots || {})[id];
+  const passList = () => Object.keys(B().cafepass || {}).flatMap((d) => Object.keys(B().cafepass[d] || {}).map((k) => Object.assign({ day: d, id: k }, B().cafepass[d][k]))).sort((a, b) => a.day.localeCompare(b.day) || a.from.localeCompare(b.from));
+  function cfCell(o) { const c = o.cf; return '<div class="small muted">' + esc(cafeName(c.g)) + ' · ' + esc(c.day === todayStr() ? '오늘' : c.day.slice(5).replace('-', '/')) + ' ' + esc(c.from + '~' + c.to) + ' · 함께: ' + esc(withNames(c.w) || '없음') + (c.day < todayStr() ? ' · <b class="neg">날짜 지남</b>' : '') + '</div>'; }
+  function cafeCard() {
+    const slots = BANK.cafeSlots(B().cafe), today = todayStr(), ps = passList().filter((x) => x.day >= today);
+    return '<div class="card" id="cafeCard"><div class="row"><h2 class="grow">☕ 보드게임 카페 이용권</h2><a class="btn sm ghost" href="../boardcafe/host.html" target="_blank" rel="noopener">카페 진행 화면 ↗</a></div>' +
+      '<p class="small muted">상점의 <b>☕ 보드게임 카페 이용권</b>을 승인하면, 그 학생과 함께할 친구가 <b>고른 게임을 고른 시간에만</b> 웹 보드게임 카페에서 할 수 있어요. 카페 진행 화면에서 <b>🔓 열어 두기 + 🎟️ 이용권 있어야</b>를 켜 두면 선생님이 화면을 꺼도 이용권이 있는 학생만 들어가요.</p>' +
+      '<label class="field"><span>카페 번호 4자리 (학생 화면의 [☕ 카페 가기]가 이 번호로 열려요 · 비워도 돼요)</span><input id="cfCode" inputmode="numeric" maxlength="4" style="width:7em" value="' + esc(String((B().cafe || {}).code || '')) + '"></label>' +
+      '<h3 class="sec">⏰ 쓸 수 있는 시간</h3><div class="bg-list">' + (slots.length ? slots.map((x) => '<div class="bg-item' + (x.on === false ? ' off' : '') + '"><span class="bg-th ico">⏰</span><div class="grow"><b>' + esc(x.name) + '</b><div class="small muted">' + esc(x.from + ' ~ ' + x.to) + (x.on === false ? ' · 꺼짐(학생이 못 골라요)' : '') + '</div></div>' +
+        '<button class="btn sm" data-sed="' + x.id + '">수정</button><button class="btn sm ghost" data-son="' + x.id + '">' + (x.on === false ? '켜기' : '끄기') + '</button><button class="btn sm ghost" data-sdel="' + x.id + '">지우기</button></div>').join('') : '<p class="muted">시간이 없어요. 하나 더해 주세요.</p>') + '</div>' +
+      '<div class="row"><button class="btn sm primary" id="slAdd">＋ 시간 추가</button></div>' +
+      '<h3 class="sec">🎟️ 켜진 이용권 (오늘부터)</h3>' + (ps.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>날짜</th><th>시간</th><th>게임</th><th>들어갈 수 있는 학생</th><th></th></tr></thead><tbody>' +
+        ps.map((x) => '<tr class="' + (x.day === today ? 'today' : '') + '"><td>' + esc(x.day.slice(5).replace('-', '/')) + (x.day === today ? ' <b>오늘</b>' : '') + '</td><td>' + esc((x.sn ? x.sn + ' ' : '') + x.from + '~' + x.to) + '</td><td>' + esc(cafeName(x.g)) + '</td><td><b>' + esc(T.name(x.o)) + '</b>' + esc(Object.keys(x.m || {}).filter((f) => f !== x.o).map((f) => ', ' + T.name(f)).join('')) + '</td><td><button class="btn sm ghost" data-poff="' + x.day + '|' + x.id + '">끄기</button></td></tr>').join('') +
+        '</tbody></table></div><p class="small muted">[끄기]는 이용권만 꺼요. MKL 을 돌려주려면 👛 학생 통장의 장부에서 [환불]을 눌러 주세요(환불하면 이용권도 꺼져요).</p>' : '<p class="muted">켜진 이용권이 없어요.</p>') + '</div>';
+  }
+  function cafeBind(el) {
+    const upd = (o, msg) => T.upd('', o, msg).catch(() => {});
+    const q = (s) => el.querySelector(s);
+    q('#cfCode').onchange = () => { const v = q('#cfCode').value.replace(/\D/g, '').slice(0, 4); if (v && v.length !== 4) return toast('카페 번호는 4자리예요.'); upd({ 'bank/cafe/code': v || null }, v ? '카페 번호를 저장했어요.' : '카페 번호를 지웠어요.'); };
+    const edit = (id) => {
+      const x = id ? cafeSlot(id) : { name: '', from: '12:40', to: '13:10' };
+      const m = T.modal('<h3>⏰ ' + (id ? '시간 수정' : '시간 추가') + '</h3><label class="field"><span>이름 (예: 점심시간)</span><input id="sn" maxlength="20" value="' + esc(x.name || '') + '"></label>' +
+        '<div class="row"><label class="field"><span>시작</span><input id="sf" type="time" value="' + esc(x.from) + '"></label><label class="field"><span>끝</span><input id="st" type="time" value="' + esc(x.to) + '"></label></div>' +
+        '<div class="row end"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ok">저장</button></div>');
+      m.querySelector('#ok').onclick = async () => {
+        const name = m.querySelector('#sn').value.trim(), from = m.querySelector('#sf').value.slice(0, 5), to = m.querySelector('#st').value.slice(0, 5);
+        if (!name) return toast('이름을 적어 주세요.');
+        if (!/^\d\d:\d\d$/.test(from) || !/^\d\d:\d\d$/.test(to) || from >= to) return toast('시작 시각이 끝 시각보다 앞이어야 해요.');
+        const k = id || 's' + Date.now().toString(36);
+        await upd({ ['bank/cafe/slots/' + k]: Object.assign({}, id ? x : { on: true, order: BANK.cafeSlots(B().cafe).length + 1 }, { name, from, to }) }, id ? '고쳤어요. 이미 승인한 이용권은 예전 시간 그대로예요.' : '더했어요.');
+        m.close();
+      };
+    };
+    q('#slAdd').onclick = () => edit(null);
+    el.querySelectorAll('[data-sed]').forEach((x) => (x.onclick = () => edit(x.dataset.sed)));
+    el.querySelectorAll('[data-son]').forEach((x) => (x.onclick = () => upd({ ['bank/cafe/slots/' + x.dataset.son + '/on']: cafeSlot(x.dataset.son).on === false })));
+    el.querySelectorAll('[data-sdel]').forEach((x) => (x.onclick = async () => { if (await ask('"' + cafeSlot(x.dataset.sdel).name + '" 시간을 지울까요?\n이미 승인한 이용권은 그대로 남아요.', '지우기', true)) upd({ ['bank/cafe/slots/' + x.dataset.sdel]: null }, '지웠어요.'); }));
+    el.querySelectorAll('[data-poff]').forEach((x) => (x.onclick = async () => { const [d, k] = x.dataset.poff.split('|'); if (await ask('이 이용권을 끌까요?\nMKL 은 돌려주지 않아요(돌려주려면 학생 통장에서 환불).', '끄기', true)) upd({ ['bank/cafepass/' + d + '/' + k]: null }, '이용권을 껐어요.'); }));
+  }
   function bgPage(el) {
     const games = BANK.gameList(B().games), list = rentals(), today = todayStr();
     const thumb = (g) => g.img ? '<img class="bg-th" src="' + g.img + '" alt="">' : '<span class="bg-th ico">' + esc(g.icon || '🎲') + '</span>';
     const retCell = (r) => r.ret ? (r.ret.ok ? '<span class="chip ok">✅ 정리 잘함</span>' : '<span class="chip bad">⚠️ ' + esc(r.ret.memo || '문제 있음') + '</span>') + ' <button class="btn sm ghost" data-rx="' + r.id + '" title="확인 되돌리기">↺</button>'
       : '<button class="btn sm primary" data-rok="' + r.id + '">✅ 정리 잘함</button> <button class="btn sm" data-rbad="' + r.id + '">⚠️ 문제 있음</button>';
-    el.innerHTML = '<div class="card"><div class="row"><h2 class="grow">🎲 보드게임 대여 기록</h2>' + (list.length ? '<button class="btn sm" id="bgCsv">⬇️ CSV</button>' : '') + '</div>' +
+    el.innerHTML = cafeCard() + '<div class="card"><div class="row"><h2 class="grow">🎲 보드게임 대여 기록</h2>' + (list.length ? '<button class="btn sm" id="bgCsv">⬇️ CSV</button>' : '') + '</div>' +
       '<p class="small muted">대여권을 승인하면 기록이 남아요. 다 쓰고 나면 정리 상태를 확인해 주세요 — 빠진 카드·망가짐이 있으면 [⚠️ 문제 있음]에 적어 두면 함께한 친구까지 기록으로 남아요.</p>' +
       (list.length ? '<div class="tbl-wrap"><table class="tbl bg-tbl"><thead><tr><th>날짜</th><th>빌린 학생</th><th>게임</th><th>함께한 친구</th><th>정리 확인</th></tr></thead><tbody>' +
         list.slice(0, 80).map((r) => '<tr class="' + (r.day === today ? 'today' : '') + '"><td>' + esc((r.day || '').slice(5).replace('-', '/')) + (r.day === today ? ' <b>오늘</b>' : '') + '</td><td><b>' + esc(T.name(r.sid)) + '</b></td><td>' + esc(r.gname || gameName(r.g)) + '</td><td>' + esc(withNames(r.w) || '-') + '</td><td>' + retCell(r) + '</td></tr>').join('') +
@@ -357,6 +416,7 @@
     };
     el.querySelectorAll('[data-ged]').forEach((x) => (x.onclick = () => edit(x.dataset.ged)));
     $('bgAdd').onclick = () => edit(null);
+    cafeBind(el.querySelector('#cafeCard'));
   }
 
   /* ---------- 상점 ---------- */

@@ -349,7 +349,7 @@
           ".read": "(auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false)",
           "$oid": {
             ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && ((!data.exists() && newData.child('state').val() === 'wait') || (data.child('state').val() === 'wait' && !newData.exists()))",
-            ".validate": "newData.hasChildren(['item', 'name', 'price', 'at', 'state', 'pk']) && ((auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (root.child('bank/shop/' + newData.child('item').val() + '/on').val() === true && newData.child('price').val() === root.child('bank/shop/' + newData.child('item').val() + '/price').val() && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'boardgame' || newData.child('bg').exists()) && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'dj' || newData.child('song').exists())))",
+            ".validate": "newData.hasChildren(['item', 'name', 'price', 'at', 'state', 'pk']) && ((auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()) || (root.child('bank/shop/' + newData.child('item').val() + '/on').val() === true && newData.child('price').val() === root.child('bank/shop/' + newData.child('item').val() + '/price').val() && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'boardgame' || newData.child('bg').exists()) && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'cafe' || newData.child('cf').exists()) && (root.child('bank/shop/' + newData.child('item').val() + '/effect').val() !== 'dj' || newData.child('song').exists())))",
             "state": {
               ".validate": "newData.val() === 'wait' || newData.val() === 'ok' || newData.val() === 'no'"
             },
@@ -373,6 +373,17 @@
                 ".validate": "$x === 'g' || $x === 'day' || $x === 'w'"
               }
             },
+            "cf": {
+              ".validate": "newData.hasChildren(['g', 'day', 'slot', 'from', 'to', 'w']) && newData.child('g').isString() && newData.child('g').val().matches(/^[a-z0-9]{1,16}$/) && newData.child('day').isString() && newData.child('day').val().length === 10 && newData.child('slot').isString() && root.child('bank/cafe/slots/' + newData.child('slot').val() + '/from').val() === newData.child('from').val() && root.child('bank/cafe/slots/' + newData.child('slot').val() + '/to').val() === newData.child('to').val()",
+              "w": {
+                "$f": {
+                  ".validate": "newData.val() === true && $f !== $sid && root.child('roster/' + $f).exists()"
+                }
+              },
+              "$x": {
+                ".validate": "$x === 'g' || $x === 'day' || $x === 'slot' || $x === 'from' || $x === 'to' || $x === 'w'"
+              }
+            },
             "song": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
             },
@@ -384,6 +395,22 @@
       },
       "perks": {
         ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()"
+      },
+      "cafe": {
+        ".read": "auth != null",
+        "slots": {
+          "$s": {
+            ".validate": "$s.matches(/^[a-z0-9_]{1,24}$/) && newData.hasChildren(['name', 'from', 'to']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('from').isString() && newData.child('from').val().matches(/^[0-9][0-9]:[0-9][0-9]$/) && newData.child('to').isString() && newData.child('to').val().matches(/^[0-9][0-9]:[0-9][0-9]$/)"
+          }
+        }
+      },
+      "cafepass": {
+        ".read": "auth != null",
+        "$day": {
+          "$oid": {
+            ".validate": "newData.hasChildren(['g', 'from', 'to', 'o', 'm']) && newData.child('g').isString() && newData.child('from').isString() && newData.child('to').isString() && newData.child('o').isString()"
+          }
+        }
       },
       "games": {
         ".read": "auth != null",
@@ -806,7 +833,7 @@
     },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261220a'",
+        ".read": "$v === 'r20261224a'",
         ".write": false
       }
     }

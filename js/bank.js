@@ -38,7 +38,8 @@
     seat_choice: { icon: '🪑', name: '자리선택 우선권', price: 150, stock: 4, period: 'month', effect: 'seatPick', order: 4, on: true },
     pe_time: { icon: '⚽', name: '선생님과 체육시간(목 4교시)', price: 300, stock: 1, period: 'month', effect: '', order: 5, on: true },
     dj: { icon: '🎵', name: 'DJ권 (신청곡 1곡)', price: 20, stock: 5, period: 'week', effect: 'dj', order: 6, on: true },
-    boardgame: { icon: '🎲', name: '보드게임 대여권 (점심시간)', price: 50, stock: 3, period: 'week', effect: 'boardgame', order: 7, on: true }
+    boardgame: { icon: '🎲', name: '보드게임 대여권 (점심시간)', price: 50, stock: 3, period: 'week', effect: 'boardgame', order: 7, on: true },
+    cafe: { icon: '☕', name: '보드게임 카페 이용권', price: 50, stock: 3, period: 'week', effect: 'cafe', order: 8, on: true }
   };
   /** 나중에 더한 기본 품목(2026-12-12): 이미 쓰던 반에도 교사 화면이 열릴 때 **한 번만** 넣어 준다(meta/seed/shop2 — 선생님이 지우면 다시 안 넣음) */
   const SHOP_ADD = ['dj', 'boardgame'];
@@ -47,13 +48,24 @@
    * '한 주 벌이의 몇 배'(w)로 들고, 한 주 벌이 = 하루 최대 × 학교 5일 × 보통 버는 비율(rate, 기본 45%)로 다시 계산한다.
    * 앱 상한을 바꾸거나 앱을 켜고 끄면 값이 저절로 따라간다(선생님 화면이 열릴 때, T.linkSync). */
   const LINK = { days: 5, rate: 0.45, ref: 50 };
-  const W_DEF = { snack: 0.6, group_point: 0.5, game_choice: 2.4, seat_choice: 3, pe_time: 6, dj: 0.4, boardgame: 1 };   // 기본 품목: 예전 값 ÷ 50
+  const W_DEF = { snack: 0.6, group_point: 0.5, game_choice: 2.4, seat_choice: 3, pe_time: 6, dj: 0.4, boardgame: 1, cafe: 1 };   // 기본 품목: 예전 값 ÷ 50
   const dailyMax = (apps) => Object.values(apps || {}).reduce((s, a) => s + (a && a.on !== false ? Math.max(0, Number(a.cap) || 0) : 0), 0);
   const weekRef = (apps, rate) => Math.max(1, Math.round(dailyMax(apps) * LINK.days * (rate > 0 ? rate : LINK.rate)));
   const linkPrice = (w, W) => Math.max(1, Math.round(w * W));
   /** 연동할 때 품목의 '한 주 벌이의 몇 배': 이미 있으면 그것, 기본 품목이면 정한 값, 그 밖은 지금 값 ÷ 50(예전 기준) */
   const wOf = (id, it) => (it && it.w > 0) ? it.w : (W_DEF[id] || Math.max(0.02, Math.round(((Number(it && it.base) || Number(it && it.price) || 50) / LINK.ref) * 100) / 100));
-  const EFFECTS = { '': '없음 (선생님이 직접 줘요)', groupPoint: '👥 승인하면 모둠 보너스 +1 자동', seatPick: '🪑 승인하면 다음 달 자리 우선권 표시', dj: '🎵 신청곡 — 살 때 듣고 싶은 노래(제목·가수)를 적어요', boardgame: '🎲 보드게임 대여 — 살 때 게임·함께할 친구를 고르고, 산 날만 써요(대여 기록이 남아요)' };
+  const EFFECTS = { '': '없음 (선생님이 직접 줘요)', groupPoint: '👥 승인하면 모둠 보너스 +1 자동', seatPick: '🪑 승인하면 다음 달 자리 우선권 표시', dj: '🎵 신청곡 — 살 때 듣고 싶은 노래(제목·가수)를 적어요', boardgame: '🎲 보드게임 대여 — 살 때 게임·함께할 친구를 고르고, 산 날만 써요(대여 기록이 남아요)', cafe: '☕ 보드게임 카페 이용권 — 살 때 게임·시간·함께할 친구를 고르고, 승인하면 그 시간에 웹 보드게임 카페가 열려요' };
+  /* ☕ 보드게임 카페 이용권(2026-12-24, 상점 효과 'cafe') — 웹 보드게임 카페(저장소 boardcafe)의 '자율 카페'를 여는 표.
+   * CAFE_GAMES = [id, 그림, 이름, 최소 인원] — **boardcafe/js/core.js 의 GAMES(id·min)와 같게** 둔다(게임을 얹으면 여기도 한 줄).
+   * 함께할 친구 수 = 그 게임의 최소 인원 − 1 (나까지 최소 인원, 많아도 8명). 시간대는 선생님이 정한다(bank/cafe/slots). */
+  const CAFE_GAMES = [['four', '🔴', '사목', 2], ['baseball', '⚾', '숫자 야구', 2], ['dobble', '🎯', '도블', 2], ['davinci', '🕵️', '다빈치 코드', 2], ['blocks', '🟦', '블로커스', 2], ['bluff', '🪳', '바퀴벌레 포커', 2], ['rummy', '🔢', '루미큐브', 2], ['quest', '⚔️', '아발론', 5],
+    ['alkkagi', '⚪', '알까기', 2], ['halli', '🔔', '할리갈리', 2], ['quoridor', '🧱', '쿼리도', 2], ['setg', '🔺', '세트', 2], ['uno', '🟥', '우노', 2], ['lobo', '🤖', '로보 77', 2], ['pharaoh', '🏜️', '파라오 코드', 2],
+    ['yut', '🎋', '윷놀이', 2], ['bingo', '🔤', '주제 빙고', 2], ['seven', '🃏', '플립 7', 2], ['six', '🐮', '젝스님트', 2], ['mask', '🎭', '에메랄드 스컬', 2], ['marble', '🌍', '부루마블', 2]].map(([id, icon, name, min]) => ({ id, icon, name, min }));
+  const cafeGame = (g) => CAFE_GAMES.find((x) => x.id === g) || null;
+  const cafeNeed = (g) => { const x = cafeGame(g); return x ? Math.min(7, Math.max(1, x.min - 1)) : 1; };   // 함께할 친구 수(나 빼고)
+  const CAFE_SLOTS = { lunch: { name: '점심시간', from: '12:40', to: '13:10', order: 1, on: true } };
+  const cafeSlots = (c) => Object.keys((c && c.slots) || {}).map((k) => Object.assign({ id: k }, c.slots[k])).filter((x) => x && x.name && /^\d\d:\d\d$/.test(x.from || '') && /^\d\d:\d\d$/.test(x.to || '')).sort((a, b) => (a.order || 0) - (b.order || 0) || a.from.localeCompare(b.from));
+  const hm = (d) => { const t = d || new Date(); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
   /** 🎲 반에 있는 보드게임 (bank/games/{gid}) — 선생님 화면이 처음 한 번 넣는다(meta/seed/bg1). img 는 선생님이 찍은 상자 사진(data:), 없으면 icon. max = 최대 인원 */
   const GAMES = {
     eagle: { icon: '🦅', name: '독수리 눈치싸움', max: 5, order: 0, on: true },
@@ -157,5 +169,5 @@
     p = Math.max(base, Math.min(Math.round(base * MARKET.max), p));
     return { price: p, base, chg: p > now ? 1 : p < now ? -1 : 0, r };
   }
-  root.BANK = { LINK, W_DEF, dailyMax, weekRef, linkPrice, wOf, MARKET, marketCap, marketNext, GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
+  root.BANK = { CAFE_GAMES, cafeGame, cafeNeed, CAFE_SLOTS, cafeSlots, hm, LINK, W_DEF, dailyMax, weekRef, linkPrice, wOf, MARKET, marketCap, marketNext, GAMES, gameList: (g) => Object.keys(g || {}).map((k) => Object.assign({ id: k }, g[k])).filter((x) => x && x.name).sort((a, b) => (a.order || 0) - (b.order || 0)), APPS, SPECIAL, SHOP, SHOP_ADD, EFFECTS, PERIODS, periodKey, dayOf, dayNo, todayByApp, entries, balance, earnedSince, appName, newId, shopList, earn, revoke, activeEntry, boardRef, boardMKL };
 })(typeof window !== 'undefined' ? window : globalThis);
