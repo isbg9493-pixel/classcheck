@@ -235,6 +235,161 @@ t('양식 채우기: 두 장 · 빈칸 표시가 안 남음 · 특수문자 · �
   }));
 });
 
+// 📨 텔레그램 알림 중계기(gas/notify.gs): 구글 도구를 가짜로 끼워 진짜 파일을 그대로 돌린다 — 계산(무엇을 보낼지)과 10분마다 도는 흐름
+{
+  const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, '..', 'gas', 'notify.gs'), 'utf8');
+  /** 가짜 구글 앱스 스크립트 한 벌. db = Firebase 내용, clock = {t: Date}, opt.pin = 진짜 교사 비밀번호 */
+  const gas = (db, clock, props, opt) => {
+    opt = opt || {};
+    const P = Object.assign({ TG_TOKEN: 'TOK', TG_CHAT: '111', FB_CODE: 'key.proj.asia-southeast1', T_PW: 'pw1234', APP_URL: 'https://x.github.io/classcheck' }, props || {});
+    const cache = {}, sent = [], reads = [], hosts = {};
+    const res = (code, body) => ({ getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) });
+    const at = (pth) => pth.split('/').reduce((o, k) => (o == null ? null : o[k]), db);
+    const fmt = (d, tz, f) => { const k = new Date(d.getTime() + 9 * 3600000), p2 = (n) => String(n).padStart(2, '0');
+      return f === 'u' ? String(k.getUTCDay() || 7) : f === 'HH:mm' ? p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes()) : k.toISOString().slice(0, 10); };
+    const ctx = {
+      console: { log() {}, warn() {}, error() {} }, JSON, Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.t.getTime()); } static now() { return clock.t.getTime(); } },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in P ? P[k] : null), setProperty: (k, v) => { P[k] = String(v); } }) },
+      CacheService: { getScriptCache: () => ({ get: (k) => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; } }) },
+      Utilities: { formatDate: fmt },
+      ContentService: { createTextOutput: (x) => x },
+      ScriptApp: {},
+      UrlFetchApp: { fetch: (url, o) => {
+        o = o || {};
+        if (/accounts:signUp/.test(url)) return res(200, { idToken: 'ID1', refreshToken: 'R1', localId: 'gasUID' });
+        if (/securetoken/.test(url)) return res(200, { id_token: 'ID2', refresh_token: 'R1', user_id: 'gasUID' });
+        if (/api\.telegram\.org/.test(url)) { if (opt.tgDown) return res(500, 'down'); sent.push(JSON.parse(o.payload)); return res(200, { ok: true }); }
+        const m = url.match(/firebasedatabase\.app\/(.*)\.json\?auth=([^&]*)(&shallow=true)?/);
+        if (!m) throw new Error('모르는 주소 ' + url);
+        if (o.method === 'put') { hosts[m[1].replace('hosts/', '')] = JSON.parse(o.payload); return res(200, o.payload); }
+        reads.push(m[1]);
+        if (hosts.gasUID !== (opt.pin || 'pw1234')) return res(401, { error: 'Permission denied' });   // 규칙: hosts 값이 교사 비밀번호와 같아야 읽힘
+        const v = at(m[1]);
+        return res(200, v == null ? null : m[3] ? Object.keys(v).reduce((a, k) => { a[k] = true; return a; }, {}) : v);
+      } }
+    };
+    vm.createContext(ctx); vm.runInContext(src, ctx);
+    return { g: ctx, P, sent, reads, hosts, cache };
+  };
+  const KST = (ds, hm) => new Date(ds + 'T' + hm + ':00+09:00');
+  const DAY = '2026-12-24';   // 목요일
+  const mkdb = () => ({
+    tsecret: { tg: {} },
+    tasks: {
+      a: { k: 'task', title: '정보보안 점검표 제출', date: '2026-12-22', to: '교육지원청', what: '붙임 서식 <비공개>', at: 1 },
+      b: { k: 'task', title: '방과후 수요조사 회신', date: DAY, at: 2 },
+      c: { k: 'task', title: '생기부 점검', date: '2026-12-30', to: '교무부', at: 3 },
+      d: { k: 'task', title: '끝낸 일', date: DAY, done: 5, at: 4 },
+      e: { k: 'task', title: '먼 일', date: '2027-02-01', at: 5 },
+      f: { k: 'ev', title: '교직원 회의', date: DAY, time: '15:30', place: '시청각실', at: 6 },
+      g: { k: 'ev', title: '내일 연수', date: '2026-12-25', at: 7 }
+    },
+    bank: { orders: { s01: { o1: { item: 'seat', name: '자리 선택권', state: 'wait', at: 1 }, o0: { item: 'x', name: '간식', state: 'ok', at: 1 } }, s02: { o2: { item: 'dj', name: 'DJ 신청곡', state: 'wait', song: '비밀 노래', at: 1 } } } },
+    portal: { chat: { r1: { name: '김철수와 친구들', st: 'wait', by: 's03', m: { s03: true } }, r2: { name: '열린 방', st: 'open', by: 't' } },
+      suggest: { s04: { g1: { text: '자리 바꿔 주세요 비밀', at: 1 }, g2: { text: '답한 글', re: '네', at: 1 } } } },
+    boards: {
+      B1: { title: '잔반 통과', daily: true, dual: true, dualFrom: '2026-12-01' },
+      B2: { title: '독서록', dual: true, dualAt: 100, date: DAY },
+      B3: { title: '보관한 보드', dual: true, archived: true },
+      B4: { title: '통신문', dual: true, kind: 'notice' },
+      B5: { title: '보통 과제', date: DAY }
+    },
+    days: { B1: { [DAY]: { s01: { d: true, at: 9 }, s02: { d: true, t: true, at: 9 }, s05: { d: true, at: 9 } } } },
+    checks: { B2: { s01: { d: true, at: 200 }, s03: { d: true, at: 50 } }, B3: { s01: { d: true, at: 200 } }, B4: { s01: { d: true } }, B5: { s02: { d: true, at: 1 } } },
+    months: { '2026-12': { groups: { g1: { name: '1모둠' } } } }
+  });
+
+  t('중계기: 설정 다듬기 · 할 일 묶음 · 날짜 글', () => {
+    const { g } = gas(mkdb(), { t: KST(DAY, '08:00') });
+    const c = g.cfgOf(null);
+    assert(c.on.task && c.on.pub && c.am === '08:10' && c.pm === '14:40' && c.mode === 'now');
+    const c2 = g.cfgOf({ on: { box: false }, am: '7시', mode: 'times', times: '15:00,abc,09:40' });
+    assert(c2.on.box === false && c2.on.task && c2.am === '08:10' && c2.mode === 'times'); assert.strictEqual(c2.times.join(), '09:40,15:00');
+    assert.strictEqual(g.addDays('2026-12-28', 7), '2027-01-04'); assert.strictEqual(g.md('2026-12-30'), '12/30(수)');
+    const P = g.taskParts(mkdb().tasks, DAY);
+    assert.strictEqual(P.late.map((x) => x.title).join(), '정보보안 점검표 제출'); assert.strictEqual(P.td.map((x) => x.title).join(), '방과후 수요조사 회신');
+    assert.strictEqual(P.wk.map((x) => x.title).join(), '생기부 점검'); assert.strictEqual(P.ev.map((x) => x.title).join(), '교직원 회의');
+    assert.strictEqual(g.slotOf(['09:40', '12:40'], '09:39'), ''); assert.strictEqual(g.slotOf(['09:40', '12:40'], '12:45'), '12:40');
+  });
+  t('중계기: 아침 요약 — 할 일은 제목·기한·제출처, 신청은 품목·건수만 (학생 이름·글 내용 없음)', () => {
+    const db = mkdb(), G = gas(db, { t: KST(DAY, '08:10') });
+    G.g.tick();
+    assert.strictEqual(G.sent.length, 1); const m = G.sent[0].text;
+    assert(G.sent[0].chat_id === '111' && /12\/24\(목\) 체크보드 아침 요약/.test(m));
+    assert(/기한 지남\n · 12\/22\(화\) 정보보안 점검표 제출 → 교육지원청/.test(m) && /오늘까지\n · 방과후 수요조사 회신/.test(m) && /7일 안\n · 12\/30\(수\) 생기부 점검 → 교무부/.test(m), m);
+    assert(/15:30 교직원 회의 \(시청각실\)/.test(m) && !/끝낸 일|먼 일|내일 연수/.test(m));
+    assert(/구매 신청 <b>2건<\/b>: 자리 선택권, DJ 신청곡/.test(m) && /채팅방 신청 <b>1건<\/b>/.test(m) && /건의함 새 글 <b>1건<\/b>/.test(m) && /확인·승인 대기 <b>3명<\/b>: 잔반 통과 2명 · 독서록 1명/.test(m), m);
+    assert(!/비밀|김철수|s0\d|간식|보관한|통신문|비공개/.test(m), '보내면 안 되는 글이 들어감: ' + m);
+    assert(/teacher\.html\?fb=key\.proj\.asia-southeast1">체크보드 열기/.test(m));
+    assert.strictEqual(G.hosts.gasUID, 'pw1234'); assert.strictEqual(G.P.FB_REFRESH, 'R1'); assert.strictEqual(G.P.AM_DAY, DAY);
+  });
+  t('중계기: 낮 — 새로 들어온 것만 · 같은 것은 다시 안 보냄 · 처리되면 잊음', () => {
+    const db = mkdb(), clock = { t: KST(DAY, '08:10') }, G = gas(db, clock);
+    G.g.tick(); assert.strictEqual(G.sent.length, 1);
+    clock.t = KST(DAY, '08:20'); G.g.tick(); assert.strictEqual(G.sent.length, 1, '아침에 알린 것을 또 보냄');
+    db.bank.orders.s03 = { o9: { name: '자리 선택권', state: 'wait' } }; db.days.B1[DAY].s07 = { d: true, at: 9 };
+    clock.t = KST(DAY, '08:30'); G.g.tick();
+    assert.strictEqual(G.sent.length, 2); const m = G.sent[1].text;
+    assert(/새 알림<\/b> \(08:30\)/.test(m) && /구매 신청 <b>1건<\/b>: 자리 선택권/.test(m) && /확인·승인 대기 <b>1명<\/b>: 잔반 통과 1명/.test(m) && /모두 9건/.test(m) && !/채팅|건의/.test(m), m);
+    clock.t = KST(DAY, '08:40'); G.g.tick(); assert.strictEqual(G.sent.length, 2);
+    db.bank.orders.s03.o9.state = 'ok'; clock.t = KST(DAY, '08:50'); G.g.tick(); assert.strictEqual(G.sent.length, 2, '승인한 것은 알림 없음');
+    assert.strictEqual(G.P.SEEN.split(',').length, 8);
+  });
+  t('중계기: 끈 항목은 읽지도 보내지도 않음 · 아무것도 없으면 조용히', () => {
+    const db = mkdb(); db.tsecret.tg = { on: { task: false, ev: false, order: false, dual: false, pub: false } };
+    const G = gas(db, { t: KST(DAY, '08:10') }); G.g.tick();
+    const m = G.sent[0].text;
+    assert(!/할 일|일정|구매|확인/.test(m) && /채팅방 신청/.test(m) && /건의함/.test(m), m);
+    assert(G.reads.indexOf('tasks') < 0 && G.reads.indexOf('bank/orders') < 0 && G.reads.indexOf('boards') < 0, '끈 항목을 읽음: ' + G.reads.join());
+    const G2 = gas({ tsecret: {} }, { t: KST(DAY, '08:10') }); G2.g.tick();
+    assert.strictEqual(G2.sent.length, 0); assert.strictEqual(G2.P.AM_DAY, DAY);
+  });
+  t('중계기: 정한 시각에만 모아서 · 주말·밤에는 쉼', () => {
+    const db = mkdb(); db.tsecret.tg = { mode: 'times', times: '10:30,12:40', on: { pub: false } };
+    const clock = { t: KST(DAY, '08:10') }, G = gas(db, clock);
+    G.g.tick(); assert.strictEqual(G.sent.length, 1);
+    db.bank.orders.s03 = { o9: { name: '간식', state: 'wait' } };
+    clock.t = KST(DAY, '09:00'); G.g.tick(); clock.t = KST(DAY, '10:20'); G.g.tick(); assert.strictEqual(G.sent.length, 1, '정한 시각 전에 보냄');
+    clock.t = KST(DAY, '10:31'); G.g.tick(); assert.strictEqual(G.sent.length, 2); assert(/간식/.test(G.sent[1].text));
+    db.bank.orders.s04 = { o8: { name: '간식', state: 'wait' } };
+    clock.t = KST(DAY, '10:41'); G.g.tick(); clock.t = KST(DAY, '12:30'); G.g.tick(); assert.strictEqual(G.sent.length, 2);
+    clock.t = KST(DAY, '12:50'); G.g.tick(); assert.strictEqual(G.sent.length, 3);
+    const n0 = G.reads.length;
+    clock.t = KST('2026-12-26', '10:31'); G.g.tick(); clock.t = KST(DAY, '21:00'); G.g.tick(); clock.t = KST(DAY, '06:30'); G.g.tick();
+    assert.strictEqual(G.reads.length, n0, '주말·밤에 Firebase 를 읽음'); assert.strictEqual(G.sent.length, 3);
+  });
+  t('중계기: 점수 발표 안 함 — 오늘 체크가 있고 발표가 없을 때 하루 한 번', () => {
+    const db = mkdb(); db.tsecret.tg = { on: { task: false, ev: false, order: false, chat: false, box: false, dual: false } };
+    const clock = { t: KST(DAY, '14:30') }, G = gas(db, clock);
+    G.g.tick(); assert.strictEqual(G.sent.length, 0);
+    clock.t = KST(DAY, '14:40'); G.g.tick(); assert.strictEqual(G.sent.length, 1); assert(/모둠 점수를 아직 발표하지 않았어요/.test(G.sent[0].text));
+    clock.t = KST(DAY, '14:50'); G.g.tick(); assert.strictEqual(G.sent.length, 1);
+    const db2 = mkdb(); db2.tsecret.tg = db.tsecret.tg; db2.pub = { [DAY]: { at: 1 } };
+    const G2 = gas(db2, { t: KST(DAY, '14:40') }); G2.g.tick(); assert.strictEqual(G2.sent.length, 0, '발표했는데 보냄');
+    const db3 = mkdb(); db3.tsecret.tg = db.tsecret.tg; db3.days = {}; db3.checks = {};
+    const G3 = gas(db3, { t: KST(DAY, '14:40') }); G3.g.tick(); assert.strictEqual(G3.sent.length, 0, '오늘 체크가 없는데 보냄');
+  });
+  t('중계기: 교사 비밀번호가 다르면 하루 한 번만 안내 · 텔레그램이 막히면 다음에 다시', () => {
+    const clock = { t: KST(DAY, '09:00') }, G = gas(mkdb(), clock, {}, { pin: '바뀐비번' });
+    G.g.tick(); clock.t = KST(DAY, '09:10'); G.g.tick();
+    assert.strictEqual(G.sent.length, 1); assert(/알림이 멈췄어요/.test(G.sent[0].text) && /T_PW/.test(G.sent[0].text));
+    const db = mkdb(), c2 = { t: KST(DAY, '09:00') }, o = { tgDown: true }, G2 = gas(db, c2, { AM_DAY: DAY }, o);
+    G2.g.tick(); assert(!G2.P.SEEN, '못 보냈는데 본 것으로 기억함');
+    o.tgDown = false; G2.P.ERR_DAY = ''; c2.t = KST(DAY, '09:10'); G2.g.tick();
+    assert.strictEqual(G2.sent.length, 1); assert(/구매 신청 <b>2건/.test(G2.sent[0].text));
+  });
+  t('중계기: 설정 화면에서 부르기 — 시험 알림·지금 요약은 1분에 한 번, 모르는 말은 거절', () => {
+    const G = gas(mkdb(), { t: KST(DAY, '20:00') }), post = (ev) => G.g.doPost({ postData: { contents: JSON.stringify({ ev }) } });
+    assert.strictEqual(post('test'), 'ok'); assert(/시험 알림/.test(G.sent[0].text) && /체크보드 읽기: 성공/.test(G.sent[0].text));
+    assert.strictEqual(post('test'), 'too often'); assert.strictEqual(post('hack'), 'bad ev'); assert.strictEqual(G.g.doPost({ postData: { contents: '{' } }), 'bad json');
+    assert.strictEqual(post('now'), 'ok'); assert(/아침 요약/.test(G.sent[1].text)); assert.strictEqual(G.sent.length, 2);
+    const G2 = gas({ tsecret: {} }, { t: KST(DAY, '20:00') }); G2.g.doPost({ postData: { contents: '{"ev":"now"}' } });
+    assert(/할 일도, 기다리는 신청도 없어요/.test(G2.sent[0].text));
+    const K = ['task', 'ev', 'order', 'chat', 'box', 'dual', 'pub'], js = fs.readFileSync(path.join(__dirname, '..', 'js', 't-settings.js'), 'utf8');
+    assert.strictEqual(Array.from(G.g.ITEMS).join(), K.join()); K.forEach((k) => assert(js.includes("['" + k + "', '"), '설정 화면에 없는 항목 ' + k));
+  });
+}
+
 Promise.all(pend).then(() => console.log('  ✓ 만든 한글 파일 속 확인'), (e) => { fails++; console.log('  ✗ 만든 한글 파일 속 확인\n    ', e.message); }).then(() => {
 console.log(fails ? '\n실패 ' + fails + '개' : '\n모두 통과 ✅');
 process.exit(fails ? 1 : 0);

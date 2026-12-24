@@ -6,6 +6,7 @@
  *   - 백업 내려받기 / 백업 불러오기 (JSON) · 기준 달 체크표 CSV
  *   - 새 학년 초기화 (비밀번호만 남기고 모두 지움)
  *   - 🚀 학생 바로가기(meta.hub) · 🧑‍🏫 선생님 메뉴 바로가기(meta.thub) 켜기/끄기 — 연결된 앱마다
+ *   - 📨 텔레그램 알림(2026-12-24, tsecret/tg): 받을 항목·시각 고르기, 시험 알림 — 보내는 일은 gas/notify.gs(중계기)가 한다
  *
  * 깜빡임 막기(2026-12-08): 교사 화면은 체크·점수 기록 등 데이터가 들어올 때마다 T.render() 를 부른다.
  * 설정 화면을 그때마다 통째로 다시 만들면 API 키 칸(비밀번호 칸 — 브라우저 비밀번호 도우미가 다시 붙음)과
@@ -25,6 +26,13 @@
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
   const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판'], ['run', '🏃 원리 달리기', '🏃 원리 달리기'], ['relay', '🔗 이어하기 놀이', '🔗 이어하기 진행']];
   let lastSig = '', qrCache = { url: '', svg: '' };
+  // 📨 텔레그램 알림 항목: [키, 이름, 무엇을 보내는지] — 키는 gas/notify.gs 의 ITEMS 와 같아야 한다
+  const TG = [['task', '✅ 오늘 할 일', '아침 요약 · 제목·기한·제출처'], ['ev', '🧑‍🏫 오늘 교사 일정', '아침 요약'], ['order', '🛒 구매 신청', '품목 이름과 건수'], ['chat', '💬 채팅방 신청', '건수만'], ['box', '📮 건의함 새 글', '건수만'], ['dual', '👀 확인·승인 대기', '보드 이름과 명수'], ['pub', '📣 모둠 점수 발표 안 함', '하교 무렵 한 번']];
+  const TG_DEF = { am: '08:10', pm: '14:40', times: '10:30,12:40,15:00' };
+  /** '9:40' → '09:40' (시각이 아니면 '') */
+  const hmOf = (v) => { const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? pad2(+m[1]) + ':' + m[2] : ''; };
+  /** 중계기(GAS 웹 앱)에 한마디 보내기 — 답은 읽지 못한다(no-cors), 결과는 텔레그램으로 온다 */
+  const tgCall = (ev) => fetch((T.tgCfg || {}).gas, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ev }) }).then(() => true, () => false);
 
   /** 이 반 Firebase 콘솔의 Realtime Database 규칙 화면 주소 (연결 코드 = apiKey.projectId.region) */
   function ruleURL() {
@@ -39,7 +47,7 @@
       const url = T.studentURL();
       // 이 화면이 쓰는 값이 그대로면 다시 그리지 않는다 (깜빡임 막기)
       const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.portalDenied && '🏫 학급 포털', T.skipDenied && '🙅 해당 없음', T.arcDenied && '📚 점수 기록'].filter(Boolean);
-      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied, T.rulesOld]);
+      const sig = JSON.stringify([T.d.meta, T.hasGemini, SFX.on, T.M, url, denied, T.rulesOld, T.tgCfg || 0]);
       if (sig === lastSig && el.querySelector('#nm')) return;
       lastSig = sig;
       el.innerHTML = '<div class="set-cols">' +
@@ -98,6 +106,27 @@
         '<div class="row"><input id="gk" type="password" class="grow" autocomplete="off" placeholder="' + (T.hasGemini ? '저장돼 있어요 · 바꾸려면 새 키를 넣어요' : 'Google AI Studio에서 받은 키 (마음 쑥쑥 키 그대로)') + '"><button class="btn sm primary" id="gkOk">저장</button>' + (T.hasGemini ? '<button class="btn sm ghost" id="gkDel">지우기</button>' : '') + '</div>' +
         '<p class="small muted">키 받기: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (마음 쑥쑥에 쓰는 키를 같이 써도 돼요). 알림장 글과 📥 업무 넣기로 넣은 글만 보내요(명단의 학생 이름은 ○○로 가려서). 무료 키는 보낸 글이 구글 서비스 개선에 쓰일 수 있어요 — 민감한 내용은 빼고 넣어 주세요.</p></div>' +
         '</div>' +
+        // 📨 텔레그램 알림(2026-12-24): 설정은 tsecret/tg(선생님만) — 중계기(gas/notify.gs)가 10분마다 읽어서 그대로 따른다
+        (() => {
+          const c = T.tgCfg || {}, on = c.on || {}, has = !!c.gas;
+          return '<div class="card"><h2>📨 텔레그램 알림 <small class="muted">선생님 폰으로</small></h2>' +
+            '<p class="small muted">아침에는 오늘 할 일을, 낮에는 새로 들어온 신청을 텔레그램으로 알려 줘요. <b>학생 이름과 글 내용은 보내지 않아요</b> — 무엇을 신청했는지와 몇 건인지만 보내요.</p>' +
+            '<div class="field"><span>중계기 주소 (구글 앱스 스크립트 웹 앱 주소, …/exec)</span>' +
+            '<div class="row"><input id="tgUrl" class="grow" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.gas || '') + '"><button class="btn sm primary" id="tgUrlOk">저장</button></div>' +
+            (has ? '' : '<ol class="small"><li>[📋 중계기 코드 복사]를 눌러요.</li><li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> 새 프로젝트에 붙여 넣고, 코드 맨 위 설명(8단계)을 따라 해요.</li><li>마지막에 나온 웹 앱 주소를 위 칸에 넣고 저장해요.</li></ol>') +
+            '<div class="row"><button class="btn sm' + (has ? ' ghost' : '') + '" id="tgCopy">📋 중계기 코드 복사</button></div></div>' +
+            '<div class="field"><span>받을 알림 (켜고 끄면 바로 저장돼요)</span>' +
+            TG.map((a) => '<label class="row"><input type="checkbox" data-tg="' + a[0] + '"' + (on[a[0]] !== false ? ' checked' : '') + '> ' + a[1] + ' <small class="muted">' + a[2] + '</small></label>').join('') + '</div>' +
+            '<div class="field"><span>시각 (평일만 · 10분마다 살펴봐서 몇 분 늦을 수 있어요)</span>' +
+            '<label class="row">🌅 아침 요약 <input type="time" id="tgAm" value="' + esc(hmOf(c.am) || TG_DEF.am) + '"></label>' +
+            '<label class="row">📣 점수 발표 확인 <input type="time" id="tgPm" value="' + esc(hmOf(c.pm) || TG_DEF.pm) + '"></label>' +
+            '<label class="row">🔔 새 알림 <select id="tgMode"><option value="now"' + (c.mode === 'times' ? '' : ' selected') + '>들어오면 바로 (10분마다)</option><option value="times"' + (c.mode === 'times' ? ' selected' : '') + '>정한 시각에만 모아서</option></select></label>' +
+            '<input id="tgTimes"' + (c.mode === 'times' ? '' : ' hidden') + ' maxlength="80" placeholder="모아서 받을 시각 (쉼표로) 예) 10:30, 12:40, 15:00" value="' + esc(c.times == null ? TG_DEF.times : c.times) + '">' +
+            '<p class="small muted">수업 중에 울리는 것이 싫으면 \'정한 시각에만\'으로 하고 쉬는 시간·점심·하교 뒤 시각을 적어요. (👀 확인 대기는 점심 무렵 자주 울릴 수 있어요)</p>' +
+            '<div class="row"><button class="btn sm primary" id="tgOk">시각 저장</button></div></div>' +
+            '<div class="row"><button class="btn sm" id="tgTest"' + (has ? '' : ' disabled') + '>🔔 시험 알림 보내기</button><button class="btn sm" id="tgNow"' + (has ? '' : ' disabled') + '>🌅 지금 요약 받기</button></div>' +
+            '</div>';
+        })() +
         '<div class="card"><h2>🔐 관리</h2>' +
         '<div class="row"><button class="btn" id="ty">🧩 체크 종류 관리</button><button class="btn" id="pw">교사 비밀번호 바꾸기</button><button class="btn" id="sfx">' + (SFX.on ? '🔔 효과음 켜짐' : '🔕 효과음 꺼짐') + '</button></div>' +
         '<h3 class="sub">💾 데이터</h3><div class="row"><button class="btn" id="bk">⬇️ 백업 내려받기</button><label class="btn">⬆️ 백업 불러오기<input type="file" id="rs" accept=".json" hidden></label>' +
@@ -151,6 +180,36 @@
         T.save('meta/off', tx || null, '쉬는 날을 저장했어요.');
       };
       const od = offDay(todayStr(), T.d.meta); $('offNow').textContent = od ? '오늘은 ' + od + ' — 학생 체크가 잠겨 있어요' : '오늘은 학생이 체크할 수 있어요';
+      // 📨 텔레그램 알림: 설정은 처음 한 번만 읽고(T.tgCfg), 고칠 때마다 같이 고친다 (tsecret 는 듣지 않는 칸)
+      if (T.tgCfg === undefined) { T.tgCfg = null; T.FB.get('tsecret/tg').then((v) => { T.tgCfg = v || {}; T.render(); }, () => { T.tgCfg = {}; }); }
+      const tgSet = (k, v) => { T.tgCfg = Object.assign({}, T.tgCfg); if (v == null) delete T.tgCfg[k]; else T.tgCfg[k] = v; };
+      $('tgUrlOk').onclick = async () => {
+        const v = $('tgUrl').value.trim();
+        if (v && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v)) return toast('웹 앱 주소는 https://script.google.com/macros/s/…/exec 모양이에요. 배포할 때 나온 주소를 통째로 붙여 넣어 주세요.', 6000);
+        await T.save('tsecret/tg/gas', v || null, v ? '중계기 주소를 저장했어요. [시험 알림 보내기]로 확인해 보세요.' : '중계기 주소를 비웠어요.');
+        tgSet('gas', v || null); $('tgUrl').blur(); T.render();
+      };
+      $('tgCopy').onclick = () => fetch('gas/notify.gs?v=' + Date.now()).then((r) => { if (!r.ok) throw 0; return r.text(); })
+        .then((t) => navigator.clipboard.writeText(t)).then(() => toast('중계기 코드를 복사했어요! 구글 앱스 스크립트 새 프로젝트에 붙여 넣어 주세요.'), () => toast('복사하지 못했어요. 저장소의 gas/notify.gs 파일을 열어 복사해 주세요.'));
+      el.querySelectorAll('[data-tg]').forEach((c) => { c.onchange = async () => {
+        await T.save('tsecret/tg/on/' + c.dataset.tg, c.checked ? null : false, c.checked ? '이 알림을 받아요.' : '이 알림은 안 받아요.');
+        const on = Object.assign({}, (T.tgCfg || {}).on); if (c.checked) delete on[c.dataset.tg]; else on[c.dataset.tg] = false;
+        tgSet('on', on);
+      }; });
+      $('tgMode').onchange = () => { $('tgTimes').hidden = $('tgMode').value !== 'times'; };   // 모아서 받을 시각 칸은 그 방식을 골랐을 때만
+      $('tgOk').onclick = async () => {
+        const am = hmOf($('tgAm').value), pm = hmOf($('tgPm').value), mode = $('tgMode').value === 'times' ? 'times' : 'now';
+        const raw = $('tgTimes').value.split(/[\s,]+/).filter(Boolean), ts = raw.map(hmOf);
+        if (!am || !pm) return toast('아침 요약·점수 발표 확인 시각을 골라 주세요.');
+        if (am >= '12:00') return toast('아침 요약은 낮 12시 전으로 골라 주세요.');
+        if (ts.indexOf('') >= 0) return toast('시각은 10:30 처럼 써 주세요: ' + esc(raw[ts.indexOf('')]));
+        if (mode === 'times' && !ts.length) return toast('모아서 받을 시각을 하나 이상 적어 주세요.');
+        const times = Array.from(new Set(ts)).sort().join(',');
+        await T.upd('tsecret/tg', { am, pm, mode, times }, '알림 시각을 저장했어요.');
+        T.tgCfg = Object.assign({}, T.tgCfg, { am, pm, mode, times }); $('tgTimes').blur(); T.render();
+      };
+      $('tgTest').onclick = () => tgCall('test').then((ok) => toast(ok ? '보냈어요. 텔레그램을 확인해 주세요. (1분에 한 번만 보낼 수 있어요)' : '중계기에 닿지 못했어요. 주소와 인터넷을 확인해 주세요.', 5000));
+      $('tgNow').onclick = () => tgCall('now').then((ok) => toast(ok ? '요약을 부탁했어요. 텔레그램을 확인해 주세요. (1분에 한 번)' : '중계기에 닿지 못했어요. 주소와 인터넷을 확인해 주세요.', 5000));
       if (T.hasGemini == null) T.FB.get('tsecret/gemini').then((v) => { T.hasGemini = !!v; T.render(); }, () => { T.hasGemini = false; });
       $('gkOk').onclick = async () => {
         // 키 모양은 따지지 않는다(구글이 키 형식을 바꾸기도 함). 복사할 때 딸려 온 따옴표·띄어쓰기만 빼고, 저장한 뒤 진짜로 불러 봐서 확인

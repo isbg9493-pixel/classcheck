@@ -3257,6 +3257,47 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(R && /bind/.test(R.$to['.write']) && /from/.test(R.$to['.read']) && /ok\|no\|busy/.test(R.$to['.validate']), '규칙 파일: duelcall');
   }
 
+  // ㊻ 📨 텔레그램 알림 설정 — 설정 카드·항목 켜고 끄기·시각 다듬기·주소 검사·시험 알림·학생은 못 읽음 (보내는 일은 gas/notify.gs — tools/test.js 가 시험)
+  console.log('㊻ 텔레그램 알림 설정');
+  {
+    const d = tw.document, q = (sel) => d.querySelector('#p-settings ' + sel);
+    tw.T.go('settings'); await tick(120);
+    ok(q('#tgUrl') && d.querySelectorAll('#p-settings [data-tg]').length === 7 && q('#tgTest').disabled && q('#tgNow').disabled, '설정에 📨 텔레그램 알림 카드(항목 7개), 주소가 없으면 시험 단추는 잠김');
+    ok(Array.from(d.querySelectorAll('#p-settings [data-tg]')).every((c) => c.checked) && q('#tgAm').value === '08:10' && q('#tgMode').value === 'now', '처음에는 모두 켜짐 · 아침 08:10 · 바로');
+    q('#tgUrl').value = 'https://example.com/hook'; q('#tgUrlOk').click(); await tick(80);
+    ok(!((db.data.tsecret || {}).tg || {}).gas, '구글 앱스 스크립트 주소가 아니면 저장하지 않음');
+    const GAS = 'https://script.google.com/macros/s/AKfycb_TEST-123/exec';
+    q('#tgUrl').value = GAS; q('#tgUrlOk').click(); await tick(120);
+    ok(db.data.tsecret.tg.gas === GAS && !q('#tgTest').disabled, '주소 저장 → 시험 단추 열림');
+    q('[data-tg="box"]').click(); await tick(80);
+    q('[data-tg="dual"]').click(); await tick(80);
+    ok(db.data.tsecret.tg.on.box === false && db.data.tsecret.tg.on.dual === false && db.data.tsecret.tg.gas === GAS, '끈 항목만 false 로 저장(주소는 그대로)');
+    q('[data-tg="box"]').click(); await tick(80);
+    ok(!('box' in db.data.tsecret.tg.on) && db.data.tsecret.tg.on.dual === false, '다시 켜면 그 칸만 지움');
+    tw.T.go('home'); await tick(60); tw.T.go('settings'); await tick(120);
+    ok(q('[data-tg="box"]').checked && !q('[data-tg="dual"]').checked && q('#tgUrl').value === GAS, '다른 메뉴에 다녀와도 그대로 보임');
+    const hid0 = q('#tgTimes').hidden; q('#tgMode').value = 'times'; q('#tgMode').onchange();
+    ok(hid0 && !q('#tgTimes').hidden, "모아서 받을 시각 칸은 '정한 시각에만'을 골랐을 때만 보임");
+    q('#tgTimes').value = '12:40, 9:40 15:00,9:40'; q('#tgAm').value = '08:00'; q('#tgOk').click(); await tick(120);
+    ok(db.data.tsecret.tg.times === '09:40,12:40,15:00' && db.data.tsecret.tg.mode === 'times' && db.data.tsecret.tg.am === '08:00' && db.data.tsecret.tg.pm === '14:40' && db.data.tsecret.tg.gas === GAS, '시각 저장: 두 자리로 맞추고·차례대로·겹친 것 빼고 (주소·항목은 그대로)');
+    q('#tgTimes').value = '10시 반'; q('#tgOk').click(); await tick(80);
+    ok(db.data.tsecret.tg.times === '09:40,12:40,15:00', '시각이 아닌 글은 저장하지 않음');
+    q('#tgTimes').value = ''; q('#tgOk').click(); await tick(80);
+    ok(db.data.tsecret.tg.times === '09:40,12:40,15:00', "'정한 시각에만'인데 시각이 비면 저장하지 않음");
+    q('#tgAm').value = '13:00'; q('#tgTimes').value = '10:30'; q('#tgOk').click(); await tick(80);
+    ok(db.data.tsecret.tg.am === '08:00', '아침 요약은 12시 전만');
+    const sent = []; tw.fetch = async (u, o) => { sent.push([u, o && o.mode, o && o.body]); return {}; };
+    q('#tgTest').click(); await tick(60); q('#tgNow').click(); await tick(60);
+    ok(sent.length === 2 && sent[0][0] === GAS && sent[0][1] === 'no-cors' && JSON.parse(sent[0][2]).ev === 'test' && JSON.parse(sent[1][2]).ev === 'now', '[시험 알림]·[지금 요약] → 중계기 주소로 ev 만 보냄(학생 정보 없음)');
+    let no1 = false, no2 = false;
+    await db.client('stuUID1').get('tsecret/tg').catch(() => { no1 = true; });
+    await db.client('stuUID1').set('tsecret/tg/gas', 'https://script.google.com/macros/s/EVIL/exec').catch(() => { no2 = true; });
+    ok(no1 && no2 && db.data.tsecret.tg.gas === GAS, '학생은 알림 설정을 읽지도 고치지도 못함');
+    ok(fs.existsSync(path.join(ROOT, 'gas', 'notify.gs')), '중계기 파일 gas/notify.gs 가 있음([📋 중계기 코드 복사]가 읽는 파일)');
+    if (process.env.DUMP) fs.writeFileSync(path.join(process.env.DUMP, 'tp-tg.html'), '<!doctype html>' + d.documentElement.outerHTML);
+    await tw.T.FB.set('tsecret/tg', null); tw.T.tgCfg = undefined; await tick(40);
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);
