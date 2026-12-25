@@ -831,9 +831,93 @@
         }
       }
     },
+    "lantern": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "cfg": {
+        ".read": "auth != null"
+      },
+      "quests": {
+        ".read": "auth != null"
+      },
+      "pub": {
+        ".read": "auth != null"
+      },
+      "legacy": {
+        ".read": "auth != null"
+      },
+      "hist": {
+        ".read": "auth != null"
+      },
+      "done": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "$qid": {
+            ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && newData.exists() && root.child('lantern/cfg/open').val() === true && root.child('lantern/quests/' + $qid + '/on').val() === true && !newData.child('back').exists() && newData.child('at').val() >= now - 120000 && newData.child('at').val() <= now + 120000",
+            ".validate": "newData.hasChildren(['at'])",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "v": {
+              ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 300)"
+            },
+            "back": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "$o": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "me": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          "ch": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12"
+          },
+          "seen": {
+            "$k": {
+              ".validate": "$k.matches(/^[a-z0-9]{1,12}$/) && newData.val() === true"
+            }
+          },
+          "$o": {
+            ".validate": false
+          }
+        }
+      },
+      "vote": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && root.child('lantern/cfg/vote').val() === true",
+          ".validate": "newData.val() === 'a' || newData.val() === 'b'"
+        }
+      },
+      "letter": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false && root.child('lantern/cfg/open').val() === true",
+          ".validate": "newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('at').isNumber()",
+          "$o": {
+            ".validate": "$o === 'text' || $o === 'at'"
+          }
+        }
+      },
+      "fb": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('roster/' + $sid + '/active').val() !== false",
+          ".validate": "newData.hasChildren(['star', 'at']) && newData.child('star').isNumber() && newData.child('star').val() >= 1 && newData.child('star').val() <= 5 && newData.child('at').isNumber() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 200))",
+          "$o": {
+            ".validate": "$o === 'star' || $o === 'at' || $o === 'text'"
+          }
+        }
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261224a'",
+        ".read": "$v === 'r20261225a'",
         ".write": false
       }
     }

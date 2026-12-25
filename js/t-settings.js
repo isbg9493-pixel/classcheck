@@ -24,7 +24,7 @@
   const PORTAL_RESET = ['wgoal', 'praise', 'inbox', 'suggest', 'cast', 'votes', 'jobdone', 'events', 'meal', 'jobs/fix', 'tt/day', 'chat', 'chatIdx', 'match', 'matchw', 'notice', 'ncmt', 'nread', 'mani', 'maniw', 'manix', 'manilog', 'maniin', 'maniguess'];
   const BANK_RESET = ['ledger', 'daily', 'orders', 'sold', 'goal', 'perks'];
   // 연결된 앱 바로가기: [키, 학생 바로가기 이름, 선생님 메뉴 이름(없으면 학생 전용)]
-  const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판'], ['run', '🏃 원리 달리기', '🏃 원리 달리기'], ['relay', '🔗 이어하기 놀이', '🔗 이어하기 진행']];
+  const HUB = [['writing', '✍️ 마음 쑥쑥 글쓰기', '✍️ 글쓰기'], ['island', '🏝️ 몽몽 카드섬', '🏝️ 몽몽섬'], ['bell', '🔔 골든벨 혼자 연습', '🔔 골든벨 진행'], ['team', '🎉 팀게임 참가', '🎉 팀게임 진행'], ['sheet', '📚 학습지 저장소', '📚 학습지 현황판'], ['run', '🏃 원리 달리기', '🏃 원리 달리기'], ['relay', '🔗 이어하기 놀이', '🔗 이어하기 진행'], ['lantern', '🏮 열두 등불 (켠 반만 보여요)', '🏮 열두 등불 교사 화면', true]];   // 넷째 칸 true = 학생 바로가기는 켜야 보임(기본 꺼짐)
   let lastSig = '', qrCache = { url: '', svg: '' };
   // 📨 텔레그램 알림 항목: [키, 이름, 무엇을 보내는지] — 키는 gas/notify.gs 의 ITEMS 와 같아야 한다
   const TG = [['task', '✅ 오늘 할 일', '아침 요약 · 제목·기한·제출처'], ['ev', '🧑‍🏫 오늘 교사 일정', '아침 요약'], ['order', '🛒 구매 신청', '품목 이름과 건수'], ['chat', '💬 채팅방 신청', '건수만'], ['box', '📮 건의함 새 글', '건수만'], ['dual', '👀 확인·승인 대기', '보드 이름과 명수'], ['pub', '📣 모둠 점수 발표 안 함', '하교 무렵 한 번']];
@@ -86,7 +86,7 @@
         '</div>' +
         '<div class="card"><h2>🚀 다른 앱 바로가기</h2>' +
         '<div class="field"><span>🚀 학생 바로가기 (학생 화면 위쪽 단추 — 체크보드에서 다른 앱으로 바로 가요)</span>' +
-        HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + (((T.d.meta.hub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[1] + '</label>').join('') +
+        HUB.map((a) => '<label class="row"><input type="checkbox" data-hub="' + a[0] + '"' + ((a[3] ? ((T.d.meta.hub || {})[a[0]]) === true : ((T.d.meta.hub || {})[a[0]]) !== false) ? ' checked' : '') + (a[3] ? ' data-opt="1"' : '') + '> ' + a[1] + '</label>').join('') +
         '<span>🧑‍🏫 선생님 바로가기 (🎲 수업 도구 메뉴에 보이는 다른 앱 — 진행·관리 화면을 새 탭으로)</span>' +
         HUB.map((a) => '<label class="row"><input type="checkbox" data-thub="' + a[0] + '"' + (((T.d.meta.thub || {})[a[0]]) !== false ? ' checked' : '') + '> ' + a[2] + '</label>').join('') +
         '<div class="row"><input id="hubCode" class="grow" maxlength="12" placeholder="몽몽 카드섬 반 코드 (넣으면 학생이 반 코드를 안 쳐도 돼요)" value="' + esc((T.d.meta.hub || {}).code || '') + '"><button class="btn sm primary" id="hubCodeOk">저장</button></div></div>' +
@@ -151,7 +151,7 @@
       $('cpRule').onclick = () => fetch('database.rules.json?v=' + Date.now()).then((r) => r.text())
         .then((t) => navigator.clipboard.writeText(t)).then(() => toast('규칙을 복사했어요! Firebase 규칙 칸에 붙여 넣고 게시해 주세요.'), () => toast('복사하지 못했어요. 설정 안내(setup.html)에서 복사해 주세요.'));
       $('nmOk').onclick = () => T.save('meta/name', $('nm').value.trim(), '반 이름을 저장했어요.');
-      document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.checked ? null : false, c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
+      document.querySelectorAll('[data-hub]').forEach((c) => { c.onchange = () => T.save('meta/hub/' + c.dataset.hub, c.dataset.opt ? (c.checked ? true : null) : (c.checked ? null : false), c.checked ? '학생 바로가기에 보여요.' : '학생 바로가기에서 숨겼어요.'); });
       el.querySelectorAll('.nav-ord [data-mv]').forEach((b) => { b.onclick = () => {
         const kind = b.closest('.nav-ord').dataset.nav, ord = navOrder((T.d.meta.nav || {})[kind], kind === 't' ? NAV_T : NAV_S), i = ord.indexOf(b.dataset.k), j = i + Number(b.dataset.mv);
         if (i < 0 || j < 0 || j >= ord.length) return;

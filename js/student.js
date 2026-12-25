@@ -346,11 +346,12 @@
     { k: 'sheet', icon: '📚', name: '학습지 저장소', path: '../worksheet/' },
     { k: 'run', icon: '🏃', name: '원리 달리기', path: '../mathrun/' },
     { k: 'relay', icon: '🔗', name: '이어하기 놀이', path: '../relay/' },        // 이어달리기·이어그리기·이어말하기 — 놀이를 골라 방 번호로 들어감, 🎮 봇이랑 혼자 연습도(2026-12-20)          // 달려라! 원리 원정대(수학 드릴 달리기 게임, 체크보드 로그인·MKL, 2026-12-17)      // 웹학습지 책꽂이(학생 열쇠로 들어감, 2026-12-16)
+    { k: 'lantern', icon: '🏮', name: '열두 등불', path: '../lantern/', opt: true },   // 학급 협동 게임(2026-12-25). opt = 설정에서 켠 반만 보인다(meta.hub.lantern === true) — 스테이지를 열기 전에 아이들이 먼저 들어가지 않게
   ];
   function hubView() {
     const el = $('hub'); if (!el) return;
     const h = S.meta.hub || {};
-    const on = HUB_APPS.filter((a) => h[a.k] !== false);
+    const on = HUB_APPS.filter((a) => (a.opt ? h[a.k] === true : h[a.k] !== false));
     el.hidden = !on.length;
     el.innerHTML = on.map((a) => {
       let url = new URL(a.path, location.href).href;

@@ -486,3 +486,10 @@ tsecret/tg                 {gas: 중계기 웹 앱 주소(…/exec), on: {task|e
 - 시험: tools/test.js '중계기: …' 8개(진짜 .gs 파일을 가짜 구글 도구로 돌림 — 아침 요약·새것만·끈 항목은 읽지도 않음·정한 시각·주말/밤 쉼·점수 발표·비밀번호 다름·doPost) · sim ㊻(설정 카드).
 - 한계: 👀 확인 대기는 결석·해당 없음 학생을 따로 빼지 않는다(그런 학생은 체크를 안 하니 보통 같음). 쉬는 날(공휴일·방학)에도 평일이면 아침 요약은 온다(교사 할 일은 방학에도 있어서) — 싫으면 항목을 끈다. 실제 GAS·텔레그램 서버로는 개발 환경에서 못 돌려 봤다(가짜로만 시험, 수리요청 앱 중계기와 같은 방식).
 
+
+## 🏮 열두 등불 연결 (2026-12-25, 저장소 `lantern` — 학급 협동 게임)
+- 열두 등불은 **자기 Firebase 없이 이 프로젝트의 `lantern/` 경로**를 쓴다(로그인·명단·모둠·출석·체크 기록을 읽어 '불씨'로 센다). 설계·데이터 모양은 `lantern/CLAUDE.md` §3, 규칙 사본은 `lantern/rules.lantern.json`.
+- 규칙 `r20261225a`: `lantern`(교사 전부 · 학생은 cfg·quests·pub·legacy·hist 읽기 + 자기 done·me·vote·letter·fb). **`lantern` 칸을 고치면 lantern 저장소의 사본과 시험(`tools/test.cjs` ③ — 이 파일을 targaryen 으로 돌린다)도 같이.**
+- 은행 앱 `lantern`(퀘스트 완수 +1, 상한 3)은 **기본이 꺼짐**(`bank.js`) — 켜면 하루 최대 MKL 이 늘어 🔗 물가 연동 값이 따라 오르므로 선생님이 💰 MKL → 앱 상한에서 켠다.
+- 학생 🚀 바로가기 `lantern` 은 **켜야 보인다**(`HUB_APPS` 의 `opt: true` → `meta.hub.lantern === true` 일 때만. 다른 앱은 false 가 아니면 보임). 설정 카드의 체크칸도 이 앱만 켜면 true·끄면 지움(`data-opt`). 선생님 메뉴 바로가기(`extLantern`, 🎲 수업 도구 → 다른 앱)는 다른 앱처럼 기본으로 보인다.
+- 열두 등불 학생 화면은 이 저장소의 `js/common.js` 를 그대로 불러 `studentDay`·`offDay`·`absentOn` 으로 센다 → **이 함수들의 모양(인자·돌려주는 값)을 바꾸면 lantern 의 `js/calc.js` 도 본다.**

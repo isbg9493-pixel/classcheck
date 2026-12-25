@@ -175,7 +175,7 @@
   /* 🛡️ 규칙 버전 확인 (2026-12-16): database.rules.json 맨 끝 _rv/{버전} 은 그 판 규칙이 게시돼 있을 때만 읽힌다.
      → 읽히면 최신(false), 거절이면 옛 규칙(true), 인터넷 문제 등은 모름(null). 규칙을 고치면 RULES_VER 와 _rv 를 **같이** 올린다.
      막힌 기능 목록(bankDenied…)은 새 경로를 '통째로 못 읽을 때'만 알 수 있어서, 필드 하나·쓰기 규칙만 바뀐 것은 이것으로 잡는다 */
-  T.RULES_VER = 'r20261224a';
+  T.RULES_VER = 'r20261225a';
   T.rulesOld = null;
   T.rulesCheck = () => T.FB.get('_rv/' + T.RULES_VER).then(() => false, (e) => (/permission|denied/i.test(String((e && (e.code || e.message)) || e)) ? true : null))
     .then((v) => { const ch = T.rulesOld !== v; T.rulesOld = v; if (ch && T.render) T.render(); return v; });
@@ -287,7 +287,7 @@
           if ($('extIsland')) $('extIsland').href = '../monstudy/teacher.html' + (hc ? '?code=' + encodeURIComponent(hc) : '');
           // 🧑‍🏫 선생님 메뉴 바로가기: 설정에서 끈 앱은 숨긴다(meta.thub/{키} = false)
           const th = T.d.meta.thub || {};
-          [['writing', 'extWriting'], ['island', 'extIsland'], ['bell', 'extBell'], ['team', 'extTeam'], ['sheet', 'extSheet'], ['run', 'extRun'], ['relay', 'extRelay']].forEach(([k, id]) => { if ($(id)) $(id).hidden = th[k] === false; });
+          [['writing', 'extWriting'], ['island', 'extIsland'], ['bell', 'extBell'], ['team', 'extTeam'], ['sheet', 'extSheet'], ['run', 'extRun'], ['relay', 'extRelay'], ['lantern', 'extLantern']].forEach(([k, id]) => { if ($(id)) $(id).hidden = th[k] === false; });
           document.title = (T.d.meta.name || '우리반 체크보드') + ' · 선생님';
           if (T.d.meta.month && !T._monthSet) { T.M = T.d.meta.month; $('month').value = T.M; }
           T._monthSet = true;
