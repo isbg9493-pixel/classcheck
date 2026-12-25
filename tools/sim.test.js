@@ -20,7 +20,13 @@ const { JSDOM } = require('jsdom');
 /* 🗓️ 주말에 돌려도 같은 결과가 나오게: 토·일이면 시계를 다음 월요일로 민다(node 와 jsdom 창 모두).
  *  출석부·점수 시험은 '오늘이 학교 가는 날'이라고 보고 쓰여 있어, 토요일에 돌리면 6개가 틀렸다(2026-12-12 새벽에 발견). */
 // + 시계를 늘 '학교 가는 날 오후 1시'로 맞춘다(2026-12-13): 새 알림장은 그 날짜 12:10 예약이 기본이라, 12:10 전에 돌리면 알림장 시험들이 모두 예약으로 저장돼 틀렸다.
-const CLOCK_SHIFT = (() => { const n = new Date(), wd = n.getDay(), t = new Date(n); t.setDate(n.getDate() + (wd === 6 ? 2 : wd === 0 ? 1 : 0)); t.setHours(13, 0, 0, 0); return (t.getTime() - n.getTime()) || 1; })();
+// + 평일 공휴일(2026-12-25 성탄절 금요일에 출석부 시험 6개가 틀렸다)에도 다음 학교 가는 날로 민다 — common.js 의 offDay(주말·공휴일 표)를 그대로 쓴다.
+const CLOCK_SHIFT = (() => {
+  const off = require('../js/common.js').offDay, ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const n = new Date(), t = new Date(n);
+  for (let i = 0; i < 14 && off(ymd(t), {}); i++) t.setDate(t.getDate() + 1);
+  t.setHours(13, 0, 0, 0); return (t.getTime() - n.getTime()) || 1;
+})();
 function shiftClock(g) {
   if (!CLOCK_SHIFT || g.Date.__shifted) return;
   const D0 = g.Date;
@@ -342,7 +348,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/roulette.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1952,6 +1958,22 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(new RegExp('출석한 학생 ' + (pres0 - 1) + '명').test(q('#p-portal .pv').textContent) && new RegExp('결석 ' + (stAll.length - pres0 + 1) + '명').test(q('#p-portal .pv').textContent), '결석 학생은 뽑기에서 빠짐');
       q('#pkReset').click(); await tick(80);
       ok(!q('#pkReset') && !q('#p-portal .pick-res'), '[처음부터]');
+      // --- 🎡 순서 뽑기 (2026-12-25) ---
+      q('#p-portal #roGo').click(); await tick(80);
+      const ro = td.querySelector('.roul'), roNames = () => tw.ROULETTE.parseNames(ro.querySelector('.ro-names').value);
+      ok(!!ro && roNames().length === pres0 - 1 && roNames().indexOf(X.name) < 0, '🎡 순서 뽑기: 출석한 학생 이름이 미리 들어감(결석 빼고)');
+      const dbBefore = JSON.stringify(db.data);
+      ro.querySelector('.ro-go').click(); await tick(150);
+      const roLi = [...ro.querySelectorAll('.ro-list li .nm')].map((x) => x.textContent);
+      ok(roLi.length === pres0 - 1 && roLi.slice().sort().join() === roNames().slice().sort().join(), '순서 뽑기: 모두 한 번씩 도착 순서에');
+      ok(td.querySelectorAll('.modal-bg .ro-pod > div').length === 3 && td.querySelectorAll('.modal-bg .ro-sumlist li').length === pres0 - 4, '끝나면 결과 요약 창(1~3번째 + 나머지)');
+      ok(JSON.stringify(db.data) === dbBefore, '순서 뽑기는 아무것도 저장하지 않음');
+      td.querySelector('.modal-bg #roAgain').click(); await tick(80);
+      ok(!ro.querySelector('.ro-list li') && /준비 완료/.test(ro.querySelector('.ro-status').textContent), '[다시 하기] → 준비 상태');
+      ro.querySelector('.ro-names').value = '가, 나\n다'; ro.querySelector('.ro-names').oninput(); await tick(30);
+      ok(/3명/.test(ro.querySelector('.ro-cnt').textContent), '이름을 고쳐 쓰면 구슬 수가 바로 바뀜(쉼표·줄바꿈)');
+      ro.querySelector('.ro-x').click(); await tick(30);
+      ok(!td.querySelector('.roul'), '[닫기]');
       // --- 🤝 짝 매칭 ---
       q('#mtGo').click(); await tick(150);
       const MW = () => db.data.portal.matchw || {};

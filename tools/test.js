@@ -390,6 +390,25 @@ t('양식 채우기: 두 장 · 빈칸 표시가 안 남음 · 특수문자 · �
   });
 }
 
+console.log('🎡 순서 뽑기 엔진');
+{
+  const R = require('../js/roulette.js');
+  t('1·18·80명 모두 도착, 한 번씩만, 순위 1..n', () => {
+    [1, 18, 80].forEach((n) => {
+      const names = Array.from({ length: n }, (_, i) => '학생' + (i + 1)), S = R.newState(names);
+      assert(R.runToEnd(S, 600), n + '명: 끝까지 못 감');
+      assert.strictEqual(S.order.map((m) => m.name).sort().join(), names.slice().sort().join());
+      S.order.forEach((m, i) => assert.strictEqual(m.rank, i + 1));
+      assert(S.marbles.every((m) => isFinite(m.x) && isFinite(m.y)), '좌표가 숫자가 아님');
+    });
+  });
+  t('이름 나누기(쉼표·줄바꿈·빈칸) · 워프 입구와 출구가 코스 안', () => {
+    assert.deepStrictEqual(R.parseNames(' 가, 나\n\n다 ,,라 '), ['가', '나', '다', '라']);
+    const C = R.buildCourse(); assert(C.warps.length >= 4 && C.warps.some((w) => w.kind === 'fwd') && C.warps.some((w) => w.kind === 'back'));
+    C.warps.forEach((w) => { assert(w.x > 0 && w.x < R.W && w.tx > 20 && w.tx < R.W - 20 && w.ty < R.FIN_Y); assert(w.kind === 'fwd' ? w.ty > w.y : w.ty < w.y); });
+  });
+}
+
 Promise.all(pend).then(() => console.log('  ✓ 만든 한글 파일 속 확인'), (e) => { fails++; console.log('  ✗ 만든 한글 파일 속 확인\n    ', e.message); }).then(() => {
 console.log(fails ? '\n실패 ' + fails + '개' : '\n모두 통과 ✅');
 process.exit(fails ? 1 : 0);

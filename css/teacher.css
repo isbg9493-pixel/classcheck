@@ -962,3 +962,42 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 /* 🎯 반 목표 켜짐·꺼짐 표시 (2026-12-24) */
 .g-st{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;background:var(--paper2);color:var(--sub)}
 .g-st.on{background:#e3f6ea;color:#1b7a3d}
+
+/* ---------- 🎡 순서 뽑기 (2026-12-25, t-tools.js orderOpen · 엔진 js/roulette.js) ---------- */
+/* 화면 전체를 덮는 판: 왼쪽 놀이판 · 오른쪽 도착 순서(위) + 이름 칸(아래). 칠판 모드(1400)보다 위, 창(1500)보다 아래 */
+.roul{position:fixed;inset:0;z-index:1450;background:var(--paper);display:grid;grid-template-columns:minmax(0,1fr) clamp(240px,36%,420px);gap:16px;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.ro-stage{display:flex;flex-direction:column;gap:10px;min-height:0;align-items:center}
+.ro-view{position:relative;flex:1;min-height:0;width:100%;max-width:640px;border-radius:24px;overflow:hidden;border:3px solid #fff;box-shadow:var(--sh);background:#dff3ff}
+.ro-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ro-status{position:absolute;left:10px;top:10px;font-family:Jua,sans-serif;font-size:17px;background:rgba(255,255,255,.9);border-radius:999px;padding:3px 14px;color:var(--ink)}
+.ro-bar{gap:8px;justify-content:center}
+.ro-bar .ro-go{font-family:Jua,sans-serif;font-weight:400;font-size:22px;padding:10px 30px}
+.ro-fast.on{background:var(--ok-soft);border-color:var(--ok)}
+.ro-side{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;min-height:0}
+.ro-side .card{margin:0;display:flex;flex-direction:column;gap:8px;min-height:0}
+.ro-side h3{margin:0}
+.ro-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;align-content:start}
+.ro-list li{display:flex;align-items:center;gap:6px;background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:3px 8px;min-width:0}
+.ro-list li.top{background:var(--warn-soft);border-color:var(--warn)}
+.ro-list .no{font-family:Jua,sans-serif;font-size:17px;min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums;color:#1d45b8}
+.ro-list img{width:26px;height:26px;flex:none}
+.ro-list .nm{font-size:15px;overflow-wrap:anywhere}
+.ro-names{width:100%;min-height:110px;resize:vertical;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
+.ro-names:disabled{opacity:.6}
+.ro-pod{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:10px 0}
+.ro-pod div{flex:1;max-width:190px;min-width:0;background:var(--warn-soft);border:2px solid var(--warn);border-radius:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.ro-pod .p1{padding-bottom:30px}
+.ro-pod img{width:60px;height:60px}
+.ro-pod b{font-family:Jua,sans-serif;font-weight:400;font-size:18px;color:#8a5a00}
+.ro-pod span{font-family:Jua,sans-serif;font-size:24px;overflow-wrap:anywhere}
+.ro-sumlist{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;max-height:44vh;overflow:auto}
+.ro-sumlist li{display:flex;gap:6px;align-items:baseline;background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:4px 8px;font-size:16px;min-width:0}
+.ro-sumlist b{font-family:Jua,sans-serif;font-weight:400;color:#1d45b8;font-variant-numeric:tabular-nums}
+.ro-sumlist span{overflow-wrap:anywhere}
+@media (max-width:600px){
+  .roul{display:flex;flex-direction:column;overflow:auto}
+  .roul>.ro-stage,.roul>.ro-side{flex:none}
+  .ro-view{flex:none;height:70vh;height:70dvh}
+  .ro-side{display:flex;flex-direction:column}
+  .ro-list{overflow:visible;flex:none}
+}

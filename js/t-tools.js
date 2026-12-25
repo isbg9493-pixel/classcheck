@@ -2,6 +2,7 @@
  * 우리반 체크보드 — 교사 화면 🏫 학급의 '함께 쓰는 도구' (t-portal.js 가 T.portalX 로 불러 쓴다)
  *
  *   🎲 뽑기      : 발표자 뽑기(이 기기에서만, 저장 없음 — 결석생 빼고, 뽑힌 사람 빼고)
+ *                  🎡 순서 뽑기(2026-12-25: 구슬이 코스를 굴러 도착한 순서 — 엔진 js/roulette.js, 이 기기에서만·저장 없음)
  *                  🤝 짝 매칭(학생 기기에 낱말 하나씩 → 같은 낱말끼리 짝, 결과 공개)
  *   💬 채팅방    : 명단 학생끼리 실명 채팅. 선생님이 멤버를 정해 열거나 학생 신청을 승인.
  *                  선생님은 멤버 목록에 없어도 모든 방을 언제나 본다(학생 화면에 그 사실을 알려 둔다).
@@ -54,6 +55,9 @@
       '<button class="btn primary" id="pkGo"' + (pool.length ? '' : ' disabled') + '>🎲 뽑기</button>' + (u.length ? '<button class="btn sm ghost" id="pkReset">처음부터 (' + u.length + '명 뽑힘)</button>' : '') + '</div>' +
       (lastPick.length ? '<div class="pick-res">' + lastPick.map((s) => '<b>' + esc(T.name(s)) + '</b>').join('') + '</div>' : '') +
       (pickSkip && !pool.length && pr.length ? '<p class="small warn-text">모두 한 번씩 뽑혔어요. [처음부터]를 눌러 주세요.</p>' : pickSkip && u.length ? '<p class="small muted">아직 안 뽑힌 학생 ' + pool.length + '명</p>' : '') +
+      '<hr><h3>🎡 순서 뽑기 <small class="muted">구슬이 굴러 도착한 순서대로</small></h3>' +
+      '<p class="small muted">출석한 학생 ' + pr.length + '명의 구슬이 코스를 굴러 내려와요. 파란 워프는 지름길, 보라 워프는 되돌이예요. 이 기기에서만 뽑고, 저장하지 않아요.</p>' +
+      '<div class="row wrap tool-row"><button class="btn primary" id="roGo">🎡 순서 뽑기 열기</button></div>' +
       '<hr><h3>🤝 짝 매칭 <small class="muted">같은 낱말을 뽑은 친구가 짝</small></h3>' +
       (on
         ? '<p class="small"><span class="chip ok">진행 중</span> ' + groups.length + '묶음 · ' + Object.keys(D().matchw || {}).length + '명' + (M.res ? ' · <b>결과 공개됨</b>' : ' · 학생 화면 🏠 오늘에 내 낱말이 보여요') + '</p>' +
@@ -68,6 +72,7 @@
     $('pkSkip').onchange = (e) => { pickSkip = e.target.checked; T.render(); };
     $('pkGo').onclick = () => drawPick(pool);
     $('toMani').onclick = () => T.portalOpen('mani');
+    $('roGo').onclick = () => orderOpen();
     if ($('pkReset')) $('pkReset').onclick = () => { store.del(usedKey()); lastPick = []; T.render(); };
     if (!on) {
       el.querySelectorAll('#mtN [data-n]').forEach((b) => (b.onclick = () => { mSize = Number(b.dataset.n); T.render(); }));
@@ -97,6 +102,86 @@
       show(win.map(() => pool[Math.floor(Math.random() * pool.length)].sid)); if (window.SFX && SFX.pop) SFX.pop();
     }, 90);
     show(win.map(() => pool[Math.floor(Math.random() * pool.length)].sid));
+  }
+  /* ================= 🎡 순서 뽑기 (2026-12-25) =================
+   * 구슬(이름 하나에 하나)이 코스를 굴러 내려와 도착한 순서 = 뽑힌 순서. 계산·그림은 js/roulette.js(window.ROULETTE).
+   * 화면 전체를 덮는 판(.roul — 칠판 모드처럼 body 바로 아래, 창(.modal-bg)보다는 아래): 왼쪽 놀이판 · 오른쪽 도착 순서 + 이름 칸.
+   * 이름 칸에는 출석한 학생이 미리 들어가고, 고쳐 쓰면 구슬이 바로 바뀐다(쉼표·줄바꿈, 80명까지). 끝나면 결과 요약 창.
+   * 이 기기에서만 — Firebase 에 아무것도 쓰지 않는다. window.__fastPick = 시험용 바로 끝내기.
+   */
+  function orderOpen() {
+    const R = window.ROULETTE;
+    if (!R) { toast('순서 뽑기를 불러오지 못했어요. 새로 고침 해 주세요.'); return; }
+    if (document.querySelector('.roul')) return;
+    const box = document.createElement('div'); box.className = 'roul noprint';
+    box.innerHTML =
+      '<div class="ro-stage"><div class="ro-view"><canvas aria-label="구슬 코스"></canvas><div class="ro-status" role="status"></div></div>' +
+      '<div class="row wrap ro-bar"><button class="btn primary ro-go">🎡 출발!</button><button class="btn ro-fast" aria-pressed="false">2배속</button><button class="btn ghost ro-x">✕ 닫기</button></div></div>' +
+      '<div class="ro-side">' +
+      '<div class="card ro-res"><div class="row between wrap"><h3>🏁 도착 순서</h3><span class="row"><button class="btn sm ro-sum" disabled>요약 보기</button><button class="btn sm ro-copy" disabled>결과 복사</button></span></div>' +
+      '<p class="small muted ro-empty">출발하면 도착한 순서대로 여기에 쌓여요.</p><ol class="ro-list"></ol></div>' +
+      '<div class="card ro-entry"><div class="row between wrap"><h3>이름 <span class="chip ro-cnt"></span></h3><span class="row"><button class="btn sm ro-pres">출석한 학생</button><button class="btn sm ro-grp">모둠 이름</button></span></div>' +
+      '<textarea class="ro-names" spellcheck="false" aria-label="이름"></textarea>' +
+      '<p class="small muted">쉼표나 줄바꿈으로 나눠 적으면 구슬이 바로 생겨요. 80명까지 달릴 수 있어요.</p><p class="small warn-text ro-warn"></p></div>' +
+      '</div>';
+    document.body.appendChild(box);
+    const q = (c) => box.querySelector(c), ta = q('.ro-names'), list = q('.ro-list'), go = q('.ro-go'), stat = q('.ro-status');
+    let sumT = 0;
+    const face = (m) => { const u = R.iconOf(m.i); return u ? '<img src="' + u + '" alt="">' : ''; };
+    const text = () => game.order().map((m) => m.rank + '. ' + m.name).join('\n');
+    const copy = () => navigator.clipboard.writeText(text()).then(() => toast('결과를 복사했어요!'), () => toast('복사가 막혔어요. 요약 창의 글을 길게 눌러 복사해 주세요.'));
+    function summary() {
+      const o = game.order(); if (!o.length) return;
+      const m = T.modal('<h3>🎡 순서 뽑기 결과 <small class="muted">' + o.length + '명</small></h3>' +
+        '<div class="ro-pod">' + [1, 0, 2].map((k) => (o[k] ? '<div class="p' + o[k].rank + '"><b>' + o[k].rank + '번째</b>' + face(o[k]) + '<span>' + esc(o[k].name) + '</span></div>' : '')).join('') + '</div>' +
+        (o.length > 3 ? '<ol class="ro-sumlist">' + o.slice(3).map((x) => '<li><b>' + x.rank + '</b><span>' + esc(x.name) + '</span></li>').join('') + '</ol>' : '') +
+        '<div class="row end wrap"><button class="btn" id="roCp">결과 복사</button><button class="btn" id="roAgain">다시 하기</button><button class="btn primary" data-close>닫기</button></div>', 'wide');
+      m.querySelector('#roCp').onclick = copy;
+      m.querySelector('#roAgain').onclick = () => { m.close(); setNames(); };
+    }
+    const game = R.createGame(q('canvas'), q('.ro-view'), {
+      onStart: () => { if (window.SFX && SFX.pop) SFX.pop(); },
+      onArrive: (m) => {
+        const li = document.createElement('li'); if (m.rank <= 3) li.className = 'top';
+        li.innerHTML = '<span class="no">' + m.rank + '</span>' + face(m) + '<span class="nm">' + esc(m.name) + '</span>';
+        list.appendChild(li); stat.textContent = m.rank + ' / ' + game.count() + ' 도착';
+        if (window.SFX && SFX.pop && !window.__fastPick) SFX.pop();
+      },
+      onDone: () => {
+        stat.textContent = '다 도착했어요!'; go.textContent = '다시 하기'; ta.disabled = false; q('.ro-sum').disabled = false; q('.ro-copy').disabled = false;
+        if (window.SFX && SFX.fanfare) SFX.fanfare();
+        if (window.__fastPick) summary(); else sumT = setTimeout(summary, 1300);
+      }
+    });
+    /** 이름 칸 글대로 구슬을 다시 놓는다(준비 상태로) */
+    function setNames() {
+      clearTimeout(sumT);
+      const all = R.parseNames(ta.value), names = all.slice(0, 80);
+      game.setNames(names);
+      q('.ro-cnt').textContent = names.length + '명';
+      q('.ro-warn').textContent = all.length > 80 ? '80명까지만 달릴 수 있어요. 뒤의 ' + (all.length - 80) + '명은 빠졌어요.' : '';
+      list.innerHTML = ''; q('.ro-empty').classList.remove('hidden'); q('.ro-sum').disabled = true; q('.ro-copy').disabled = true;
+      go.textContent = '🎡 출발!'; go.disabled = !names.length; ta.disabled = false;
+      stat.textContent = names.length ? names.length + '명 준비 완료' : '이름을 적어 주세요';
+    }
+    const fill = (arr) => { if (game.mode() === 'running') return; ta.value = arr.join(', '); setNames(); };
+    ta.oninput = setNames;
+    go.onclick = () => {
+      if (game.mode() !== 'ready') { setNames(); return; }
+      if (!game.start()) return;
+      go.textContent = '다시 준비'; ta.disabled = true; q('.ro-empty').classList.add('hidden'); stat.textContent = '0 / ' + game.count() + ' 도착';
+      if (window.__fastPick) game.finishNow();
+    };
+    q('.ro-fast').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; game.setSpeed(on ? 2 : 1); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.classList.toggle('on', on); };
+    q('.ro-sum').onclick = summary; q('.ro-copy').onclick = copy;
+    q('.ro-pres').onclick = () => fill(present().map((s) => s.name));
+    q('.ro-grp').onclick = () => {
+      const g = T.grpFor ? T.grpFor(T.M) : {}, ns = Object.keys(g || {}).map((k) => g[k] && g[k].name).filter(Boolean);
+      if (!ns.length) { toast('이 달 모둠이 아직 없어요. 명단·모둠에서 먼저 만들어 주세요.'); return; }
+      fill(ns);
+    };
+    q('.ro-x').onclick = () => { clearTimeout(sumT); game.destroy(); box.remove(); };
+    ta.value = present().map((s) => s.name).join(', '); setNames();
   }
   function matchStart(pr) {
     const g = PORTAL.makeMatch(pr.map((s) => s.sid), mSize), at = T.FB.now(), w = {};
