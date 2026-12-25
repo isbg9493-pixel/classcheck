@@ -973,7 +973,7 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .ro-bar{gap:8px;justify-content:center}
 .ro-bar .ro-go{font-family:Jua,sans-serif;font-weight:400;font-size:22px;padding:10px 30px}
 .ro-fast.on{background:var(--ok-soft);border-color:var(--ok)}
-.ro-side{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;min-height:0}
+.ro-side{display:grid;grid-template-rows:minmax(34%,1fr) auto;gap:16px;min-height:0}
 .ro-side .card{margin:0;display:flex;flex-direction:column;gap:8px;min-height:0}
 .ro-side h3{margin:0}
 .ro-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;align-content:start}
@@ -982,8 +982,17 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
 .ro-list .no{font-family:Jua,sans-serif;font-size:17px;min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums;color:#1d45b8}
 .ro-list img{width:26px;height:26px;flex:none}
 .ro-list .nm{font-size:15px;overflow-wrap:anywhere}
-.ro-names{width:100%;min-height:110px;resize:vertical;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
+.ro-names{width:100%;min-height:64px;resize:vertical;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
 .ro-names:disabled{opacity:.6}
+/* 🙅 뺄 사람 고르기: 모둠마다 한 줄(모둠 이름 단추 + 이름 칩). 켜진 칩 = 달리는 사람, 꺼진 칩 = 뺀 사람(줄 그음), 점선 = 결석 */
+.ro-pick{display:flex;flex-direction:column;gap:6px;max-height:26vh;overflow:auto}
+.ro-grow{display:flex;gap:6px;align-items:flex-start}
+.ro-grow>div{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ro-gh{flex:none;min-width:64px;min-height:36px;border:2px solid var(--line);background:var(--paper2);border-radius:10px;padding:4px 8px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
+.ro-chip{min-height:36px;border:2px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px;font:inherit;font-size:15px;color:var(--sub);text-decoration:line-through;cursor:pointer}
+.ro-chip.on{background:var(--pri-soft);border-color:#b9cbff;color:#1d45b8;font-weight:700;text-decoration:none}
+.ro-chip.abs{border-style:dashed}
+.ro-mode button.on{background:var(--pri);color:#fff}
 .ro-pod{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:10px 0}
 .ro-pod div{flex:1;max-width:190px;min-width:0;background:var(--warn-soft);border:2px solid var(--warn);border-radius:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
 .ro-pod .p1{padding-bottom:30px}
@@ -1000,4 +1009,5 @@ details.fold .od-row{padding:3px 0;border-top:1px dashed #0001}
   .ro-view{flex:none;height:70vh;height:70dvh}
   .ro-side{display:flex;flex-direction:column}
   .ro-list{overflow:visible;flex:none}
+  .ro-pick{max-height:none}
 }

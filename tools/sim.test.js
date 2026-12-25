@@ -1970,6 +1970,31 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(JSON.stringify(db.data) === dbBefore, '순서 뽑기는 아무것도 저장하지 않음');
       td.querySelector('.modal-bg #roAgain').click(); await tick(80);
       ok(!ro.querySelector('.ro-list li') && /준비 완료/.test(ro.querySelector('.ro-status').textContent), '[다시 하기] → 준비 상태');
+      // 🙅 뺄 사람 고르기 · 모둠별 · 🔀 자리 섞기
+      const onN = () => ro.querySelectorAll('.ro-chip.on').length, Y = stAll.find((x) => x.sid !== X.sid && !isAbs(x));
+      ok(ro.querySelectorAll('.ro-chip').length === stAll.length && onN() === pres0 - 1 && ro.querySelector('.ro-chip[data-s="' + X.sid + '"]').classList.contains('abs') && !ro.querySelector('.ro-chip[data-s="' + X.sid + '"]').classList.contains('on'), '이름 칩: 모든 학생, 결석 학생은 빠진 채로');
+      ro.querySelector('.ro-chip[data-s="' + Y.sid + '"]').click(); await tick(30);
+      ok(roNames().length === pres0 - 2 && roNames().indexOf(Y.name) < 0 && ro.querySelector('.ro-cnt').textContent === (pres0 - 2) + '명', '이름 칩을 누르면 그 학생이 빠짐');
+      ro.querySelector('.ro-mix').click(); await tick(30);
+      ok(roNames().length === pres0 - 2 && /준비 완료/.test(ro.querySelector('.ro-status').textContent), '[🔀 자리 섞기] 뒤에도 뺀 사람은 그대로·준비 상태');
+      ro.querySelector('.ro-chip[data-s="' + Y.sid + '"]').click(); await tick(30);
+      ok(roNames().length === pres0 - 1 && roNames().indexOf(Y.name) >= 0, '다시 누르면 들어옴');
+      { const gh = ro.querySelector('.ro-gh'), inRow = gh.parentNode.querySelectorAll('.ro-chip.on').length, before = roNames().length; gh.click(); await tick(30);
+        ok(inRow > 0 && roNames().length === before - inRow && !ro.querySelector('.ro-gh').parentNode.querySelector('.ro-chip.on'), '모둠 이름을 누르면 그 모둠이 통째로 빠짐');
+        ro.querySelector('.ro-gh').click(); await tick(30);
+        ok(roNames().length === before, '모둠 이름을 다시 누르면 출석한 모둠원이 다시 들어옴'); }
+      ro.querySelector('.ro-none').click(); await tick(30);
+      ok(roNames().length === 0 && ro.querySelector('.ro-go').disabled, '[모두 빼기] → 출발 못 함');
+      ro.querySelector('.ro-chip[data-s="' + X.sid + '"]').click(); await tick(30);
+      ok(roNames().join() === X.name, '결석 학생도 눌러서 넣을 수 있음');
+      ro.querySelector('.ro-all').click(); await tick(30);
+      ok(roNames().length === pres0 - 1 && roNames().indexOf(X.name) < 0, '[모두 넣기] → 출석한 학생 모두(결석은 빼고)');
+      { const gN = Object.keys(tw.T.grpFor(tw.T.M) || {}).length; ro.querySelector('.ro-mode [data-m="grp"]').click(); await tick(30);
+        if (gN) { ok(roNames().length === gN && ro.querySelectorAll('.ro-chip').length === gN, '[모둠 이름] → 모둠 순서 뽑기(모둠 수만큼)');
+          ro.querySelector('.ro-chip').click(); await tick(30); ok(roNames().length === gN - 1, '모둠 칩을 누르면 그 모둠이 빠짐'); ro.querySelector('.ro-all').click(); await tick(30); }
+        else ok(roNames().length === pres0 - 1, '모둠이 없으면 [모둠 이름]으로 안 바뀜');
+        ro.querySelector('.ro-mode [data-m="st"]').click(); await tick(30);
+        ok(roNames().length === pres0 - 1, '[학생]으로 돌아오면 고른 그대로'); }
       ro.querySelector('.ro-names').value = '가, 나\n다'; ro.querySelector('.ro-names').oninput(); await tick(30);
       ok(/3명/.test(ro.querySelector('.ro-cnt').textContent), '이름을 고쳐 쓰면 구슬 수가 바로 바뀜(쉼표·줄바꿈)');
       ro.querySelector('.ro-x').click(); await tick(30);

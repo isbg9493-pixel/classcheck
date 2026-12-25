@@ -107,8 +107,12 @@
    * 구슬(이름 하나에 하나)이 코스를 굴러 내려와 도착한 순서 = 뽑힌 순서. 계산·그림은 js/roulette.js(window.ROULETTE).
    * 화면 전체를 덮는 판(.roul — 칠판 모드처럼 body 바로 아래, 창(.modal-bg)보다는 아래): 왼쪽 놀이판 · 오른쪽 도착 순서 + 이름 칸.
    * 이름 칸에는 출석한 학생이 미리 들어가고, 고쳐 쓰면 구슬이 바로 바뀐다(쉼표·줄바꿈, 80명까지). 끝나면 결과 요약 창.
+   * 🙅 뺄 사람 고르기(같은 날): 이름 칩을 누르면 빠지고 다시 누르면 들어온다. 모둠 이름을 누르면 그 모둠이 통째로. 결석 학생은 빠진 채로 시작(눌러서 넣을 수 있음).
+   *    [학생 | 모둠 이름] = 학생 순서를 뽑을지, 모둠 순서를 뽑을지. 고른 것은 화면을 닫았다 열어도 새로 고침 전까지 기억(roOut·roMode).
+   * 🔀 자리 섞기: 출발 전에 구슬의 출발 자리를 다시 무작위로(출발 자리는 열 때·이름이 바뀔 때마다 이미 섞여 있다 — 아이들이 '자리 탓'을 할 때 한 번 더).
    * 이 기기에서만 — Firebase 에 아무것도 쓰지 않는다. window.__fastPick = 시험용 바로 끝내기.
    */
+  let roOut = {}, roMode = 'st';   // roOut[sid 또는 'g:'+gid] = true 뺌 · false 일부러 넣음 · 없음 = 기본(출석이면 넣고 결석이면 뺌)
   function orderOpen() {
     const R = window.ROULETTE;
     if (!R) { toast('순서 뽑기를 불러오지 못했어요. 새로 고침 해 주세요.'); return; }
@@ -116,13 +120,15 @@
     const box = document.createElement('div'); box.className = 'roul noprint';
     box.innerHTML =
       '<div class="ro-stage"><div class="ro-view"><canvas aria-label="구슬 코스"></canvas><div class="ro-status" role="status"></div></div>' +
-      '<div class="row wrap ro-bar"><button class="btn primary ro-go">🎡 출발!</button><button class="btn ro-fast" aria-pressed="false">2배속</button><button class="btn ghost ro-x">✕ 닫기</button></div></div>' +
+      '<div class="row wrap ro-bar"><button class="btn primary ro-go">🎡 출발!</button><button class="btn ro-mix">🔀 자리 섞기</button><button class="btn ro-fast" aria-pressed="false">2배속</button><button class="btn ghost ro-x">✕ 닫기</button></div></div>' +
       '<div class="ro-side">' +
       '<div class="card ro-res"><div class="row between wrap"><h3>🏁 도착 순서</h3><span class="row"><button class="btn sm ro-sum" disabled>요약 보기</button><button class="btn sm ro-copy" disabled>결과 복사</button></span></div>' +
       '<p class="small muted ro-empty">출발하면 도착한 순서대로 여기에 쌓여요.</p><ol class="ro-list"></ol></div>' +
-      '<div class="card ro-entry"><div class="row between wrap"><h3>이름 <span class="chip ro-cnt"></span></h3><span class="row"><button class="btn sm ro-pres">출석한 학생</button><button class="btn sm ro-grp">모둠 이름</button></span></div>' +
+      '<div class="card ro-entry"><div class="row between wrap"><h3>이름 <span class="chip ro-cnt"></span></h3><div class="seg sm ro-mode"><button data-m="st">학생</button><button data-m="grp">모둠 이름</button></div></div>' +
+      '<div class="row between wrap"><span class="small muted ro-tip"></span><span class="row"><button class="btn sm ro-all">모두 넣기</button><button class="btn sm ro-none">모두 빼기</button></span></div>' +
+      '<div class="ro-pick"></div>' +
       '<textarea class="ro-names" spellcheck="false" aria-label="이름"></textarea>' +
-      '<p class="small muted">쉼표나 줄바꿈으로 나눠 적으면 구슬이 바로 생겨요. 80명까지 달릴 수 있어요.</p><p class="small warn-text ro-warn"></p></div>' +
+      '<p class="small muted">이름 칸을 직접 고쳐 써도 돼요(쉼표·줄바꿈, 80명까지).</p><p class="small warn-text ro-warn"></p></div>' +
       '</div>';
     document.body.appendChild(box);
     const q = (c) => box.querySelector(c), ta = q('.ro-names'), list = q('.ro-list'), go = q('.ro-go'), stat = q('.ro-status');
@@ -164,7 +170,53 @@
       go.textContent = '🎡 출발!'; go.disabled = !names.length; ta.disabled = false;
       stat.textContent = names.length ? names.length + '명 준비 완료' : '이름을 적어 주세요';
     }
-    const fill = (arr) => { if (game.mode() === 'running') return; ta.value = arr.join(', '); setNames(); };
+    /* ----- 🙅 뺄 사람 고르기 ----- */
+    const groups = () => { const g = (T.grpFor ? T.grpFor(T.M) : {}) || {}; return Object.keys(g).map((k) => ({ gid: k, name: (g[k] && g[k].name) || k, m: (g[k] && g[k].members) || {} })).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); };
+    const presMap = () => { const p = {}; present().forEach((s) => (p[s.sid] = true)); return p; };
+    const isOn = (key, dflt) => (roOut[key] === undefined ? dflt : !roOut[key]);
+    /** 학생 보기의 줄들: 모둠마다 한 줄(모둠이 없는 학생은 따로 한 줄) */
+    const rowsOf = () => {
+      const sts = T.students(), gs = groups(), rows = gs.map((g) => ({ key: g.gid, name: g.name, sts: sts.filter((x) => g.m[x.sid]) })).filter((r) => r.sts.length);
+      const rest = sts.filter((x) => !gs.some((g) => g.m[x.sid]));
+      if (rest.length) rows.push({ key: '_', name: rows.length ? '모둠 없음' : '우리 반', sts: rest });
+      return rows;
+    };
+    function pickDraw() {
+      const pm = presMap(), pk = q('.ro-pick');
+      box.querySelectorAll('.ro-mode [data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === roMode));
+      q('.ro-tip').textContent = roMode === 'grp' ? '뺄 모둠을 눌러요' : '뺄 사람을 눌러요 · 모둠 이름을 누르면 통째로';
+      pk.innerHTML = roMode === 'grp'
+        ? '<div class="ro-grow"><div>' + groups().map((g) => '<button class="ro-chip' + (isOn('g:' + g.gid, true) ? ' on' : '') + '" data-gk="' + esc(g.gid) + '">' + esc(g.name) + '</button>').join('') + '</div></div>'
+        : rowsOf().map((r) => '<div class="ro-grow"><button class="ro-gh" data-g="' + esc(r.key) + '" title="이 모둠을 통째로 넣기·빼기">' + esc(r.name) + '</button><div>' +
+          r.sts.map((x) => '<button class="ro-chip' + (isOn(x.sid, !!pm[x.sid]) ? ' on' : '') + (pm[x.sid] ? '' : ' abs') + '" data-s="' + x.sid + '">' + esc(x.name) + (pm[x.sid] ? '' : ' 🤒') + '</button>').join('') + '</div></div>').join('');
+    }
+    /** 고른 대로 이름 칸을 채우고 구슬을 다시 놓는다 */
+    function apply() {
+      const pm = presMap();
+      const names = roMode === 'grp' ? groups().filter((g) => isOn('g:' + g.gid, true)).map((g) => g.name) : T.students().filter((x) => isOn(x.sid, !!pm[x.sid])).map((x) => x.name);
+      ta.value = names.join(', '); setNames(); pickDraw();
+    }
+    const busy = () => { if (game.mode() !== 'running') return false; toast('달리는 중에는 바꿀 수 없어요.'); return true; };
+    q('.ro-pick').onclick = (e) => {
+      const c = e.target.closest('button'); if (!c || busy()) return;
+      const pm = presMap();
+      if (c.dataset.s) roOut[c.dataset.s] = isOn(c.dataset.s, !!pm[c.dataset.s]);                 // 켜져 있었으면 뺌(true), 빠져 있었으면 넣음(false)
+      else if (c.dataset.gk) roOut['g:' + c.dataset.gk] = isOn('g:' + c.dataset.gk, true);
+      else if (c.dataset.g) {                                                                  // 모둠 통째로: 한 명이라도 들어 있으면 모두 빼고, 아니면 출석한 모둠원을 모두 넣는다
+        const row = rowsOf().find((r) => r.key === c.dataset.g); if (!row) return;
+        const any = row.sts.some((x) => isOn(x.sid, !!pm[x.sid]));
+        row.sts.forEach((x) => { if (any) roOut[x.sid] = true; else if (pm[x.sid]) roOut[x.sid] = false; });
+      }
+      apply();
+    };
+    box.querySelectorAll('.ro-mode [data-m]').forEach((b) => (b.onclick = () => {
+      if (busy()) return;
+      if (b.dataset.m === 'grp' && !groups().length) { toast('이 달 모둠이 아직 없어요. 명단·모둠에서 먼저 만들어 주세요.'); return; }
+      roMode = b.dataset.m; apply();
+    }));
+    q('.ro-all').onclick = () => { if (busy()) return; if (roMode === 'grp') groups().forEach((g) => delete roOut['g:' + g.gid]); else T.students().forEach((x) => delete roOut[x.sid]); apply(); };
+    q('.ro-none').onclick = () => { if (busy()) return; if (roMode === 'grp') groups().forEach((g) => (roOut['g:' + g.gid] = true)); else T.students().forEach((x) => (roOut[x.sid] = true)); apply(); };
+    q('.ro-mix').onclick = () => { if (busy()) return; setNames(); if (game.count()) toast('🔀 출발 자리를 섞었어요.'); };
     ta.oninput = setNames;
     go.onclick = () => {
       if (game.mode() !== 'ready') { setNames(); return; }
@@ -174,14 +226,9 @@
     };
     q('.ro-fast').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; game.setSpeed(on ? 2 : 1); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.classList.toggle('on', on); };
     q('.ro-sum').onclick = summary; q('.ro-copy').onclick = copy;
-    q('.ro-pres').onclick = () => fill(present().map((s) => s.name));
-    q('.ro-grp').onclick = () => {
-      const g = T.grpFor ? T.grpFor(T.M) : {}, ns = Object.keys(g || {}).map((k) => g[k] && g[k].name).filter(Boolean);
-      if (!ns.length) { toast('이 달 모둠이 아직 없어요. 명단·모둠에서 먼저 만들어 주세요.'); return; }
-      fill(ns);
-    };
     q('.ro-x').onclick = () => { clearTimeout(sumT); game.destroy(); box.remove(); };
-    ta.value = present().map((s) => s.name).join(', '); setNames();
+    if (roMode === 'grp' && !groups().length) roMode = 'st';
+    apply();
   }
   function matchStart(pr) {
     const g = PORTAL.makeMatch(pr.map((s) => s.sid), mSize), at = T.FB.now(), w = {};
