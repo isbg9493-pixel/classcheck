@@ -60,7 +60,7 @@
    * CAFE_GAMES = [id, 그림, 이름, 최소 인원] — **boardcafe/js/core.js 의 GAMES(id·min)와 같게** 둔다(게임을 얹으면 여기도 한 줄).
    * 함께할 친구 수 = 그 게임의 최소 인원 − 1 (나까지 최소 인원, 많아도 8명). 시간대는 선생님이 정한다(bank/cafe/slots). */
   const CAFE_GAMES = [['four', '🔴', '사목', 2], ['baseball', '⚾', '숫자 야구', 2], ['dobble', '🎯', '도블', 2], ['davinci', '🕵️', '다빈치 코드', 2], ['blocks', '🟦', '블로커스', 2], ['bluff', '🪳', '바퀴벌레 포커', 2], ['rummy', '🔢', '루미큐브', 2], ['quest', '⚔️', '아발론', 5],
-    ['alkkagi', '⚪', '알까기', 2], ['halli', '🔔', '할리갈리', 2], ['quoridor', '🧱', '쿼리도', 2], ['setg', '🔺', '세트', 2], ['uno', '🟥', '우노', 2], ['lobo', '🤖', '로보 77', 2], ['pharaoh', '🏜️', '파라오 코드', 2],
+    ['alkkagi', '⚪', '알까기', 2], ['halli', '🔔', '할리갈리', 2], ['quoridor', '🧱', '쿼리도', 2], ['setg', '🔺', '세트', 2], ['dixit', '🎨', '딕싯', 3], ['uno', '🟥', '우노', 2], ['lobo', '🤖', '로보 77', 2], ['pharaoh', '🏜️', '파라오 코드', 2],
     ['yut', '🎋', '윷놀이', 2], ['bingo', '🔤', '주제 빙고', 2], ['seven', '🃏', '플립 7', 2], ['six', '🐮', '젝스님트', 2], ['mask', '🎭', '에메랄드 스컬', 2], ['marble', '🌍', '부루마블', 2]].map(([id, icon, name, min]) => ({ id, icon, name, min }));
   const cafeGame = (g) => CAFE_GAMES.find((x) => x.id === g) || null;
   const cafeNeed = (g) => { const x = cafeGame(g); return x ? Math.min(7, Math.max(1, x.min - 1)) : 1; };   // 함께할 친구 수(나 빼고)
