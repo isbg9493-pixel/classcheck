@@ -23,8 +23,8 @@
       const attList = st.map((s) => ({ s, a: attOf(T.d.att, s.sid, day) })).filter((x) => x.a);
       const absent = attList.filter((x) => x.a.t === 'abs');
       const here = st.filter((s) => !absentOn(T.d.att, s.sid, day));
-      // 💭 감정 출석(마음 쑥쑥 글쓰기 → mood): 기록한 수 · 마음 살피기(화남·슬픔 강하게 이상)
-      const md = st.map((s) => ({ s, m: moodOf(T.d.mood, s.sid, day) })), mdN = md.filter((x) => x.m).length, mdCare = md.filter((x) => moodCare(x.m));
+      // 💭 감정 출석(마음 쑥쑥 글쓰기 → mood): 기록한 수 · 마음 살피기(이유 글까지 보고 — moodWhy)
+      const md = st.map((s) => ({ s, m: moodOf(T.d.mood, s.sid, day) })), mdN = md.filter((x) => x.m).length, mdCare = md.filter((x) => moodCare(x.m)), mdAsk = md.filter((x) => moodWhy(x.m) === 'ask').length;
 
       // ----- 보드: 보관·마감·예약 전·날짜 지난 알림장은 빼고 -----
       const boards = Object.keys(B).map((k) => Object.assign({ bid: k }, B[k]))
@@ -78,12 +78,12 @@
       if (st.length && (bkAge < 0 || bkAge >= 14)) alerts.push('<button class="h-alert" data-bk="1"><i>💾</i><span><b>' + (bkAge < 0 ? '아직 백업을 받은 적이 없어요' : '백업한 지 ' + bkAge + '일 지났어요') + '</b><small>누르면 지금 백업 파일을 내려받아요 (명단·체크·사진·MKL 모두)</small></span><em>⬇</em></button>');
       if (noPin.length && noPin.length < st.length) alerts.push('<button class="h-alert" data-go="roster"><i>🔑</i><span><b>비밀번호를 아직 안 정한 학생 ' + noPin.length + '명</b><small>' + noPin.slice(0, 8).map((s) => esc(s.name)).join(', ') + (noPin.length > 8 ? ' …' : '') + '</small></span><em>›</em></button>');
 
-      return { day, now, meta, st, off, attList, absent, mdN, mdCare, alerts };
+      return { day, now, meta, st, off, attList, absent, mdN, mdCare, mdAsk, alerts };
   }
 
   T.pages.home = {
     render(el) {
-      const { day, now, meta, st, off, attList, absent, mdN, mdCare, alerts } = gather();
+      const { day, now, meta, st, off, attList, absent, mdN, mdCare, mdAsk, alerts } = gather();
       const urgent = alerts.filter((h) => h.indexOf('h-alert bad') >= 0);   // 규칙 게시 같은 급한 것만 홈에도 그대로 둔다(나머지는 알림 단추)
       // ----- ② 오늘 네 가지: 출석 · 시간표 · 급식 · 학사일정 (쉬는 날이면 시간표·급식은 다음 학교 가는 날 것) -----
       const P = T.d.portal || {};
@@ -105,7 +105,7 @@
       const sumW = [['abs', '결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']].filter((x) => cntW[x[0]]).map((x) => x[1] + ' ' + cntW[x[0]]).join(' · ');
       const cAtt = '<button class="h-card h-att" data-go="att"><div class="h-att-l"><h3>📋 출석</h3><div class="h-big">' + (st.length - absent.length) + '<em>/' + st.length + '명</em></div>' +
         (attList.length ? '<div class="h-whos">' + attRows + '</div>' : '<p class="h-ok">오늘 모두 출석했어요</p>') +
-        (mdN ? '<p class="h-mood" id="hMood">💭 감정 출석 <b>' + mdN + '</b>/' + st.length + '</p>' + (mdCare.length ? '<div class="h-mdcare">' + mdCare.map((x) => '<span class="md-care">🫂 ' + esc(x.s.name) + ' <em>' + esc(moodLabel(x.m)) + '</em></span>').join('') + '</div>' : '') : '') + '</div>' +
+        (mdN ? '<p class="h-mood" id="hMood">💭 감정 출석 <b>' + mdN + '</b>/' + st.length + (mdAsk ? ' <span class="muted" title="화남·슬픔이 강한데 이유가 없거나 애매해요. 출석부에서 볼 수 있어요">· ❔ 이유 확인 ' + mdAsk + '명</span>' : '') + '</p>' + (mdCare.length ? '<div class="h-mdcare">' + mdCare.map((x) => '<span class="md-care">🫂 ' + esc(x.s.name) + ' <em>' + esc(moodLabel(x.m)) + '</em></span>').join('') + '</div>' : '') : '') + '</div>' +
         '<div class="h-att-r"><h3>이번 주 특이사항 <small>' + (anyW ? esc(sumW) : '') + '</small></h3>' + (anyW ? '<div class="h-week">' + weekCols + '</div>' : '<p class="h-ok" id="hWeekNone">이번 주 특이사항 없음</p>') + '</div></button>';
       const tt = PORTAL.ttOf(P.tt, sd);
       const cTt = '<button class="h-card" data-pv="tt"><h3>🗓️ ' + when + ' 시간표</h3>' + (tt.length ? '<ol class="h-tt">' + tt.map((x) => {

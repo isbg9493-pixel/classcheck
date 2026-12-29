@@ -2886,6 +2886,12 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     tw.T.go('home'); await tick(80);
     const hm = tw.document.getElementById('hMood');
     const hc = tw.document.querySelector('.h-mdcare'); ok(hm && /감정 출석 1/.test(hm.textContent) && hc && /속상함/.test(hc.textContent), '🏠 홈 출석 칸: 감정 출석 · 마음 살피기(칩 줄)');
+    await tw.T.FB.set('mood/' + today, { [me1]: { c: 'red', e: '짜증남', i: 5, r: '화요일이어서 짜증난다', at: 1 }, [other]: { c: 'blue', e: '슬픔', i: 5, at: 1 } }); await tick(80);
+    ok(!tw.document.querySelector('#p-home .h-mdcare') && /이유 확인 1명/.test(tw.document.getElementById('hMood').textContent), '홈: 화요일이라 짜증 → 살피기에 안 뜸 · 이유 없이 강한 마음은 이유 확인 1명');
+    tw.T.go('att'); await tick(80);
+    const pg2 = tw.document.getElementById('p-att');
+    ok(!/마음 살피기/.test(pg2.querySelector('.att-sum').textContent) && pg2.querySelectorAll('.md-ask').length === 1 && pg2.querySelector('.md-ask').textContent.indexOf(db.data.roster[other].name) > 0 && /화요일/.test(pg2.querySelector('.att-stu[data-s="' + me1 + '"] .md').textContent), '출석부: 살피기 없음 · ❔ 이유 확인에 이름 · 이유 글은 칸에 그대로');
+    tw.T.go('home'); await tick(40);
     await tw.T.FB.set('mood', null); await tick(60);
   }
 
@@ -3080,6 +3086,9 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(/사흘/.test(why(X)), '사흘 연속 체크 없음 → 살펴볼 친구  ' + why(X));
     ok(/알림장 퀴즈.*5번/.test(why(Y)), '알림장 퀴즈 5번 도전 → 살펴볼 친구');
     ok(/감정 출석/.test(why(Z)), '감정 출석 세 번 연속 화남·슬픔 → 살펴볼 친구');
+    const mk = (r) => { const u = {}; [0, 1, 2].forEach((i) => { u['mood/' + PT.addDays(day, -i) + '/' + Z.sid + '/r'] = r[i]; }); return u; };
+    await tw.T.FB.update('', mk(['화요일이라 짜증', '졸려요', '친구랑 싸움'])); await tick(80);
+    ok(!((tw.T.insight.signals().find((x) => x.s.sid === Z.sid) || {}).why || []).some((t) => /감정 출석/.test(t)), '세 번 연속이어도 요일·졸림이 두 번이면 살펴볼 친구에서 뺌');
     await tw.T.FB.set('att/' + d3[1] + '/' + X.sid, { t: 'abs', r: 'sick', at: 1 }); await tick(80);
     ok(!/사흘/.test(((tw.T.insight.signals().find((x) => x.s.sid === X.sid) || {}).why || []).join()), '그 사이 결석한 날이 있으면 "사흘 연속"으로 세지 않음');
     await tw.T.FB.set('att/' + d3[1] + '/' + X.sid, null); await tick(80);

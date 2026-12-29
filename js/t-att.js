@@ -64,13 +64,14 @@
         moodTag(s.sid, day) + '</button>';
     }).join('');
     const list = st.filter((s) => attOf(att(), s.sid, day));
-    const moodN = st.filter((s) => moodOf(mood(), s.sid, day)).length, care = st.filter((s) => moodCare(moodOf(mood(), s.sid, day)));
+    const moodN = st.filter((s) => moodOf(mood(), s.sid, day)).length, care = st.filter((s) => moodCare(moodOf(mood(), s.sid, day))), ask = st.filter((s) => moodWhy(moodOf(mood(), s.sid, day)) === 'ask');
     el.innerHTML = '<div class="card">' + head +
       '<p class="muted small">' + esc(dLabel(day)) + (day === todayStr() ? ' (오늘)' : '') + (off ? ' · 🌙 <b>' + esc(off) + '</b> (학교 안 가는 날)' : '') + '</p>' +
       '<div class="row att-sum"><span class="chip">재적 ' + st.length + '명</span><span class="chip ok">출석 ' + present + '명</span>' +
       TK.map((k) => (cnt[k] ? '<span class="chip att-' + k + '">' + T_ICON[k] + ' ' + ATT_T[k][0] + ' ' + cnt[k] + '</span>' : '')).join('') +
       (moodN || care.length ? '<span class="chip md-chip" title="마음 쑥쑥 글쓰기에서 오늘 마음을 기록한 학생">💭 감정 출석 ' + moodN + '/' + st.length + '</span>' : '') +
-      (care.length ? '<span class="chip md-care" title="화남·슬픔이 강하게 이상">🫂 마음 살피기 ' + care.map((s) => esc(s.name)).join(', ') + '</span>' : '') +
+      (care.length ? '<span class="chip md-care" title="이유 글까지 보고 골랐어요(친구·가족·아픔·혼남 같은 일)">🫂 마음 살피기 ' + care.map((s) => esc(s.name)).join(', ') + '</span>' : '') +
+      (ask.length ? '<span class="chip md-ask" title="화남·슬픔이 강한데 이유가 없거나, 글만으로는 알기 어려워요">❔ 이유 확인 ' + ask.map((s) => esc(s.name)).join(', ') + '</span>' : '') +
       '<span class="grow"></span><button class="btn sm ghost" id="aToday"' + (day === todayStr() ? ' disabled' : '') + '>오늘로</button></div>' +
       '<p class="hint small muted">아무것도 안 누르면 <b>출석</b>이에요. 결석·지각·조퇴·결과인 학생만 눌러서 종류와 사유를 적어 주세요. 🤒 결석한 학생은 그날 <b>모둠 점수 계산에서 빠져요</b>(지각·조퇴는 그대로).</p>' +
       '<div class="att-grid">' + cards + '</div>' +

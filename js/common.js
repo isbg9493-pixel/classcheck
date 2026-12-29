@@ -234,8 +234,34 @@
   function moodLabel(x) { return x ? MOOD_C[x.c][0] + ' ' + (x.e || MOOD_C[x.c][1]) : ''; }
   /** 강도 글 ('강하게') — 없으면 '' */
   function moodLevel(x) { const i = Number(x && x.i); return i >= 1 && i <= 5 ? MOOD_I[i - 1] : ''; }
-  /** 마음을 살펴볼 학생: 화남·슬픔 계열이 '강하게' 이상 */
-  function moodCare(x) { return !!x && (x.c === 'red' || x.c === 'blue') && Number(x.i) >= 4; }
+  /* 🫂 마음 살피기 — 감정·강도만 보지 않고 '이유 글'을 같이 본다(2026-12-30: '화요일이라 짜증나요'까지 살펴보라고 떴다).
+   * 이 기기에서 낱말만 찾는다(글을 AI 등 밖으로 보내지 않음). 띄어쓰기는 지우고 견준다.
+   * 놓치는 쪽이 더 나쁘므로 모르겠으면 버리지 않고 'ask'(이유 확인)로 남긴다. */
+  const MW = {
+    // 감정·강도와 상관없이 늘 살핀다
+    sos: /죽고싶|죽고만싶|살기싫|사라지고싶|자해|왕따|따돌|괴롭힘|괴롭혀|괴롭혔|협박|(한테|에게)맞(았|아서)/,
+    // 화남·슬픔이면 강도와 상관없이
+    hit: /때렸|때려(?!치)|때리/,
+    // 화남·슬픔이 '보통' 이상이면
+    trouble: /싸웠|싸워|싸움|싸우|다퉜|다퉈|다투|다툼|놀림|놀려|놀렸|욕을|욕했|욕해|욕하|배신|절교|안놀아|안끼워|끼워주지|나만빼|나를빼|혼자|외로|외톨|무시|혼났|혼나|혼날|이혼|돌아가셨|돌아가신|죽었|죽어서|장례|병원|입원|수술|아파서|아파요|아프|아픔|아픈|다쳤|다쳐|울었|눈물|무섭|무서|억울|전학|헤어|잃어버/,
+    // 사람·무거운 마음 — '강하게' 이상이면
+    soft: /친구|엄마|아빠|부모|할머니|할아버지|동생|누나|언니|오빠|형이|형한테|가족|선생님|걱정|불안|우울|망쳤|망쳐/,
+    // 날마다 있는 일
+    light: /[월화수목금토일]요일|주말|방학|개학|졸려|졸리|졸음|졸린|피곤|일찍|늦잠|배고|배가고|급식|맛없|날씨|추워|추운|추웠|춥|더워|더운|덥|비가와|비가오|비가내|눈이와|눈이오|숙제|수업|교시|수학|영어|국어|사회시간|과학|체육|피구|축구|배구|게임|유튜브|휴대폰|핸드폰|귀찮|심심|지루/
+  };
+  /** 이유까지 본 판단: 'care' 살펴보기 · 'ask' 강한데 이유가 없거나 애매함 · 'light' 날마다 있는 일 · '' 해당 없음 */
+  function moodWhy(x) {
+    if (!x) return '';
+    const r = String(x.r || '').replace(/\s+/g, '').replace(/목욕|의욕/g, '').replace(/게임에서죽었?/g, '게임'), neg = x.c === 'red' || x.c === 'blue', i = Number(x.i) || 3;
+    if (MW.sos.test(r)) return 'care';
+    if (!neg) return '';
+    if (MW.hit.test(r) || (i >= 3 && MW.trouble.test(r))) return 'care';
+    const light = MW.light.test(r), soft = MW.soft.test(r);
+    if (light && !soft && !MW.trouble.test(r) && r.length <= 40) return 'light';
+    if (i < 4) return '';
+    return soft && !light ? 'care' : 'ask';
+  }
+  function moodCare(x) { return moodWhy(x) === 'care'; }
 
   /* ---------- 👑 모둠장 (2026-12-13) ---------- */
   /** 모둠 안 번호 순서(1번, 2번 …): group.ord('s01,s05,…') 가운데 지금 모둠원만, 순서에 없는 모둠원은 출석번호순으로 뒤에 */
@@ -453,7 +479,7 @@
     return out;
   }
 
-  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, MOOD_C, MOOD_I, moodOf, moodLabel, moodLevel, moodCare, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, isShut, dueLabel, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
+  const api = { shownLeader, groupOrd, schoolIdx, leaderOf, pad2, sidOf, arr, todayStr, monthKey, monthLabel, addMonth, genderLabel, normGender, splitLine, parseRoster, boardItems, isDual, memoQuiz, imgList, PF_MAX, cellScore, boardMonthScore, calcScores, studentRate, boardSort, navOrder, NAV_T, NAV_S, NAV_S_NAME, boardLinks, dayBoards, studentDay, dayScores, isSkip, ATT_T, ATT_R, attOf, attLabel, attShort, absentOn, MOOD_C, MOOD_I, moodOf, moodLabel, moodLevel, moodCare, moodWhy, scoreDays, monthScores, DEFAULT_TYPES, SOUNDS, offDay, memoDay, isShut, dueLabel, boardCat, boardGroups, dayClosed, dayNextFlip, parseOff, holidaysOf };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   Object.assign(root, api);

@@ -47,9 +47,9 @@
         const t = ((T.d.quizTry || {})[b.bid] || {})[s.sid], c = chkOf(b, s.sid), pass = !!(c && c.d === true);
         if (t && Number(t.n) >= 4) why.push('알림장 퀴즈(' + sd(memoDay(b)) + ')를 ' + t.n + '번 도전했어요' + (pass ? '' : ' · 아직 통과 전'));
       });
-      // ④ 감정 출석: 최근 기록 세 번이 모두 화남·슬픔 계열
+      // ④ 감정 출석: 최근 기록 세 번이 모두 화남·슬픔 계열 (이유가 요일·졸림·숙제처럼 날마다 있는 일인 기록이 두 번 이상이면 빼고)
       const moods = Object.keys(T.d.mood || {}).filter((d) => d >= from14 && d <= day).sort().reverse().map((d) => moodOf(T.d.mood, s.sid, d)).filter(Boolean).slice(0, 3);
-      if (moods.length === 3 && moods.every((m) => m.c === 'red' || m.c === 'blue')) why.push('감정 출석: 최근 세 번이 모두 화남·슬픔 쪽이에요');
+      if (moods.length === 3 && moods.every((m) => m.c === 'red' || m.c === 'blue') && moods.filter((m) => moodWhy(m) !== 'light').length >= 2) why.push('감정 출석: 최근 세 번이 모두 화남·슬픔 쪽이에요');
       // ⑤ 최근 2주 결석 3일 이상
       const abs = Object.keys(T.d.att || {}).filter((d) => d >= from14 && d <= day && absentOn(T.d.att, s.sid, d)).length;
       if (abs >= 3) why.push('최근 2주 동안 결석 ' + abs + '일');
@@ -119,7 +119,7 @@
     T.modal('<h3>🫶 살펴볼 친구 ' + sg.length + '명</h3>' +
       '<p class="small muted">최근 기록에서 센 <b>사실</b>이에요. 까닭은 기록에 없으니 아이에게 살짝 물어봐 주세요. 학생 화면에는 보이지 않아요.</p>' +
       (sg.length ? '<ul class="ins-list">' + sg.map((x) => '<li><b>' + name(x.s) + '</b> <button class="btn sm ghost" data-rp="' + x.s.sid + '">📄 한 장 요약</button><ul>' + x.why.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul></li>').join('') + '</ul>' : '<p class="muted">지금은 눈에 띄는 기록이 없어요.</p>') +
-      '<p class="small muted">기준: 사흘 연속 체크 없음 · 지난 7일 과제 2개 이상 미제출 · 알림장 퀴즈 4번 넘게 도전 · 감정 출석 세 번 연속 화남·슬픔 · 2주 결석 3일 이상</p>' +
+      '<p class="small muted">기준: 사흘 연속 체크 없음 · 지난 7일 과제 2개 이상 미제출 · 알림장 퀴즈 4번 넘게 도전 · 감정 출석 세 번 연속 화남·슬픔(요일·졸림·숙제 같은 까닭은 빼고) · 2주 결석 3일 이상</p>' +
       '<div class="row end"><button class="btn" data-close>닫기</button></div>', 'wide')
       .querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => T.studentReport(b.dataset.rp)));
   }
