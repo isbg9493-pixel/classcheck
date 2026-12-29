@@ -336,6 +336,26 @@ textarea#bmL{min-height:140px}
 .skip-chip.on::before{content:'🙅 '}
 .skip-box summary{cursor:pointer;font-weight:700}
 .skip-from{font-weight:400;color:var(--sub);font-size:13px}
+/* ✨ 알림장 초안 만들기(2026-12-29) — 알림장 편집 창, 내용 칸 바로 위. 연한 바탕 상자(넓은 면에 진한 색 없음) */
+.gen-box{display:block;background:#f6f8ff;border:1.5px solid #d9e0fb;border-radius:14px;padding:12px 14px}
+.gen-box>summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--ink);min-height:32px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;list-style:none}
+.gen-box>summary::-webkit-details-marker{display:none}
+.gen-box>summary::after{content:'▾';margin-left:auto;color:var(--sub)}
+.gen-box[open]>summary::after{content:'▴'}
+.gen-sub{font-weight:400;font-size:13px;color:var(--sub)}
+.gen-in{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.gen-two{display:grid;grid-template-columns:minmax(150px,200px) 1fr;gap:12px}
+.gen-f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gen-f>span{font-weight:700;font-size:14px;color:var(--sub)}
+.gen-f>span b{color:var(--ink)}
+.gen-f input:not([type=checkbox]),.gen-f textarea{width:100%}
+.gen-chips{display:flex;flex-wrap:wrap;gap:8px}
+.gen-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:99px;background:#fff;border:1.5px solid var(--line);font-size:14px;font-weight:600;cursor:pointer;max-width:100%}
+.gen-chip input{width:18px;height:18px;min-height:0;padding:0;flex:none}
+.gen-chip i{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}
+.gen-chip:has(input:checked){background:#eaf0ff;border-color:#9db2f5}
+#gInfo{margin:6px 0 0;word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:560px){.gen-two{grid-template-columns:1fr}.gen-box{padding:10px 12px}}
 .btn.off{background:#f1efe9;color:#8b8577}
 .score-bds{gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .chip.sb{cursor:pointer;border:1.5px solid transparent;font:inherit;font-size:13px}

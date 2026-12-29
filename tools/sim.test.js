@@ -3345,6 +3345,69 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     await tw.T.FB.set('tsecret/tg', null); tw.T.tgCfg = undefined; await tick(40);
   }
 
+  // ㊼ ✨ 알림장 초안 만들기(가짜 Gemini): 지난 알림장을 예시로 보내고, 재료(다음 등교일·시간표·일정·열린 보드·이어 갈 안내)를 넣어 내용 칸을 채운다
+  console.log('㊼ 알림장 초안 만들기');
+  {
+    const A = tw.T.ai, today = YMD(0), nm1 = db.data.roster.s01.name;
+    // 계산: 금요일 → 다음 주 월요일 / 평일 → 내일 (2026-12-11 금, 12-14 월 — 공휴일 아님)
+    const fr = A.memoFacts('2026-12-11', { meta: {}, portal: {}, boards: {} }), mo = A.memoFacts('2026-12-14', { meta: { off: '2026-12-15 재량휴업일' }, portal: {}, boards: {} });
+    ok(fr.next === '2026-12-14' && fr.word === '다음 주 월요일' && fr.nextLabel === '다음 주 월요일(12.14. 월)', '금요일 알림장: 다음 등교일 = 다음 주 월요일');
+    ok(mo.next === '2026-12-16' && mo.word === '수요일' && /12\.15\.\(화\) 쉬는 날 — 재량휴업일/.test(mo.cal.join('|')), '선생님이 정한 쉬는 날은 건너뛰고 달력에 까닭을 적음');
+    const OLD = '#알림장\n' + MD(-1) + ' 월요일\n📌 우리 반 4원칙\n남에게 피해 주지 않기 🤝\n손들고 말하기 ✋\n\n1️⃣ 내일(12.29. 화) 수업 및 주요 안내 📋\n▬ 내일 시간표 : 실과, 영어, 국어, 수학, 사회\n▬ 🌟 [고정 안내] 독감 유행 주의 : 마스크를 착용하고 아프면 진료 받기. 😷\n▬ 줄넘기 대회 예고 : ' + nm1 + ' 친구가 사회를 봅니다.\n\n2️⃣ 학교폭력 예방 교육 : [연말 마무리 연계] 고마움 전하기 🙅‍♂️\n▬ 남에게 피해 주지 않기.\n▬ 먼저 화해하기.\n▬ 감사 인사 나누기. ✨\n\n3️⃣ 안전 교육 : [빙판길 안전] 보행 주의 ⚠️\n▬ 손 씻기.\n▬ 천천히 걷기.\n▬ 좌우 살피기.\n\n4️⃣\n▬\n▬';
+    const pp = A.memoParts(OLD);
+    ok(pp.carry.length === 2 && pp.carry[0].fixed && pp.carry[0].t === '[고정 안내] 독감 유행 주의' && !pp.carry[1].fixed && pp.topics.length === 2 && /고마움 전하기/.test(pp.topics[0]), '지난 알림장 뜯어 보기: 이어 갈 안내(시간표 줄 빼고)·고정 안내·다룬 주제(빈 번호 칸은 빼고)');
+    const f0 = A.memoFacts(today);
+    await tw.T.FB.update('', { 'boards/genOld': { title: MD(-1) + ' 알림장', kind: 'memo', memo: OLD, date: YMD(-1), month: YMD(-1).slice(0, 7), created: 5, order: 900, archived: true },
+      'boards/genHw': { title: '독서록 내기', kind: 'hw', emoji: '📘', done: '✅', daily: false, proof: 'none', type: '', date: f0.next, month: f0.next.slice(0, 7), created: 6, order: -901 },
+      'boards/genToday': { title: '오늘까지 과제', kind: 'hw', daily: false, date: today, month: today.slice(0, 7), created: 8, order: -902 },
+      'boards/genShut': { title: '마감한 과제', kind: 'hw', daily: false, date: f0.next, month: f0.next.slice(0, 7), created: 7, order: 902, closed: true },
+      'portal/events/genEv': { date: f0.next, title: '종업식 연습', icon: '🎓' }, ['portal/tt/day/' + f0.next]: '영어,체육,국어,수학,음악' });
+    await tick(150);
+    let calls = [], draftN = 0;
+    tw.fetch = async (url, opt) => {
+      if (/catalog\.json/.test(url)) return { ok: false, json: async () => [] };
+      const pr = JSON.parse(opt.body).contents[0].parts[0].text; calls.push(pr);
+      const out = /\{"memo"/.test(pr)
+        ? (draftN++, { memo: '#알림장\n1월 1일 목요일\n📌 우리 반 4원칙\n남에게 피해 주지 않기 🤝\n\n1️⃣ 내일 수업 및 주요 안내 📋\n▬ 내일 시간표 : 영어, 체육, 국어, 수학, 음악\n▬ 🌟 리코더 가져오기.\n\n2️⃣ 학교폭력 예방 교육 : [체육 연계] 배려 🙅‍♂️\n▬ 친구 탓하지 않기.\n\n4️⃣\n▬\n▬\n\n5️⃣\n▬' })
+        : { questions: [{ type: 'ox', q: '내일 리코더를 가져온다.', answer: true }] };
+      return { ok: /generativelanguage/.test(url), status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] }) };
+    };
+    tw.localStorage.removeItem('cc_gen');
+    tw.T.memoPost(); await tick(80);
+    const gm = tw.document.querySelector('.modal'), g = (id) => gm.querySelector('#' + id);
+    ok(g('genBox') && g('genBox').open && !g('genBox').classList.contains('hidden') && g('gDate').value === today, '알림장 올리기 창에 ✨ 초안 만들기 칸(펼쳐진 채, 날짜 = 오늘)');
+    ok(g('gNext').textContent === f0.nextLabel && g('gTT').value === '영어, 체육, 국어, 수학, 음악', '다음 등교일 이름표 + 그날 시간표를 포털에서 미리 채움');
+    ok(g('gEv').checked && g('gHw').checked && g('gSv').checked && g('gSafe').checked && !g('gBlank').checked && /종업식 연습/.test(g('gInfo').textContent) && /독서록 내기/.test(g('gInfo').textContent) && !/마감한 과제|오늘까지 과제/.test(g('gInfo').textContent), '저절로 넣을 것: 학사일정·열린 보드(마감한 보드·오늘까지인 보드는 빼고)·예방 교육 켜짐, 빈칸은 꺼짐');
+    const cc = [...g('gCarry').querySelectorAll('[data-c]')];
+    ok(cc.length === 2 && cc[0].checked && !cc[1].checked && /지난 알림장 1개/.test(g('gSub').textContent), '어제 알림장에서 이어 갈 안내: [고정 안내]만 미리 고름');
+    fire(g('gNote'), '리코더 가져오기, ' + nm1 + ' 생일 축하'); fire(g('gTT'), '영어, 체육, 국어, 수학, 음악 (5교시 단축)');
+    g('gSafe').checked = false; g('gSafe').onchange();
+    g('gGo').click(); await tick(200);
+    const pr = calls[0] || '';
+    ok(draftN === 1 && /\[지난 알림장 1 — 가장 최근/.test(pr) && /우리 반 4원칙/.test(pr) && /리코더 가져오기/.test(pr) && /5교시 단축/.test(pr) && /종업식 연습/.test(pr) && /과제 "독서록 내기"/.test(pr), 'AI 에 보냄: 지난 알림장(예시)·전할 말·고친 시간표·학사일정·열린 과제');
+    ok(pr.indexOf(nm1) < 0 && /○○ 생일 축하/.test(pr) && /○○ 친구가 사회/.test(pr), '학생 이름은 ○○ 로 가려서 보냄(전할 말·지난 알림장 모두)');
+    ok(/· \[고정 안내\] 독감 유행 주의|· 🌟 \[고정 안내\] 독감 유행 주의/.test(pr) && !/· 줄넘기 대회 예고/.test(pr) && /안전 교육 칸은 이번에는 넣지 않는다/.test(pr) && /고마움 전하기/.test((pr.split('[요즘 다룬 주제 —')[1] || '').split('[지난 알림장 1')[0]), '고른 안내만 이어 가고·끈 칸은 빼라고 하고·요즘 다룬 주제를 알려 줌');
+    const body = gm.querySelector('#bmL').value;
+    ok(body.split('\n')[1] === MD(0) + ' ' + '일월화수목금토'[new tw.Date().getDay()] + '요일' && !/1월 1일 목요일/.test(body) && /🌟 리코더 가져오기/.test(body), '초안이 내용 칸에 들어가고 첫머리 날짜는 오늘로 바로잡음');
+    ok(!/4️⃣|5️⃣/.test(body) && /친구 탓하지 않기\.$/.test(body), 'AI 가 붙인 빈 번호 칸은 잘라 냄');
+    ok(gm.querySelector('#bt').value === MD(0) + ' 알림장' && gm.querySelector('#bd').value === today && !g('genBox').open, '제목·검사 날짜가 따라오고 초안 칸은 접힘');
+    await tick(1600);
+    ok(calls.length === 2 && gm.querySelector('.qz-item .qq').value === '내일 리코더를 가져온다.', '이어서 새 글로 확인 퀴즈를 한 번 만듦');
+    ok(JSON.parse(tw.localStorage.getItem('cc_gen')).safe === false, '켜고 끈 것은 이 기기에 기억');
+    const kd = gm.querySelector('#kind [data-k="hw"]'); kd.click(); await tick(30);
+    ok(g('genBox').classList.contains('hidden'), '알림장이 아닌 방식에서는 초안 칸이 안 보임');
+    click(tw, '.modal [data-close]'); await tick(60);
+    const withBlank = await A.memoDraft({ date: today, tt: '', note: '', blanks: true, use: { sv: true, safe: true }, carry: [] });
+    ok(/친구 탓하지 않기\.\n\n4️⃣\n▬\n▬\n\n5️⃣\n▬\n▬\n\n6️⃣\n▬\n▬$/.test(withBlank) && /시간표 줄과 과목 준비 안내를 쓰지 않는다/.test(calls[calls.length - 1]) && /이어 쓰지 않는다/.test(calls[calls.length - 1]), '빈칸 4️⃣~6️⃣ 은 코드가 늘 같은 모양으로 붙임 · 시간표를 모르면 쓰지 말라고 함');
+    const none = A.draftPrompt(A.memoFacts(today, { meta: {}, portal: {}, boards: {} }), { use: { sv: true, safe: true } });
+    ok(/\[기본 틀\]/.test(none) && !/\[지난 알림장 1/.test(none), '올린 알림장이 없는 반은 기본 틀로');
+    const key0 = db.data.tsecret.gemini; await tw.T.FB.set('tsecret/gemini', null); let nk = '';
+    await A.memoDraft({ date: today, use: {} }).catch((e) => { nk = e.message; }); await tw.T.FB.set('tsecret/gemini', key0);
+    ok(nk === 'NOKEY', 'Gemini 키가 없으면 부르지 않음');
+    if (process.env.DUMP) { tw.T.memoPost(); await tick(80); fs.writeFileSync(path.join(process.env.DUMP, 'tp-gen.html'), '<!doctype html>' + tw.document.documentElement.outerHTML); click(tw, '.modal [data-close]'); await tick(40); }
+    await tw.T.FB.update('', { 'boards/genOld': null, 'boards/genHw': null, 'boards/genShut': null, 'boards/genToday': null, 'portal/events/genEv': null, ['portal/tt/day/' + f0.next]: null }); await tick(80);
+  }
+
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');
   console.log(fails || errors.length ? '실패 ' + (fails + errors.length) + '개' : '모두 통과 ✅');
   process.exit(fails || errors.length ? 1 : 0);

@@ -637,6 +637,22 @@
       '<div class="field"><span>체크 뒤 아이콘</span><div id="ic2"></div></div>' +
       '<div class="field"><span>체크할 때 소리</span>' + soundSelect(b.sound) + '</div>' +
       '<label class="field" id="bmBox"><span>📝 설명 (학생 화면에 크게 보여요 · 여러 줄 쓸 수 있어요 · 선택)</span><textarea id="bm" maxlength="1000" rows="5" style="width:100%" placeholder="예) 수학 익힘책 52~53쪽을 풀고 사진을 찍어 올려요.&#10;내일 아침까지!">' + esc(b.kind === 'memo' ? '' : b.memo || '') + '</textarea></label>' +   // 2026-12-18: 한 줄 칸(80자)이라 설명을 제대로 못 썼다 → 알림장처럼 큰 칸
+      // ✨ 알림장 초안 만들기(2026-12-29): 지난 알림장을 예시로 Gemini 가 초안을 써서 아래 내용 칸에 채운다 — 계산·지시문은 t-ai.js
+      '<details class="field gen-box" id="genBox"' + (isNew ? ' open' : '') + '><summary>✨ AI로 알림장 초안 만들기 <span class="gen-sub" id="gSub"></span></summary><div class="gen-in">' +
+        '<div class="gen-two"><label class="gen-f"><span>📅 알림장 날짜 (쓰는 날)</span><input type="date" id="gDate"></label>' +
+        '<label class="gen-f"><span>🗓️ <b id="gNext"></b> 시간표</span><input id="gTT" maxlength="80" placeholder="예) 영어, 체육, 국어, 수학, 음악"></label></div>' +
+        '<label class="gen-f"><span>✍️ 오늘 전할 말 (준비물·시간표 변경·행사·단축수업… 적은 것은 🌟로 먼저 넣어요 · 비워도 돼요)</span><textarea id="gNote" rows="3" maxlength="1500" placeholder="예) 5교시 단축수업, 3교시 미술 → 수학으로 바뀜, 리코더 가져오기"></textarea></label>' +
+        '<div class="gen-f"><span>저절로 넣을 것</span><div class="gen-chips">' +
+          '<label class="gen-chip"><input type="checkbox" id="gEv"> 📅 학사일정 예고 <i id="gEvN"></i></label>' +
+          '<label class="gen-chip"><input type="checkbox" id="gHw"> 📝 열려 있는 과제·통신문 <i id="gHwN"></i></label>' +
+          '<label class="gen-chip"><input type="checkbox" id="gSv"> 🙅 학교폭력 예방 교육</label>' +
+          '<label class="gen-chip"><input type="checkbox" id="gSafe"> ⚠️ 안전 교육</label>' +
+          '<label class="gen-chip"><input type="checkbox" id="gBlank"> ▬ 빈칸 4️⃣~6️⃣ 붙이기</label></div>' +
+          '<p class="small muted" id="gInfo"></p></div>' +
+        '<div class="gen-f" id="gCarryBox"><span>어제 알림장에서 이어 갈 안내 (고른 것만 이어 써요)</span><div class="gen-chips" id="gCarry"></div></div>' +
+        '<div class="row ai-row"><button type="button" class="btn primary" id="gGo">✨ 초안 만들기</button><span class="small muted" id="gSt"></span></div>' +
+        '<p class="small muted">🔒 AI(Gemini)에 보내는 것: 지난 알림장 글 · 위에 적은 내용 · 학사일정과 보드 제목. 명단의 학생 이름은 ○○로 가려요. 초안은 꼭 읽어 보고 고쳐서 올려 주세요.</p>' +
+      '</div></details>' +
       '<label class="field" id="memoBox"><span>📢 알림장 내용 (학생이 읽어요)</span><textarea id="bmL" maxlength="3000" rows="6" placeholder="1. 내일 준비물: 리코더, 색연필&#10;2. 수학 익힘책 52~53쪽&#10;3. 금요일 현장체험학습 동의서 내기">' + esc(b.kind === 'memo' ? b.memo || '' : '') + '</textarea></label>' +
       '<div class="field" id="quizBox"><span>📝 확인 퀴즈 (1~3문제 · 다 맞혀야 "읽었어요"로 인정, 틀리면 맞힐 때까지 다시)</span>' +
         '<div class="row ai-row"><button type="button" class="btn sm primary" id="aiQ">✨ 알림장으로 퀴즈 자동 만들기</button><span class="small muted" id="aiSt">알림장을 붙여 넣으면 자동으로 만들어요. 만든 뒤 고칠 수 있어요.</span></div>' +
@@ -799,6 +815,51 @@
       clearTimeout(aiT);
       aiT = setTimeout(() => { fillTitle(); if (st.kind === 'memo' && quizEmpty() && m.querySelector('#bmL').value.trim().length >= 30) runAi(true); }, 1200);
     });
+    // ✨ 알림장 초안 만들기 — 날짜를 고르면 다음 등교일·시간표·일정·이어 갈 안내를 다시 계산해 보여 주고, [초안 만들기]가 내용 칸을 채운다
+    const G = (id) => m.querySelector('#' + id);
+    let gMem = {}; try { gMem = JSON.parse(localStorage.getItem('cc_gen') || '{}') || {}; } catch (e) { gMem = {}; }
+    const GK = { gEv: 'ev', gHw: 'hw', gSv: 'sv', gSafe: 'safe', gBlank: 'blank' };
+    Object.keys(GK).forEach((id) => { G(id).checked = gMem[GK[id]] != null ? !!gMem[GK[id]] : id !== 'gBlank'; G(id).onchange = () => { gMem[GK[id]] = G(id).checked; try { localStorage.setItem('cc_gen', JSON.stringify(gMem)); } catch (e) { /* 저장 못 해도 그대로 */ } }; });
+    let gFacts = null, gTTTouched = false, gCarrySel = null, gBusy = false;
+    G('gTT').addEventListener('input', () => { gTTTouched = true; });
+    const genSync = () => {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(G('gDate').value) ? G('gDate').value : todayStr();
+      const f = gFacts = T.ai.memoFacts(date);
+      G('gNext').textContent = f.nextLabel;
+      if (!gTTTouched) G('gTT').value = f.tt;
+      G('gEvN').textContent = f.events.length ? f.events.length + '개' : '없음';
+      G('gHwN').textContent = f.open.length ? f.open.length + '개' : '없음';
+      G('gInfo').textContent = [f.events.length ? '📅 ' + f.events.join(' · ') : '', f.open.length ? '📝 ' + f.open.join(' · ') : ''].filter(Boolean).join('  /  ');
+      G('gSub').textContent = f.past.length ? '— 지난 알림장 ' + Math.min(f.past.length, 4) + '개의 형식·말투를 따라 써요' : '— 아직 올린 알림장이 없어 기본 틀로 써요';
+      // 이어 갈 안내: [고정 안내]는 미리 골라 두고, 나머지는 선생님이 누른 것만. 날짜를 바꿔 목록이 달라지면 다시 고른다
+      const sig = f.carry.map((c) => c.line).join('\n');
+      if (!gCarrySel || gCarrySel.sig !== sig) gCarrySel = { sig, on: f.carry.map((c) => c.fixed) };
+      G('gCarryBox').classList.toggle('hidden', !f.carry.length);
+      G('gCarry').innerHTML = f.carry.map((c, i) => '<label class="gen-chip" title="' + esc(c.line) + '"><input type="checkbox" data-c="' + i + '"' + (gCarrySel.on[i] ? ' checked' : '') + '> ' + esc(c.t) + '</label>').join('');
+      G('gCarry').querySelectorAll('[data-c]').forEach((x) => { x.onchange = () => { gCarrySel.on[+x.dataset.c] = x.checked; }; });
+    };
+    G('gDate').value = !isNew && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : todayStr();
+    G('gDate').addEventListener('change', genSync);
+    genSync();
+    G('gGo').onclick = async () => {
+      if (gBusy) return;
+      const ta = m.querySelector('#bmL');
+      if (ta.value.trim() && !(await ask('지금 알림장 내용을 지우고 초안을 새로 쓸까요?', '새로 쓰기'))) return;
+      genSync();
+      const btn = G('gGo'), stEl = G('gSt');
+      gBusy = true; btn.disabled = true; stEl.textContent = '✨ 초안을 쓰는 중… (10~30초)';
+      try {
+        const text = await T.ai.memoDraft({ date: gFacts.date, tt: G('gTT').value, note: G('gNote').value, blanks: G('gBlank').checked,
+          use: { ev: G('gEv').checked, hw: G('gHw').checked, sv: G('gSv').checked, safe: G('gSafe').checked }, carry: gFacts.carry.filter((c, i) => gCarrySel.on[i]).map((c) => c.line) });
+        if (!m.isConnected) return;   // 기다리는 동안 창을 닫았으면 그만
+        qs = [{ q: '', t: 'ox', o: ['', '', '', ''], a: 0 }]; drawQuiz();   // 옛 글로 만든 퀴즈는 비운다 → 아래 input 이 새 글로 다시 만든다
+        ta.value = text; ta.dispatchEvent(new Event('input')); fillTitle();   // 제목·검사 날짜는 바로(퀴즈는 1.2초 뒤)
+        stEl.textContent = '✅ 초안을 아래 칸에 넣었어요. 읽어 보고 고쳐 주세요. 퀴즈도 곧 만들어요.';
+        G('genBox').open = false; ta.focus(); ta.scrollTop = 0;
+      } catch (e) {
+        stEl.innerHTML = e.message === 'NOKEY' ? '⚠️ 설정 메뉴에서 <b>Gemini API 키</b>를 넣으면 쓸 수 있어요.' : '⚠️ ' + esc(e.message || '만들지 못했어요') + ' — 잠시 뒤 다시 눌러 주세요.';
+      } finally { gBusy = false; btn.disabled = false; }
+    };
     const draw = () => {
       m.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === st.kind));
       m.querySelectorAll('#proof button').forEach((x) => x.classList.toggle('on', x.dataset.p === st.proof));
@@ -808,6 +869,7 @@
       m.querySelector('#itemsBox').classList.toggle('hidden', st.kind !== 'notice');
       m.querySelector('#bmBox').classList.toggle('hidden', memo);
       m.querySelector('#memoBox').classList.toggle('hidden', !memo);
+      m.querySelector('#genBox').classList.toggle('hidden', !memo);
       m.querySelector('#quizBox').classList.toggle('hidden', !memo);
       m.querySelector('#leadBox').classList.toggle('hidden', !hw || !!st.daily); leadView();   // 👑 모둠장 제출은 '한 번 체크' 보드에서만(매일 보드 아님)
       m.querySelector('#schBox').classList.toggle('hidden', !!st.daily);   // 매일 보드는 예약 게시 없음
