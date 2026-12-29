@@ -915,9 +915,29 @@
         }
       }
     },
+    "reply": {
+      ".read": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      ".write": "auth != null && root.child('secret/pin').exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/pin').val()",
+      "$bid": {
+        "$sid": {
+          ".read": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val()",
+          ".write": "auth != null && root.child('bind/' + auth.uid + '/s').val() === $sid && root.child('bind/' + auth.uid + '/p').val() === root.child('pins/' + $sid).val() && root.child('roster/' + $sid).exists() && root.child('boards/' + $bid + '/slot').val() === true && root.child('boards/' + $bid + '/optT').val() !== true && root.child('boards/' + $bid + '/closed').val() !== true && root.child('boards/' + $bid + '/archived').val() !== true",
+          ".validate": "newData.hasChildren(['a', 'at'])",
+          "a": {
+            ".validate": "newData.isString() && root.child('boards/' + $bid + '/opts/' + newData.val()).exists()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261225a'",
+        ".read": "$v === 'r20261229a'",
         ".write": false
       }
     }

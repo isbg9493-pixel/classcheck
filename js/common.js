@@ -426,6 +426,7 @@
   // bs 는 이미 정렬된 보드 목록 → 묶음 순서 = 그 묶음의 첫 보드 순서 (선생님이 ◀ ▶로 정한 순서가 그대로 이어진다)
   function boardCat(b, types) {
     if (b.kind === 'memo') return { key: 'memo', icon: '📢', name: '알림장' };
+    if (b.slot) return { key: 'slot', icon: '📬', name: '회신서' };   // 📬 회신서 수납함(t-slot.js)에서 만든 보드끼리
     const t = b.type && (types || {})[b.type];
     if (t && t.name) return { key: 't:' + b.type, icon: t.icon || b.emoji || '📘', name: t.name };
     if (b.type) return { key: 't:' + b.type, icon: b.emoji || '📘', name: b.title };   // 종류 이름을 못 읽으면 첫 보드 이름으로

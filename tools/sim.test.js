@@ -93,6 +93,10 @@ function makeDB() {
       if (dh && dh.on === true) { const ms = (Date.now() + 32400000) % 86400000; if (!(ms >= dh.open * 3600000 && ms < dh.close * 3600000)) return false; }
       return me(k[3]) && open(k[1], k[3]) && getAt('boards/' + k[1] + '/daily') === true && (!v || Object.keys(v).every((x) => ['d', 'at', 'by', 't'].indexOf(x) >= 0));
     }
+    if (k[0] === 'reply' && k.length === 3) {   // 📬 회신 내용: 자기 것만, 회신서 보드 + 선생님만 고르기가 아닐 때 + 있는 보기만
+      const b = getAt('boards/' + k[1]) || {};
+      return me(k[2]) && !!getAt('roster/' + k[2]) && b.slot === true && b.optT !== true && b.closed !== true && b.archived !== true && (v == null || (Object.keys(v).sort().join() === 'a,at' && !!(b.opts || {})[v.a] && typeof v.at === 'number'));
+    }
     if (k[0] === 'quizTry' && k.length === 3) {
       if (!me(k[2]) || !open(k[1], k[2]) || getAt('boards/' + k[1] + '/kind') !== 'memo' || !v) return false;
       if (getAt('boards/' + k[1] + '/pubAt') > Date.now()) return false;
@@ -247,11 +251,12 @@ function makeDB() {
   }
   function canRead(uid, p) {
     const k = parts(p), T = db.isTeacher(uid);
-    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261225a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
+    if (k[0] === '_rv') return k[1] === (db.rv || 'r20261229a');   // 🛡️ 규칙 버전: 게시된 판(db.rv)과 같을 때만 읽힘
     if (['meta', 'types', 'roster', 'pinset', 'boards', 'months', 'pub'].indexOf(k[0]) >= 0) return true;
     if (k[0] === 'bank' && ['apps', 'shop', 'sold', 'goal', 'season', 'games', 'cafe', 'cafepass'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'bank' && ['ledger', 'daily', 'orders'].indexOf(k[1]) >= 0 && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'bind' && k[1] === uid) return true;
+    if (k[0] === 'reply' && k[2]) { const b = getAt('bind/' + uid) || {}; if (b.s === k[2] && b.p === getAt('pins/' + k[2])) return true; }
     if (k[0] === 'portal' && ['tt', 'meal', 'events', 'jobs', 'votes', 'cfg', 'notice', 'match', 'ncmt'].indexOf(k[1]) >= 0) return true;
     if (k[0] === 'pfile' && k.length >= 2) return true;
     if (k[0] === 'galpos' || k[0] === 'galhide') return true;
@@ -348,7 +353,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/roulette.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-slot.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/roulette.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -1401,7 +1406,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     H.querySelector('.h-att').click(); await tick(60);
     ok(tw.T.page === 'att', '출석 칸 → 출석부');
     // 🧭 메뉴(2026-12-12): 위 = 홈 + 묶음 5개. 묶음을 누르면 둘째 줄에 하위 메뉴가 뜨고 첫 메뉴가 바로 열린다
-    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 4 && D2.querySelector('#subnav [data-sk="work"]'), '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일]에 불 + 하위 메뉴(체크보드·모둠 점수·출석부·내 업무)');
+    ok(D2.querySelectorAll('#gnav [data-g]').length === 6 && D2.querySelector('#gnav [data-g="daily"].on') && !D2.getElementById('subnav').classList.contains('hidden') && D2.querySelector('#subnav [data-sk="att"].on') && D2.querySelectorAll('#subnav [data-sk]').length === 5 && D2.querySelector('#subnav [data-sk="work"]'), '위 메뉴: 홈 + 5묶음 · 출석부에서는 [매일]에 불 + 하위 메뉴(체크보드·모둠 점수·출석부·내 업무)');
     D2.querySelector('#subnav [data-sk="score"]').click(); await tick(60);
     ok(tw.T.page === 'score' && D2.querySelector('#subnav [data-sk="score"].on'), '하위 메뉴에서 옆 메뉴로');
     tw.T.go('home'); await tick(60);
@@ -3406,6 +3411,98 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(nk === 'NOKEY', 'Gemini 키가 없으면 부르지 않음');
     if (process.env.DUMP) { tw.T.memoPost(); await tick(80); fs.writeFileSync(path.join(process.env.DUMP, 'tp-gen.html'), '<!doctype html>' + tw.document.documentElement.outerHTML); click(tw, '.modal [data-close]'); await tick(40); }
     await tw.T.FB.update('', { 'boards/genOld': null, 'boards/genHw': null, 'boards/genShut': null, 'boards/genToday': null, 'portal/events/genEv': null, ['portal/tt/day/' + f0.next]: null }); await tick(80);
+  }
+
+  // ㊽ 📬 회신서 수납함: 걷기 시작 → 칠판에서 아이가 누름(하나면 바로·여럿이면 창) → 빈칸·장수 맞추기·내용 나누기 → 수정/끝/지우기
+  console.log('㊽ 회신서 수납함');
+  {
+    tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+    const d = tw.document, pg = (q) => d.querySelector('#p-slot ' + q), md = (q) => d.querySelector('.modal ' + q), T = tw.T;
+    await T.FB.set('att/' + YMD(0), null); await tick(60);
+    const it = T.menuGroups().find((g) => g.g === 'daily').items.find((x) => x.k === 'slot');
+    ok(it && it.p === 'slot', "메뉴: '매일' 묶음에 📬 회신서 수납함");
+    T.go('slot'); await tick(80);
+    ok(/지금 걷는 회신서가 없어요/.test(pg('').textContent || d.getElementById('p-slot').textContent), '처음엔 빈 안내');
+    pg('#slNew').click(); await tick(60);
+    md('#slT').value = '체험학습 동의서'; md('#slD').value = YMD(0); md('[data-p="1"]').click();
+    ok(md('#slO').querySelectorAll('input').length === 2 && !md('#slS').checked, '참가/불참 보기 채우기 · 모둠 점수는 기본으로 꺼짐');
+    md('#slOk').click(); await tick(150);
+    const A = Object.keys(db.data.boards).find((k) => db.data.boards[k].title === '체험학습 동의서'), ba = () => db.data.boards[A];
+    ok(ba().slot === true && ba().kind === 'hw' && ba().opts.o1 === '참가' && ba().noScore === true && ba().closeAt == null, '저장: 보통 보드 + slot·보기, 마감 시각 없음(늦어도 받음)');
+    const st = T.students(), s1 = st[0].sid, s2 = st[1].sid, s3 = st[2].sid;
+    ok(d.querySelectorAll('#p-slot .sl-cell').length === st.length && d.querySelectorAll('#p-slot .sl-left [data-put]').length === st.length && T.slot.dueCount() === 1, '학생 수만큼 칸 · 안 낸 이름 모두 · 오늘 기한이면 메뉴 숫자 1');
+    // 칠판
+    pg('#slKi').click(); await tick(120);
+    const K = (q) => d.querySelector('#kiosk ' + q);
+    ok(K('[data-kb="__slot"]').classList.contains('on') && !K('[data-kb="' + A + '"]') && d.querySelectorAll('#kiosk .k-tile.slot').length === st.length, '칠판: 회신서는 보드 탭이 아니라 📬 수납함 탭 하나');
+    K('[data-ks="' + s1 + '"]').click(); await tick(60);
+    ok(md('[data-in="' + A + '"][data-a="o1"]') && md('[data-a="o2"]'), '칠판: 나눌 내용이 있으면 참가/불참 고르는 창');
+    md('[data-a="o1"]').click(); await tick(150);
+    ok(db.data.checks[A][s1].d === true && db.data.checks[A][s1].by === 's' && db.data.reply[A][s1].a === 'o1' && !d.querySelector('.modal'), '고르면 냈음 + 내용 저장, 다 냈으면 창 닫힘');
+    K('[data-ks="' + s1 + '"]').click(); await tick(60);
+    ok(/냈어요/.test(d.querySelector('.modal').textContent) && !/참가/.test(d.querySelector('.modal').textContent.replace('체험학습 동의서', '')), '칠판에서 다시 열어도 고른 내용은 안 보임(친구가 볼까 봐)');
+    md('[data-close]').click(); await tick(40);
+    // 선생님만 고르는 회신서 하나 더 (직접 넣기)
+    await T.FB.set('boards/slB', { slot: true, kind: 'hw', emoji: '📬', done: '📨', sound: 'paper', daily: false, proof: 'none', type: '', title: '지원 신청서', date: YMD(1), month: YMD(1).slice(0, 7), opts: { o1: '신청', o2: '미신청' }, optT: true, noScore: true, created: Date.now(), order: -999 });
+    await T.FB.set('skip/slB/' + s3, true); await tick(120);
+    K('[data-ks="' + s2 + '"]').click(); await tick(60);
+    ok(d.querySelectorAll('.modal .sl-item').length === 2 && !md('[data-in="slB"][data-a]') && md('[data-in="slB"]'), "'선생님만 고르기' 회신서는 아이에게 '냈어요'만");
+    md('[data-in="slB"]').click(); await tick(120); md('[data-close]').click(); await tick(60);
+    ok(db.data.checks.slB[s2].d === true && !(db.data.reply.slB || {})[s2] && K('[data-ks="' + s2 + '"]').classList.contains('part') && K('[data-ks="' + s3 + '"]').querySelectorAll('.sl-env').length === 1, '하나만 내면 일부만 꽂힘 · 해당 없는 학생 칸에는 봉투 자리가 없음');
+    if (process.env.DUMP) { for (let i = 3; i < Math.min(12, st.length); i++) await T.FB.set('checks/' + A + '/' + st[i].sid, { d: true, at: 5, by: 's' }); await tick(80); fs.writeFileSync(path.join(process.env.DUMP, 'tp-slot-kiosk.html'), '<!doctype html>' + d.documentElement.outerHTML); }
+    T.kioskOn = false; tw.store.del('kiosk'); tw.store.del('ksel'); d.body.classList.remove('kiosk-on'); d.getElementById('kiosk').remove();
+    // 학생 기기 + 규칙
+    const UID = Object.keys(db.data.bind).find((u) => db.data.bind[u] && db.data.pins[db.data.bind[u].s] === db.data.bind[u].p && db.data.roster[db.data.bind[u].s].active !== false), me = db.data.bind[UID].s, other = st.find((x) => x.sid !== me).sid;
+    await T.FB.update('', { ['checks/' + A + '/' + me]: null, ['reply/' + A + '/' + me]: null }); await tick(60);
+    const sp = page('index.html', ['js/config.js', 'js/common.js', 'js/bank.js', 'js/portal.js', 'js/s-portal.js', 'js/student.js'], db.client(UID)); await tick(300);
+    const sd = sp.document, home = sd.querySelector('[data-go="' + A + '"]');
+    ok(home && /회신서 가져와서 내기/.test(home.textContent), '학생 오늘 할 일: 낼 때까지 회신서 가져오기');
+    home.click(); await tick(100);
+    ok(sd.querySelectorAll('[data-sa]').length === 2, '학생 기기: 회신 내용 고르기');
+    const off = tw.offDay(YMD(0), db.data.meta);
+    sd.querySelector('[data-sa="o2"]').click(); await tick(200);
+    ok(!off && db.data.reply[A][me].a === 'o2' && db.data.checks[A][me].d === true && /회신서를 냈어요/.test(sd.getElementById('view').textContent), '학생이 고르면 냈음 + 내용');
+    const no = async (f) => { let r = false; await f().catch(() => { r = true; }); return r; }, c = db.client(UID);
+    ok(await no(() => c.get('reply/' + A + '/' + other)) && await no(() => c.get('reply/' + A)) && await no(() => c.set('reply/' + A + '/' + other, { a: 'o1', at: 1 })) && await no(() => c.set('reply/' + A + '/' + me, { a: 'o9', at: 1 })) && await no(() => c.set('reply/slB/' + me, { a: 'o1', at: 1 })), '규칙: 남의 내용 못 읽고 못 씀 · 없는 보기·선생님만 고르는 것 거절');
+    sd.getElementById('bc').click(); await tick(200);
+    ok(db.data.checks[A][me].d === false && !(db.data.reply[A] || {})[me], '학생이 취소하면 고른 내용도 지움');
+    // 교사: 빈칸 누르기 · 장수 맞추기 · 나누기
+    T.go('slot'); await tick(80);
+    const card = () => d.querySelector('#p-slot .sl-card[data-bid="' + A + '"]');
+    card().querySelector('[data-put="' + s3 + '"]').click(); await tick(150);
+    ok(db.data.checks[A][s3].by === 't' && !card().querySelector('[data-put="' + s3 + '"]') && /아직 안 나눔/.test(card().querySelector('.sl-sum').textContent), '빈칸 이름을 누르면 냈음 · 내용은 아직 안 나눔으로 셈');
+    const n0 = T.slot.got(Object.assign({ bid: A }, ba())).length;
+    card().querySelector('[data-act="cnt"]').click(); await tick(150);
+    ok(ba().cnt.n === n0 && /장과 맞아요/.test(card().querySelector('.sl-count').textContent), '장수 맞아요 → 확인 끝');
+    await tick(5); card().querySelector('[data-put="' + s2 + '"]').click(); await tick(150);
+    ok(/종이를 세어/.test(card().querySelector('.sl-count').textContent), '그 뒤에 한 장 더 들어오면 다시 세라고 함');
+    card().querySelector('[data-act="sort"]').click(); await tick(60);
+    d.querySelector('.modal [data-s="' + s2 + '"][data-a="o2"]').click(); d.querySelector('.modal [data-s="' + s3 + '"][data-a="o1"]').click(); await tick(120);
+    ok(db.data.reply[A][s2].a === 'o2' && db.data.reply[A][s3].a === 'o1', '종이 넘기며 나누기: 내용 한 번에');
+    d.querySelector('.modal [data-s="' + s3 + '"][data-a="o1"]').click(); await tick(120);
+    ok(db.data.checks[A][s3].d === false && !db.data.reply[A][s3], '같은 것을 다시 누르면 안 낸 것으로');
+    md('[data-close]').click(); await tick(80);
+    ok(/참가 1/.test(card().querySelector('.sl-sum').textContent) && /불참 1/.test(card().querySelector('.sl-sum').textContent), '집계: 참가·불참 수');
+    if (process.env.DUMP) fs.writeFileSync(path.join(process.env.DUMP, 'tp-slot.html'), '<!doctype html>' + d.documentElement.outerHTML);
+    // 알림장 초안 재료
+    const fx = T.ai.memoFacts(YMD(0)).open.join('|');
+    ok(/회신서 "체험학습 동의서" — 기한이 지남/.test(fx) && /회신서 "지원 신청서"/.test(fx), '알림장 초안에 덜 걷힌 회신서가 들어감(기한이 지나도)');
+    // 고치기: 체크보드의 수정 단추도 같은 창, 장수·체크·내용 유지, 뺀 보기만 지움
+    T.go('boards'); T.openBoard(A); await tick(80); d.querySelector('#p-boards #edit').click(); await tick(60);
+    ok(md('#slT') && md('#slT').value === '체험학습 동의서', '체크보드에서 ✏️ 수정을 눌러도 회신서 창(회신 내용이 사라지지 않게)');
+    md('[data-x="1"]').click(); md('#slAdd').click(); { const i = d.querySelectorAll('.modal #slO input')[1]; i.value = '미정'; i.oninput(); } md('#slOk').click(); await tick(150);
+    ok(ba().opts.o1 === '참가' && Object.values(ba().opts).includes('미정') && !Object.values(ba().opts).includes('불참') && ba().cnt && db.data.checks[A][s2].d === true && db.data.reply[A][s1].a === 'o1', '고친 뒤에도 체크·장수·남은 내용 그대로');
+    // 규칙이 옛것일 때
+    T.replyDenied = true; T.go('slot'); await tick(60);
+    ok(/보안 규칙을 새로 게시/.test(d.getElementById('p-slot').textContent), '규칙을 게시하기 전: 걷기는 되고 내용 나누기만 안내'); T.replyDenied = false;
+    // 끝·지우기
+    T.go('slot'); await tick(60); card().querySelector('[data-act="end"]').click(); await tick(60);
+    { const y = [...d.querySelectorAll('.modal button')].find((x) => /걷기 끝/.test(x.textContent)); y.click(); } await tick(150);
+    ok(ba().archived === true && !card() && T.slot.slips().length === 1 && db.data.reply[A][s1], '걷기 끝: 화면에서 빠지고 기록은 남음');
+    pg('#slEnd').click(); await tick(60); card().querySelector('[data-act="del"]').click(); await tick(60);
+    { const y = [...d.querySelectorAll('.modal button')].find((x) => x.textContent === '지우기'); y.click(); } await tick(200);
+    ok(!db.data.boards[A] && !(db.data.checks || {})[A] && !(db.data.reply || {})[A], '지우면 낸 기록·내용도 함께');
+    await T.FB.update('', { 'boards/slB': null, 'checks/slB': null, 'skip/slB': null }); await tick(60);
   }
 
   console.log(errors.length ? '\n화면 오류 ' + errors.length + '개:\n  ' + errors.join('\n  ') : '\n화면 오류 0개');

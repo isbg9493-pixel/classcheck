@@ -487,3 +487,8 @@ button.todo:active{transform:translateY(2px);box-shadow:none}
 .cf-pick .bg-game .bg-ico{font-size:34px;line-height:48px}
 .cf-pick .bg-mate:disabled{opacity:.4}
 .cf-go{font-weight:800;color:#1d4ed8;text-decoration:underline}
+
+/* 📬 회신서: 종이를 내고 회신 내용 고르기 (2026-12-30) */
+.sl-ask{font-size:17px;text-align:center;word-break:keep-all}
+.sl-pick{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:14px 0}
+.sl-pick .btn{flex:1 1 140px;min-height:72px;font-size:21px;background:#fff;border:2px solid var(--line)}

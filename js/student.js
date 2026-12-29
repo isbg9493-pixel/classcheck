@@ -384,7 +384,7 @@
     const picker = ml.length > 1 ? '<label class="memo-pick"><span>📅 지난 알림장</span><select id="memoSel">' +
       ml.map((x, i) => '<option value="' + x.bid + '"' + (x.bid === b.bid ? ' selected' : '') + '>' + esc(x.title) + (i === 0 ? ' (최신)' : '') + (isDone(x) ? ' ✓' : '') + '</option>').join('') + '</select></label>' : '';
     const head = picker + '<div class="b-head"><span class="b-emoji' + P + '">' + esc(iconOf(b, done)) + '</span><div><h2>' + esc(b.title) + '</h2>' +
-      '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '')) +
+      '<p class="muted small">' + (b.daily ? '📅 오늘 ' + esc(S.today.slice(5).replace('-', '월 ')) + '일' : esc(b.date || '') + (b.slot ? '까지' : '')) +
       (useProof ? ' · 증빙 ' + (b.proof === 'req' ? '<b>필수</b>' : '선택') : '') + (b.closed ? ' · <b class="closed">마감</b>' : '') + '</p></div></div>' +
       (!b.closed && b.closeAt && !b.daily ? '<p class="b-due">⏰ <b>' + esc(dueLabel(b.closeAt)) + '</b>까지 내요</p>' : '') +
       (off && !b.closed && !memoOk ? '<p class="b-memo">🌙 오늘은 <b>' + esc(off) + '</b>' + iraOf(off) + ' 쉬는 날이에요. 체크는 학교 오는 날에 해요!</p>' : '') +
@@ -413,6 +413,9 @@
           }).join('') +
           '<button class="btn primary big qz-go" id="qzGo"' + (lock || S.qBusy ? ' disabled' : '') + '>' + (S.qBusy ? '확인하는 중…' : tr.n ? '고쳐서 다시 내기' : '다 골랐어요') + '</button></div>';
       }
+    } else if (b.slot && !done && b.opts && !b.optT) {
+      // 📬 회신서 + 회신 내용: 종이를 내고 내용을 고르면 '냈어요'까지 한 번에 (내용은 선생님과 나만 읽는 reply/ 에)
+      body = '<p class="sl-ask">종이를 선생님 바구니에 넣고, 회신서에 표시한 것을 골라요.</p><div class="sl-pick">' + Object.keys(b.opts).sort().map((k) => '<button class="btn big" data-sa="' + k + '"' + (lock ? ' disabled' : '') + '>' + esc(b.opts[k]) + '</button>').join('') + '</div><p class="muted small center">고른 것은 선생님만 볼 수 있어요.</p>';
     } else if (b.kind === 'notice') {
       const items = Object.keys(b.items || {});
       const i = c.i || {};
@@ -428,8 +431,8 @@
           : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>다 했어요!</b><small>눌러서 체크하고 선생님께 확인받아요</small>') + '</button>';
     } else {
       body = '<button class="big-check' + (done ? ' on' : '') + '" id="bc"' + (lock ? ' disabled' : '') + '>' +
-        (done ? '<span class="big-ico' + P + '">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
-          : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>' + (b.proof === 'req' ? '증빙 내고 체크하기' : '다 했어요!') + '</b><small>' + (b.proof === 'req' ? '사진이나 링크를 올려요' : '눌러서 체크해요') + '</small>') + '</button>';
+        (done ? '<span class="big-ico' + P + '">' + esc(b.done || '✅') + '</span><b>' + (b.daily ? '오늘 했어요!' : b.slot ? '회신서를 냈어요!' : '참 잘했어요!') + '</b><small>다시 누르면 취소돼요</small>'
+          : '<span class="big-ico dim">' + esc(b.emoji || '📘') + '</span><b>' + (b.slot ? '냈어요' : b.proof === 'req' ? '증빙 내고 체크하기' : '다 했어요!') + '</b><small>' + (b.slot ? '종이를 선생님 바구니에 넣고 눌러요' : b.proof === 'req' ? '사진이나 링크를 올려요' : '눌러서 체크해요') + '</small>') + '</button>';
     }
     let proofHtml = '';
     if (useProof) {
@@ -449,6 +452,11 @@
       : (c.by === 't' ? '<p class="b-foot">선생님이 체크해 주셨어요.</p>' : '');
     $('view').innerHTML = '<div class="card b-card' + (S.anim ? ' fadein' : '') + '">' + head + body + proofHtml + foot + '</div>';
 
+    $('view').querySelectorAll('[data-sa]').forEach((x) => { x.onclick = () => {
+      // 규칙이 옛것이라 내용 저장이 막혀도 '냈어요'는 그대로 된다(내용은 선생님이 나눔)
+      FB.set('reply/' + b.bid + '/' + S.sid, { a: x.dataset.sa, at: FB.now() }).catch(() => {});
+      SFX.play(b.sound || 'paper'); FX.confetti(70); write(b, { d: true, at: FB.now(), by: 's' });
+    }; });
     if (pf && pf.img) loadImg(b.bid);
     if ($('pfBtn')) $('pfBtn').onclick = () => proofModal(b, false);
     if ($('galBtn')) $('galBtn').onclick = () => openGallery(b);
@@ -482,6 +490,7 @@
         if (!mine && b.proof === 'req' && !pf) return proofModal(b, true);   // 증빙 필수: 먼저 증빙
         if (!mine) { SFX.play(b.sound || 'ding'); if (!dual || c.t === true) FX.confetti(70); } else SFX.undo();
         const v = { d: !mine, at: FB.now(), by: 's' };
+        if (b.slot && mine) FB.set('reply/' + b.bid + '/' + S.sid, null).catch(() => {});   // 📬 낸 것을 취소하면 고른 내용도 지움
         if (c.t === true) v.t = true;   // 선생님 확인은 그대로 둔다 (규칙도 학생이 t 를 바꾸지 못하게 막음)
         write(b, v);
       };

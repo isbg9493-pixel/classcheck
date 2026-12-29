@@ -150,13 +150,16 @@ ${text}`;
     const until = PORTAL.addDays(date, 14);
     const events = PORTAL.eventList(P.events, PORTAL.addDays(date, 1)).filter((e) => e.date <= until && String(e.title || '').trim()).slice(0, 8).map((e) => mdw(e.date) + ' ' + String(e.title).trim());
     const now = Date.now();
-    const open = Object.keys(src.boards || {}).map((k) => src.boards[k]).filter((b) => b && b.kind !== 'memo' && !b.daily && !b.archived && !isShut(b, now) && !(b.pubAt && b.pubAt > now) && String(b.title || '').trim() && dueDay(b) > date)   // 오늘까지인 것은 내일 알림장에 쓸 일이 없다
+    const open = Object.keys(src.boards || {}).map((k) => src.boards[k]).filter((b) => b && b.kind !== 'memo' && !b.daily && !b.archived && !isShut(b, now) && !(b.pubAt && b.pubAt > now) && String(b.title || '').trim() && (b.slot ? slipLeft(b, k0(src, b)) : dueDay(b) > date))   // 오늘까지인 것은 내일 알림장에 쓸 일이 없다
       .sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 8)
-      .map((b) => (b.kind === 'notice' ? '통신문' : '과제') + ' "' + String(b.title).trim() + '"' + (b.closeAt ? ' — ' + mdw(ymdOf(b.closeAt)) + ' ' + pad2(new Date(b.closeAt).getHours()) + ':' + pad2(new Date(b.closeAt).getMinutes()) + '까지' : b.date ? ' — ' + mdw(b.date) + ' 검사' : ''));
+      .map((b) => b.slot ? '회신서 "' + String(b.title).trim() + '"' + (b.date > date ? ' — ' + mdw(b.date) + '까지' : ' — 기한이 지남. 아직 안 낸 사람은 내기') : (b.kind === 'notice' ? '통신문' : '과제') + ' "' + String(b.title).trim() + '"' + (b.closeAt ? ' — ' + mdw(ymdOf(b.closeAt)) + ' ' + pad2(new Date(b.closeAt).getHours()) + ':' + pad2(new Date(b.closeAt).getMinutes()) + '까지' : b.date ? ' — ' + mdw(b.date) + ' 검사' : ''));
     const past = memoPast(src.boards, date);
     return { date, today: PORTAL.dayLabel(date), next, gap, word, nextLabel: word + '(' + md(next) + ' ' + wd + ')', tt: PORTAL.ttOf(P.tt, next).map((x) => x || '(빈 교시)').join(', '),
       cal, events, open, past, carry: past.length ? memoParts(past[0].memo).carry : [] };
   }
+  // 📬 회신서는 기한이 지나도 덜 걷혔으면 계속 알린다
+  const k0 = (src, b) => Object.keys(src.boards).find((k) => src.boards[k] === b);
+  const slipLeft = (b, bid) => T.students().some((s) => !isSkip(T.d.skip, bid, s.sid) && (((T.d.checks || {})[bid] || {})[s.sid] || {}).d !== true);
   const dueDay = (b) => (b.closeAt ? ymdOf(b.closeAt) : /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '9999');   // 마감 시각이 있으면 그 날, 없으면 검사 날짜
   function ymdOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 

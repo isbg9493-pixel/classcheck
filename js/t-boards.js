@@ -275,12 +275,13 @@
       $('close').onclick = () => isShut(b)
         ? T.upd('', { ['boards/' + b.bid + '/closed']: false, ['boards/' + b.bid + '/closeAt']: b.closeAt && b.closeAt <= Date.now() ? null : (b.closeAt || null) }, '다시 열었어요. 학생이 체크할 수 있어요.')
         : T.save('boards/' + b.bid + '/closed', true, '마감했어요. 학생은 더 이상 바꿀 수 없어요.');
-      $('edit').onclick = () => editor(b);
+      $('edit').onclick = () => (b.slot ? T.slot.editor(b) : editor(b));   // 📬 회신서는 자기 창에서(보통 편집 창으로 저장하면 회신 내용 칸이 사라진다)
       $('arch').onclick = () => T.save('boards/' + b.bid + '/archived', !b.archived, b.archived ? '꺼냈어요.' : '보관했어요. 점수 계산에는 그대로 들어가요.');
       $('del').onclick = async () => {
         if (!(await ask('"' + b.title + '" 보드와 체크·증빙 기록을 모두 지울까요?\n모둠 점수에서도 빠져요. 되돌릴 수 없어요.\n(점수에 남기려면 "보관"을 쓰세요)', '지우기', true))) return;
         await T.upd('', { ['boards/' + b.bid]: null, ['checks/' + b.bid]: null, ['days/' + b.bid]: null, ['proofs/' + b.bid]: null, ['proofImg/' + b.bid]: null, ['quizKey/' + b.bid]: null, ['quizTry/' + b.bid]: null, ['quizOk/' + b.bid]: null, ['skip/' + b.bid]: null }, '지웠어요.');
         // 🖼️ 전시판 기록은 따로 (규칙이 옛것이면 조용히 넘어감 — 보드 지우기는 막지 않게)
+        if (b.slot) T.FB.set('reply/' + b.bid, null).catch(() => {});
         T.FB.update('', { ['proofThumb/' + b.bid]: null, ['galpos/' + b.bid]: null, ['galhide/' + b.bid]: null, ['gheart/' + b.bid]: null, ['gcmt/' + b.bid]: null }).catch(() => {});
       };
       el.querySelectorAll('.pf-badge').forEach((x) => { x.onclick = (e) => { e.stopPropagation(); proofView(b, x.dataset.pf); }; });
@@ -528,6 +529,7 @@
    * 🙅 해당 없는 학생 고르기 (보드 머리 단추) — skip/{bid}/{sid} = true
    * 해당 없는 학생은 이 보드를 안 해도 되고, 채울 칸·모둠 점수·학생 화면 탭에서 빠진다. 다른 학생은 이 목록을 못 본다(교사·본인만)
    */
+  T.skipPicker = (b) => skipPicker(b); T.setChk = (b, sid, v) => setChk(b, sid, v);   // 📬 회신서 수납함(t-slot.js)도 같이 쓴다
   function skipPicker(b) {
     const sel0 = Object.assign({}, (T.d.skip || {})[b.bid] || {});
     const m = T.modal('<h3>🙅 해당 없는 학생 <small class="muted">' + esc(b.emoji || '') + ' ' + esc(b.title) + '</small></h3>' +
@@ -1097,7 +1099,7 @@
    * ===================================================================================== */
   let ksel = store.get('ksel', null), kEl = null, kRaf = 0;
   const kDone = {};   // 보드별로 '모두 했어요' 축하를 한 번만
-  const kBoards = () => list().filter((b) => !b.archived && !isShut(b) && b.kind !== 'memo' && !waiting(b));
+  const kBoards = () => list().filter((b) => !b.archived && !isShut(b) && b.kind !== 'memo' && !b.slot && !waiting(b));   // 📬 회신서는 보드마다가 아니라 '수납함' 탭 하나로
   /** 교사 비밀번호 확인 창 (가려서 입력). 맞으면 true */
   function askPw(msg) {
     return new Promise((res) => {
@@ -1116,6 +1118,7 @@
     });
   }
   function kioskEnter(bid) {
+    if (bid && ((T.d.boards || {})[bid] || {}).slot) bid = T.slot.KEY;
     if (bid) { ksel = bid; store.set('ksel', ksel); }
     if (!kEl || !kEl.isConnected) { kEl = document.createElement('div'); kEl.id = 'kiosk'; kEl.className = 'kiosk'; document.body.appendChild(kEl); }
     T.kioskOn = true; store.set('kiosk', 1); document.body.classList.add('kiosk-on');
@@ -1134,13 +1137,24 @@
     if (!T.kioskOn || !kEl) return;
     day = todayStr();   // 칠판 모드에서는 매일 보드가 늘 오늘
     const bs = kBoards(), st = T.students();
-    if (!bs.some((b) => b.bid === ksel)) ksel = bs.length ? (bs.find((b) => needOf(b, st).some((s) => !doneOf(b, s.sid))) || bs[0]).bid : null;
+    const SL = T.slot && T.slot.slips().length ? T.slot : null, slotOn = !!SL && (ksel === SL.KEY || !bs.length);   // 📬 회신서 수납함 탭
+    if (slotOn) ksel = SL.KEY;
+    else if (!bs.some((b) => b.bid === ksel)) ksel = bs.length ? (bs.find((b) => needOf(b, st).some((s) => !doneOf(b, s.sid))) || bs[0]).bid : null;
     const top = '<header class="k-top"><b class="jua">' + esc((T.d.meta || {}).name || '우리반 체크보드') + '</b><span>' + esc(PORTAL.dayLabel(day)) + '</span><span class="grow"></span><button class="btn sm ghost" id="kOut">🔒 나가기</button></header>';
     if (!ksel) { kEl.innerHTML = top + '<div class="k-empty"><b>📋</b><p>오늘 체크할 보드가 없어요.</p></div>'; $('kOut').onclick = kioskExit; return; }
+    const slotTab = SL ? SL.kioskTab(slotOn) : '';
+    const pickTab = () => kEl.querySelectorAll('[data-kb]').forEach((x) => (x.onclick = () => { ksel = x.dataset.kb; store.set('ksel', ksel); kioskDraw(); }));
+    if (slotOn) {
+      kEl.innerHTML = top + '<nav class="k-tabs">' + slotTab + bs.map((x) => '<button data-kb="' + x.bid + '">' + esc(x.emoji || '📘') + ' ' + esc(x.title) + '</button>').join('') + '</nav>' + SL.kioskBody();
+      kioskFit(); $('kOut').onclick = kioskExit; pickTab();
+      kEl.querySelectorAll('.k-tile').forEach((x) => (x.onclick = () => SL.kioskTap(x.dataset.ks)));
+      const ai = SL.allIn(); if (ai && kDone.__slot === false) { SFX.fanfare(); FX.confetti(160); } kDone.__slot = ai;
+      return;
+    }
     const b = bs.find((x) => x.bid === ksel), items = boardItems(b), dual = isDual(b);
     const nd = needOf(b, st), done = nd.filter((s) => doneOf(b, s.sid)).length;
     const askL = dual ? nd.filter((s) => { const c = chk(b, s.sid) || {}; return c.d === true && !doneOf(b, s.sid); }) : [];
-    const tabs = '<nav class="k-tabs">' + bs.map((x) => { const n0 = needOf(x, st), d0 = n0.filter((s) => doneOf(x, s.sid)).length;
+    const tabs = '<nav class="k-tabs">' + slotTab + bs.map((x) => { const n0 = needOf(x, st), d0 = n0.filter((s) => doneOf(x, s.sid)).length;
       return '<button class="' + (x.bid === ksel ? 'on' : '') + (n0.length && d0 === n0.length ? ' all' : '') + '" data-kb="' + x.bid + '">' + esc(x.emoji || '📘') + ' ' + esc(x.title) + ' <small>' + d0 + '/' + n0.length + '</small></button>'; }).join('') + '</nav>';
     const tiles = nd.map((s) => {
       const c = chk(b, s.sid) || {}, dn = doneOf(b, s.sid), ab = !dn && absentOn(T.d.att, s.sid, b.daily ? day : b.date);
@@ -1157,7 +1171,7 @@
       '<div class="k-grid" id="kGrid">' + tiles + '</div>';
     kioskFit();
     $('kOut').onclick = kioskExit;
-    kEl.querySelectorAll('[data-kb]').forEach((x) => (x.onclick = () => { ksel = x.dataset.kb; store.set('ksel', ksel); kioskDraw(); }));
+    pickTab();
     if ($('kOk')) $('kOk').onclick = async () => { if (!(await askPw(askL.map((s) => s.name).join(', ') + ' — 확인(통과)할까요?'))) return; askL.forEach((s) => confirmT(b, s.sid, true)); SFX.play(b.sound); };
     kEl.querySelectorAll('.k-tile').forEach((x) => (x.onclick = () => kioskTap(b, x.dataset.ks)));
     // 🎉 모두 했으면 한 번만 축하

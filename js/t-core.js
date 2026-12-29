@@ -175,7 +175,7 @@
   /* 🛡️ 규칙 버전 확인 (2026-12-16): database.rules.json 맨 끝 _rv/{버전} 은 그 판 규칙이 게시돼 있을 때만 읽힌다.
      → 읽히면 최신(false), 거절이면 옛 규칙(true), 인터넷 문제 등은 모름(null). 규칙을 고치면 RULES_VER 와 _rv 를 **같이** 올린다.
      막힌 기능 목록(bankDenied…)은 새 경로를 '통째로 못 읽을 때'만 알 수 있어서, 필드 하나·쓰기 규칙만 바뀐 것은 이것으로 잡는다 */
-  T.RULES_VER = 'r20261225a';
+  T.RULES_VER = 'r20261229a';
   T.rulesOld = null;
   T.rulesCheck = () => T.FB.get('_rv/' + T.RULES_VER).then(() => false, (e) => (/permission|denied/i.test(String((e && (e.code || e.message)) || e)) ? true : null))
     .then((v) => { const ch = T.rulesOld !== v; T.rulesOld = v; if (ch && T.render) T.render(); return v; });
@@ -236,7 +236,7 @@
   function start() {
     T.rulesCheck();   // 🛡️ 게시된 규칙이 이 앱 버전과 같은지
     $('shell').classList.remove('hidden');
-    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks'].forEach((k) => {
+    ['meta', 'types', 'roster', 'students', 'pins', 'pinset', 'boards', 'checks', 'days', 'proofs', 'months', 'pub', 'bonus', 'seats', 'bank', 'quizKey', 'quizTry', 'scoreArc', 'att', 'skip', 'portal', 'mood', 'tasks', 'reply'].forEach((k) => {
       T.FB.on(k, (v) => {
         T.d[k] = v || {};
         if (k === 'bank') {
@@ -300,6 +300,7 @@
         if ((k === 'bank' || k === 'meta') && T.linkSync) T.linkSync();     // 🔗 앱 상한이 바뀌면 상점 값 다시 맞춤   // 📈 주가 바뀌면 물가 한 번 조정
         if ((k === 'bank' || k === 'roster') && T.goalSync) T.goalSync();   // 🎯 반 목표 합계 — 어느 메뉴에 있든 맞춤
         if (k === 'meta') T.applyNav();   // 🔀 설정에서 정한 메뉴 순서
+        if (k === 'reply') T.replyDenied = false;
         if (k === 'portal') { T.portalDenied = false; if (T.mealSync) T.mealSync(); }   // 🍚 급식 자동 채우기(나이스) — 어느 메뉴에 있든 (t-portal.js)
         if (T.leadSync && /^(boards|months|att|roster|skip|checks|meta)$/.test(k)) T.leadSync();   // 👑 모둠장 제출 보드: 그날 모둠장만 남기기 (t-boards.js)
         if (k === 'boards' && T.memoCleanup) T.memoCleanup();   // 📢 지난·예약 알림장 정리 — 체크보드 메뉴를 안 열어도   // 🧮 상점 재고(팔린 수)를 장부에 맞추기 (t-bank.js)
@@ -310,6 +311,8 @@
         if (k === 'att') { T.d.att = {}; T.attDenied = true; T.render(); if (T.arcSync) T.arcSync(); return; }
         // 💭 감정 출석이 막히면 = 규칙이 옛것(mood 경로 없음). 출석부는 그대로, 감정만 안 보임
         if (k === 'mood') { T.d.mood = {}; T.moodDenied = true; T.render(); return; }
+        // 📬 회신 내용이 막히면 = 규칙이 옛것(reply 경로 없음). 냈는지 걷기는 그대로 되고 내용 나누기만 쉼
+        if (k === 'reply') { T.d.reply = {}; T.replyDenied = true; T.render(); return; }
         // 🗂️ 내 업무(교사 할 일·일정)가 막히면 = 규칙이 옛것(tasks 경로 없음). 업무 메뉴만 안내
         if (k === 'tasks') { T.d.tasks = {}; T.workDenied = true; T.render(); return; }
         // 🙅 해당 없는 학생 목록이 막히면 = 규칙이 옛것. 해당 없음 없이 계산(모두 채울 칸에 들어감)

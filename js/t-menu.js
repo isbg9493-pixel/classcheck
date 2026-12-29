@@ -32,7 +32,7 @@
     const waits = [];
     Object.entries((T.d.bank || {}).orders || {}).forEach(([sid, os]) => Object.values(os || {}).forEach((o) => { if (o && o.state === 'wait') waits.push(sid); }));
     const pc = T.portalCount ? T.portalCount() : { praise: 0, box: 0, chat: 0 };
-    const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급', T.arcDenied && '📚 점수 기록'].filter(Boolean);
+    const denied = [T.bankDenied && '💰 MKL', T.attDenied && '📋 출석부', T.moodDenied && '💭 감정 출석', T.workDenied && '🗂️ 내 업무', T.replyDenied && '📬 회신 내용', T.skipDenied && '🙅 해당 없음', T.portalDenied && '🏫 학급', T.arcDenied && '📚 점수 기록'].filter(Boolean);
     return { ask, askBid, waits, praise: pc.praise, box: pc.box, chat: pc.chat || 0, denied };
   };
 
@@ -55,6 +55,7 @@
     return [
       { g: 'daily', i: '✅', n: '매일', items: [
         { k: 'boards', i: '✅', n: '체크보드', p: 'boards', st: '열린 보드 ' + openB + '개' + (td.ask ? ' · 확인 기다림 ' + td.ask : ''), nb: td.ask },
+        { k: 'slot', i: '📬', n: '회신서 수납함', p: 'slot', st: T.slot && T.slot.slips().length ? '걷는 회신서 ' + T.slot.slips().length + '개' : '종이 회신서 걷기', nb: T.slot ? T.slot.dueCount() : 0 },
         { k: 'score', i: '🏆', n: '모둠 점수', p: 'score', st: (T.d.pub || {})[day] ? '오늘 점수 발표함 ✓' : '점수·보너스·발표' },
         { k: 'att', i: '📋', n: '출석부', p: 'att', st: att.length ? '결석 ' + abs + ' · 그 밖 ' + (att.length - abs) : '오늘 모두 출석' },
         { k: 'work', i: '🗂️', n: '내 업무', p: 'work', st: T.workCount ? T.workCount().label : '할 일 · 일정', nb: T.workCount ? T.workCount().due : 0 }] },

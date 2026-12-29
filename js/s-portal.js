@@ -103,7 +103,7 @@
       .map((e) => '<span class="dd"><b>' + PORTAL.dday(e.date, today()) + '</b>' + esc((e.icon || '📌') + ' ' + e.title) + '</span>').join('');
     // 오늘 할 일
     const bs = C.boards(), left = bs.filter((x) => !x.done && !x.b.closed), did = bs.filter((x) => x.done);
-    let todo = left.map((x) => '<button class="todo" data-go="' + x.b.bid + '"><i>' + esc(x.icon) + '</i><span><b>' + esc(x.b.title) + '</b><small>' + (x.b.kind === 'memo' ? '읽고 확인 퀴즈 풀기' : '눌러서 체크하러 가기') + '</small></span><em>›</em></button>').join('');
+    let todo = left.map((x) => '<button class="todo" data-go="' + x.b.bid + '"><i>' + esc(x.icon) + '</i><span><b>' + esc(x.b.title) + '</b><small>' + (x.b.kind === 'memo' ? '읽고 확인 퀴즈 풀기' : x.b.slot ? '회신서 가져와서 내기 · ' + PORTAL.shortDay(x.b.date) + '까지' : '눌러서 체크하러 가기') + '</small></span><em>›</em></button>').join('');
     const job = myJob(), jd = !!P.jobdone[today()];
     if (job) todo += '<div class="todo job' + (jd ? ' done' : '') + '"><i>' + esc(job.icon || '🧹') + '</i><span><b>내 역할: ' + esc(job.name) + '</b><small>' + (off ? '오늘은 쉬는 날이에요' : jd ? '오늘 역할을 했어요!' : '하고 나서 눌러요') + '</small></span>' +
       (off ? '' : '<button class="btn sm ' + (jd ? 'ghost' : 'ok') + '" id="jobDone">' + (jd ? '취소' : '했어요') + '</button>') + '</div>';

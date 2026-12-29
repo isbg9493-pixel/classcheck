@@ -336,6 +336,36 @@ textarea#bmL{min-height:140px}
 .skip-chip.on::before{content:'🙅 '}
 .skip-box summary{cursor:pointer;font-weight:700}
 .skip-from{font-weight:400;color:var(--sub);font-size:13px}
+/* 📬 회신서 수납함(2026-12-30, t-slot.js) — 봉투 색 6가지(회신서마다), 안 낸 것은 점선 자리 */
+.sl-top{margin-bottom:12px}.sl-top h2{margin:0}
+.sl-env{position:relative;display:inline-block;width:var(--ew,34px);height:calc(var(--ew,34px)*.68);border-radius:calc(var(--ew,34px)*.1);background:var(--ec);border:1.5px solid var(--ed);flex:none;overflow:hidden;vertical-align:middle}
+.sl-env::before{content:'';position:absolute;left:50%;top:0;width:72%;aspect-ratio:1;border:1.5px solid var(--ed);background:var(--ec);transform:translate(-50%,-62%) rotate(45deg)}
+.sl-env.off{background:transparent;border:2px dashed var(--ed);opacity:.6}.sl-env.off::before{display:none}
+.ev0{--ec:#ffe3b0;--ed:#b97a10}.ev1{--ec:#cfe3ff;--ed:#3a6fc4}.ev2{--ec:#ffd3de;--ed:#c2466c}.ev3{--ec:#cdeed6;--ed:#2f8a4c}.ev4{--ec:#e2d7fb;--ed:#7350c0}.ev5{--ec:#c9eeee;--ed:#1f8488}
+.sl-legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 12px;font-weight:600}.sl-legend span{display:inline-flex;align-items:center;gap:6px}.sl-legend small{color:var(--sub)}.sl-legend .sl-env{--ew:28px}
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.sl-cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;min-height:112px;padding:10px 6px 8px;background:#fff;border:1.5px solid var(--line);border-radius:14px;color:var(--ink);cursor:pointer}
+.sl-cell .no{position:absolute;left:8px;top:6px;font-size:13px;font-weight:700;color:var(--sub)}
+.sl-cell b{font-size:15px}.sl-cell small{font-size:12px;color:var(--sub)}
+.sl-cell.done{background:var(--ok-soft);border-color:var(--ok)}.sl-cell.absent,.sl-cell.none{opacity:.55}
+.sl-hole{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;flex:1;padding-top:12px}
+.k-tile.slot .sl-hole{flex:none;gap:calc(var(--ku)*.03);padding-top:calc(var(--ku)*.08);--ew:calc(var(--ku)*.27);max-width:calc(var(--ku)*.95)}
+.k-tile.slot .sl-env.off{border-width:max(2px,calc(var(--ku)*.015))}.k-tile.slot.none{opacity:.35}
+.sl-head{display:flex;align-items:center;gap:10px}.sl-head h3{margin:0}.sl-big{font-size:18px;color:var(--sub);white-space:nowrap}.sl-big b{font-size:28px;color:var(--ink)}
+.sl-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.sl-name{min-height:44px;padding:6px 14px;border-radius:99px;background:#fff;border:2px dashed #c9c1b2;color:var(--ink);font-size:16px;font-weight:600}
+.sl-all{color:#1d6b38}
+.sl-sum{margin:8px 0}.sl-sum summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;cursor:pointer}.sl-sum p{margin:6px 0;word-break:keep-all}
+.sl-count{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin:8px 0;border-radius:12px;background:#f6f8ff;border:1.5px solid #d9e0fb}.sl-count.ok{background:var(--ok-soft);border-color:var(--ok)}
+.sl-tools{flex-wrap:wrap;margin-top:8px}.sl-opt{margin-top:8px}.sl-num{margin:4px 0 10px;font-size:16px}
+.sl-sort{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 14px;max-height:62vh;overflow:auto}
+.sl-row{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:12px;border:1.5px solid var(--line);background:#fff}.sl-row.on{background:var(--ok-soft)}
+.sl-row>b{min-width:24px;text-align:right}.sl-row .btn{min-height:44px;padding:6px 12px;white-space:nowrap}.sl-row .btn.on{background:var(--ink);color:#fff}
+.sl-kid{display:flex;flex-direction:column;gap:10px;margin:10px 0}.sl-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;background:#fff}.sl-item.on{background:var(--ok-soft);border-color:var(--ok)}
+.sl-item>b{font-size:18px;word-break:keep-all}.sl-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sl-item .btn:not(.ghost){min-height:54px;font-size:18px}.sl-ok{font-weight:700;color:#1d6b38}
+.kiosk .sl-legend{margin:0;font-size:22px}.kiosk .sl-legend small{font-size:18px}.kiosk .sl-legend .sl-env{--ew:40px}.kiosk .sl-legend+.k-hint{margin:0 0 6px;font-size:20px}
+@media (max-width:560px){.kiosk .sl-legend{font-size:16px}.kiosk .sl-legend small{font-size:14px}.kiosk .sl-legend .sl-env{--ew:28px}.sl-grid{grid-template-columns:repeat(3,1fr);gap:8px}.sl-sort{grid-template-columns:1fr}.sl-row{flex-wrap:wrap}.sl-item .sl-btns{width:100%}.sl-item .sl-btns .btn:not(.ghost){flex:1}}
+
 /* ✨ 알림장 초안 만들기(2026-12-29) — 알림장 편집 창, 내용 칸 바로 위. 연한 바탕 상자(넓은 면에 진한 색 없음) */
 .gen-box{display:block;background:#f6f8ff;border:1.5px solid #d9e0fb;border-radius:14px;padding:12px 14px}
 .gen-box>summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--ink);min-height:32px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;list-style:none}
