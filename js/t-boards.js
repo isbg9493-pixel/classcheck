@@ -599,6 +599,49 @@
   }
   T.memoPost = memoPost;
 
+  /* 📊 문구 은행 창(2026-12-31): 부분마다 전체·쓴 것·남은 것 + ＋ 내 문구(portal/cfg/mbank — 새 학년 초기화에도 남고 백업에 들어간다) */
+  function bankModal(exceptBid, onChange) {
+    const CK = T.ai.cards; if (!CK) return;
+    const MC = CK.MC, NAME = { sv: '🙅 학교폭력 예방 (제목 + 3줄)', s1: '⚠️ 안전 ① 계절·건강', s2: '⚠️ 안전 ② 수업·이동', s3: '⚠️ 안전 ③ 등하교·생활' };
+    let own = Object.assign({}, (((T.d.portal || {}).cfg || {}).mbank) || {});
+    const m = T.modal('<h3>📚 문구 은행</h3><div id="mbSt"></div><h4 class="bk-h">＋ 내 문구 넣기</h4>' +
+      '<div class="bk-add"><select id="mbP">' + MC.PARTS.map((p) => '<option value="' + p + '">' + NAME[p] + '</option>').join('') + '</select>' +
+      '<input id="mbK" maxlength="20" placeholder="제목 (짧게) 예) 복도 양보하기">' +
+      '<input id="mbL1" maxlength="60" placeholder="문구 예) 복도에서 마주치면 한 걸음 비켜 주기">' +
+      '<input id="mbL2" maxlength="60" placeholder="둘째 줄"><input id="mbL3" maxlength="60" placeholder="셋째 줄">' +
+      '<div class="row"><button type="button" class="btn primary sm" id="mbAdd">＋ 넣기</button><span class="small muted" id="mbMsg">끝의 마침표는 저절로 붙어요.</span></div></div>' +
+      '<h4 class="bk-h">내가 넣은 문구</h4><div id="mbOwn"></div><div class="row end"><button class="btn primary" data-close>닫기</button></div>', 'wide');
+    const q = (id) => m.querySelector('#' + id);
+    const draw = () => {
+      const L = MC.lib(Object.keys(own).length ? own : null), used = MC.usedMap(T.d.boards, exceptBid, L), sx = MC.stats(used, L);
+      q('mbSt').innerHTML = '<div class="tbl-wrap"><table class="tbl bk-tbl"><tr><th>부분</th><th>전체</th><th>쓴 것</th><th>남은 것</th></tr>' +
+        MC.PARTS.map((p) => '<tr><td>' + NAME[p].replace(' (제목 + 3줄)', '') + '</td><td>' + sx[p].total + '</td><td>' + sx[p].used + '</td><td><b>' + (sx[p].total - sx[p].used) + '</b></td></tr>').join('') + '</table></div>' +
+        '<p class="small muted">전체에는 행사 때만 쓰는 카드(현장체험학습·방학·운동회 등)와 철에 맞춰 쓰는 카드가 들어 있어요. 올린 알림장을 지우면 그 알림장에 쓴 문구는 다시 쓸 수 있게 돼요.</p>';
+      const ids = Object.keys(own);
+      q('mbOwn').innerHTML = ids.length ? '<ul class="bk-list">' + ids.map((id) => { const o = own[id] || {}; return '<li><span><b>' + esc(NAME[o.p] ? NAME[o.p].split(' (')[0] : '') + '</b> ' + esc(o.k || '') + '<br>' + [o.l1, o.l2, o.l3].filter(Boolean).map(esc).join(' / ') + (used[id] ? ' <span class="chip">쓴 문구</span>' : '') + '</span><button type="button" class="btn sm ghost" data-del="' + esc(id) + '">🗑</button></li>'; }).join('') + '</ul>' : '<p class="small muted">아직 없어요. 우리 반만의 문구를 넣으면 뽑기에 함께 들어가요.</p>';
+      q('mbOwn').querySelectorAll('[data-del]').forEach((x) => { x.onclick = async () => { const id = x.dataset.del; if (!(await ask('이 문구를 은행에서 뺄까요?', '빼기', true))) return; delete own[id]; await T.FB.update('', { ['portal/cfg/mbank/' + id]: null }); draw(); if (onChange) onChange(); }; });
+      const sv = q('mbP').value === 'sv'; q('mbL2').classList.toggle('hidden', !sv); q('mbL3').classList.toggle('hidden', !sv);
+    };
+    q('mbP').onchange = draw;
+    q('mbAdd').onclick = async () => {
+      const p = q('mbP').value, clean = (id) => q(id).value.trim().replace(/[.。]\s*$/, '').replace(/\|/g, ' ');
+      const o = { p, k: clean('mbK'), l1: clean('mbL1'), at: Date.now() };
+      if (p === 'sv') { o.l2 = clean('mbL2'); o.l3 = clean('mbL3'); }
+      const lines = [o.l1, o.l2, o.l3].filter(Boolean);
+      if (!o.k || lines.length < (p === 'sv' ? 3 : 1)) { q('mbMsg').textContent = p === 'sv' ? '⚠️ 제목과 세 줄을 모두 써 주세요.' : '⚠️ 제목과 문구를 써 주세요.'; return; }
+      // 은행에 이미 닮은 문구가 있으면 넣지 않는다(겹치는 문구를 만들지 않으려는 것이니까)
+      const L = MC.lib(Object.keys(own).length ? own : null); let twin = '';
+      lines.forEach((l) => { const g = MC.grams(MC.norm(l)); L.idx.forEach((x) => { if (!twin && !x.title && MC.sim(g, x.g) >= MC.SAME) twin = L.byId[x.id].lines.find((y) => MC.norm(y) === x.n) || ''; }); });
+      if (twin) { q('mbMsg').textContent = '⚠️ 은행에 비슷한 문구가 이미 있어요: "' + twin + '"'; return; }
+      const id = 'u' + Date.now().toString(36);
+      own[id] = o; await T.FB.update('', { ['portal/cfg/mbank/' + id]: o });
+      ['mbK', 'mbL1', 'mbL2', 'mbL3'].forEach((x) => { q(x).value = ''; }); q('mbMsg').textContent = '✅ 넣었어요.';
+      draw(); if (onChange) onChange();
+    };
+    draw();
+    return m;
+  }
+
   /** 새 보드 / 수정 창. tid를 주면 그 종류로 미리 채운다 */
   function editor(b, tid) {
     const isNew = !b || !b.bid;
@@ -652,6 +695,10 @@
           '<label class="gen-chip"><input type="checkbox" id="gBlank"> ▬ 빈칸 4️⃣~6️⃣ 붙이기</label></div>' +
           '<p class="small muted" id="gInfo"></p></div>' +
         '<div class="gen-f" id="gCarryBox"><span>어제 알림장에서 이어 갈 안내 (고른 것만 이어 써요)</span><div class="gen-chips" id="gCarry"></div></div>' +
+        // 📚 문구 카드(2026-12-31): 학교폭력 예방·안전 교육은 AI 가 아니라 문구 은행에서 코드가 뽑는다 — 올린 알림장에 쓴 카드는 다시 안 나온다
+        '<div class="gen-f" id="gCardBox"><span>📚 오늘의 문구 카드 <i class="gen-sub" id="gCardN"></i></span><div class="gen-cards" id="gCards"></div>' +
+          '<div class="row gen-cardrow"><button type="button" class="btn sm" id="gCardPut">📚 카드만 내용 칸에 넣기</button><button type="button" class="btn sm ghost" id="gBank">📊 남은 카드 · ＋ 내 문구</button></div>' +
+          '<p class="small muted">학교폭력 예방·안전 교육은 AI 가 쓰지 않고 문구 은행에서 뽑아요. 알림장을 올리면 쓴 문구로 기록되고, 한 번 쓴 문구는 다시 나오지 않아요.</p></div>' +
         '<div class="row ai-row"><button type="button" class="btn primary" id="gGo">✨ 초안 만들기</button><span class="small muted" id="gSt"></span></div>' +
         '<p class="small muted">🔒 AI(Gemini)에 보내는 것: 지난 알림장 글 · 위에 적은 내용 · 학사일정과 보드 제목. 명단의 학생 이름은 ○○로 가려요. 초안은 꼭 읽어 보고 고쳐서 올려 주세요.</p>' +
       '</div></details>' +
@@ -840,19 +887,68 @@
       G('gCarry').innerHTML = f.carry.map((c, i) => '<label class="gen-chip" title="' + esc(c.line) + '"><input type="checkbox" data-c="' + i + '"' + (gCarrySel.on[i] ? ' checked' : '') + '> ' + esc(c.t) + '</label>').join('');
       G('gCarry').querySelectorAll('[data-c]').forEach((x) => { x.onchange = () => { gCarrySel.on[+x.dataset.c] = x.checked; }; });
     };
+    // 📚 문구 카드: 날짜·시간표 과목이 바뀔 때만 다시 뽑는다(창을 다시 그릴 때마다 카드가 바뀌면 안 된다). [🔄 다른 카드] = 그 줄만 다시 뽑고, 내용 칸에 이미 들어가 있으면 그 칸도 바꾼다
+    const CK = T.ai.cards, editBid = isNew ? null : b.bid;
+    let gPicks = {}, gRe = {}, gSkip = {}, gCardSig = '';
+    const cardUse = () => ({ sv: G('gSv').checked, safe: G('gSafe').checked });
+    const cardDraw = () => {
+      if (!CK) { G('gCardBox').classList.add('hidden'); return; }
+      const u = cardUse(), rows = [];
+      const row = (p, lab) => { const c = gPicks[p]; if (!c) return;
+        rows.push('<div class="gen-card" data-part="' + p + '"><div class="gc-t"><b>' + lab + '</b>' + (gRe[p] ? ' <span class="chip">♻️ 다 써서 다시 쓰는 문구</span>' : '') + (c.own ? ' <span class="chip">내 문구</span>' : '') +
+          '<div class="gc-b">' + (p === 'sv' ? '<u>' + esc(c.k) + '</u><br>' : '') + c.lines.map(esc).join('<br>') + '</div></div><button type="button" class="btn sm" data-swap="' + p + '">🔄 다른 카드</button></div>'); };
+      if (u.sv) row('sv', '🙅 학교폭력 예방');
+      if (u.safe) { row('s1', '⚠️ 계절·건강'); row('s2', '⚠️ 수업·이동'); row('s3', '⚠️ 등하교·생활'); }
+      G('gCards').innerHTML = rows.join('') || '<p class="small muted">위에서 학교폭력 예방 교육·안전 교육을 켜면 카드를 뽑아요.</p>';
+      const sx = CK.stats(editBid), left = (p) => sx[p].total - sx[p].used;
+      G('gCardN').textContent = '— 남은 카드: 학교폭력 예방 ' + left('sv') + '장 · 안전 ' + left('s1') + '/' + left('s2') + '/' + left('s3') + '줄';
+      const evs = Object.keys((gFacts && gFacts.evKeys) || {}); if (evs.length) G('gCardN').textContent += ' · 🗓️ ' + evs.map((k) => CK.MC.EV_LABEL[k] || k).join('·') + ' 맞춤';
+      G('gCards').querySelectorAll('[data-swap]').forEach((x) => { x.onclick = () => cardSwap(x.dataset.swap); });
+    };
+    const cardSync = (force) => {
+      if (!CK || !gFacts) return;
+      const sig = gFacts.date + '|' + (CK.MC.subjectsOf(G('gTT').value) || ['?']).join(',');
+      if (!force && sig === gCardSig) return cardDraw();
+      const first = !gCardSig; gCardSig = sig; gSkip = {}; gPicks = {}; gRe = {};
+      if (first && !isNew) {   // 고치는 알림장: 글에 이미 들어 있는 카드를 그대로 보여 준다
+        const c0 = CK.ctx(gFacts, G('gTT').value, editBid);
+        CK.MC.detect(m.querySelector('#bmL').value, c0.L).forEach((id) => { const c = c0.L.byId[id]; if (c && !gPicks[c.part]) gPicks[c.part] = c; });
+      }
+      CK.MC.PARTS.forEach((p) => { if (gPicks[p]) return; const r = CK.pick(p, gFacts, G('gTT').value, editBid); gPicks[p] = r.card; gRe[p] = r.reused; });
+      cardDraw();
+    };
+    const cardInText = (kind) => CK.MC.sections(m.querySelector('#bmL').value.split('\n')).some((x) => x.kind === kind);
+    const cardSwap = (p) => {
+      const old = gPicks[p]; if (old) gSkip[old.id] = true;
+      const r = CK.pick(p, gFacts, G('gTT').value, editBid, gSkip);
+      if (!r.card) return toast('바꿀 카드가 없어요.');
+      gPicks[p] = r.card; gRe[p] = r.reused; cardDraw();
+      const kind = p === 'sv' ? 'sv' : 'safe', ta = m.querySelector('#bmL');
+      if (cardInText(kind)) { ta.value = CK.put(ta.value, gPicks, gFacts, { sv: kind === 'sv', safe: kind === 'safe' }); ta.dispatchEvent(new Event('input')); }
+    };
+    G('gCardPut').onclick = () => {   // AI 없이(키가 없어도) 카드 두 칸만 넣는다 — 이미 있으면 그 자리의 것을 바꿈
+      const u = cardUse(), ta = m.querySelector('#bmL');
+      if (!CK || (!u.sv && !u.safe)) return toast('위에서 학교폭력 예방 교육이나 안전 교육을 켜 주세요.');
+      ta.value = CK.put(ta.value, gPicks, gFacts, u); ta.dispatchEvent(new Event('input')); fillTitle();
+      toast('문구 카드를 내용 칸에 넣었어요.');
+    };
+    G('gBank').onclick = () => bankModal(editBid, () => cardSync(true));
+    ['gSv', 'gSafe'].forEach((id) => G(id).addEventListener('change', cardDraw));
+    G('gTT').addEventListener('change', () => cardSync());
     G('gDate').value = !isNew && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : todayStr();
-    G('gDate').addEventListener('change', genSync);
-    genSync();
+    G('gDate').addEventListener('change', () => { genSync(); cardSync(); });
+    genSync(); cardSync();
     G('gGo').onclick = async () => {
       if (gBusy) return;
       const ta = m.querySelector('#bmL');
       if (ta.value.trim() && !(await ask('지금 알림장 내용을 지우고 초안을 새로 쓸까요?', '새로 쓰기'))) return;
-      genSync();
+      genSync(); cardSync();
       const btn = G('gGo'), stEl = G('gSt');
       gBusy = true; btn.disabled = true; stEl.textContent = '✨ 초안을 쓰는 중… (10~30초)';
       try {
         const text = await T.ai.memoDraft({ date: gFacts.date, tt: G('gTT').value, note: G('gNote').value, blanks: G('gBlank').checked,
-          use: { ev: G('gEv').checked, hw: G('gHw').checked, sv: G('gSv').checked, safe: G('gSafe').checked }, carry: gFacts.carry.filter((c, i) => gCarrySel.on[i]).map((c) => c.line) });
+          use: { ev: G('gEv').checked, hw: G('gHw').checked, sv: G('gSv').checked, safe: G('gSafe').checked }, carry: gFacts.carry.filter((c, i) => gCarrySel.on[i]).map((c) => c.line),
+          picks: CK ? gPicks : null, bid: editBid });   // 📚 화면에 보이는 그 카드를 붙인다
         if (!m.isConnected) return;   // 기다리는 동안 창을 닫았으면 그만
         qs = [{ q: '', t: 'ox', o: ['', '', '', ''], a: 0 }]; drawQuiz();   // 옛 글로 만든 퀴즈는 비운다 → 아래 input 이 새 글로 다시 만든다
         ta.value = text; ta.dispatchEvent(new Event('input')); fillTitle();   // 제목·검사 날짜는 바로(퀴즈는 1.2초 뒤)
@@ -917,6 +1013,8 @@
       const nb = { title, kind: st.kind, emoji: getI1() || '📘', done: getI2() || '✅', sound: m.querySelector('.snd').value, daily,
         proof: st.kind === 'hw' && !daily ? st.proof : 'none', type: st.type || '', date, month: date.slice(0, 7), memo: (st.kind === 'memo' ? m.querySelector('#bmL').value : m.querySelector('#bm').value).trim(),
         closed: !!b.closed, archived: !!b.archived, created: b.created || Date.now() };
+      // 📚 이 알림장에 쓴 문구 카드 번호(올린 글 기준 — 선생님이 고쳐 쓴 줄도 닮았으면 쓴 것). 다음 알림장은 이 카드를 다시 뽑지 않는다
+      if (st.kind === 'memo' && T.ai.cards) nb.cards = T.ai.cards.ids(nb.memo);
       // 🔗 링크: 주소가 있는 칸만, 주소는 다듬어서(https:// 붙이기·공유 글에서 주소만), 이름이 없으면 '링크 열기'
       const lk = links.map((x) => ({ n: String(x.n || '').trim().slice(0, 20), u: String(x.u || '').trim() })).filter((x) => x.u);
       if (lk.length) { nb.links = {}; lk.forEach((x, i) => { nb.links['l' + (i + 1)] = { n: x.n || '링크 열기', u: normUrl(x.u) }; }); }

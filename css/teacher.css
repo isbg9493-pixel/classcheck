@@ -385,7 +385,22 @@ textarea#bmL{min-height:140px}
 .gen-chip i{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}
 .gen-chip:has(input:checked){background:#eaf0ff;border-color:#9db2f5}
 #gInfo{margin:6px 0 0;word-break:keep-all;overflow-wrap:anywhere}
-@media (max-width:560px){.gen-two{grid-template-columns:1fr}.gen-box{padding:10px 12px}}
+/* 📚 문구 카드(2026-12-31): 뽑힌 카드 줄 — 왼쪽 글, 오른쪽 [다른 카드]. 폰에서는 단추가 아래로 */
+.gen-cards{display:flex;flex-direction:column;gap:8px}
+.gen-card{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.gen-card .gc-t{flex:1;min-width:0;font-size:14px}
+.gen-card .gc-t>b{font-size:13px;color:var(--sub)}
+.gen-card .gc-b{margin-top:4px;font-size:15px;line-height:1.55;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.gen-card .gc-b u{text-decoration:none;font-weight:700}
+.gen-card .btn{flex:none}
+.gen-cardrow{flex-wrap:wrap;gap:8px}
+.bk-h{margin:16px 0 8px;font-size:16px}
+.bk-add{display:flex;flex-direction:column;gap:8px}
+.bk-add select,.bk-add input{width:100%}
+.bk-tbl td,.bk-tbl th{text-align:center}.bk-tbl td:first-child,.bk-tbl th:first-child{text-align:left}
+.bk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bk-list li{display:flex;align-items:center;gap:10px;justify-content:space-between;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.5}
+@media (max-width:560px){.gen-two{grid-template-columns:1fr}.gen-box{padding:10px 12px}.gen-card{flex-direction:column;align-items:stretch}.gen-card .btn{align-self:flex-end}}
 .btn.off{background:#f1efe9;color:#8b8577}
 .score-bds{gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .chip.sb{cursor:pointer;border:1.5px solid transparent;font:inherit;font-size:13px}

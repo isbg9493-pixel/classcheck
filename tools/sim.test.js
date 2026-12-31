@@ -353,7 +353,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
 
 (async () => {
   const db = makeDB();
-  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-slot.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/roulette.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
+  const tScripts = ['js/config.js', 'js/common.js', 'js/seating.js', 'js/bank.js', 'js/portal.js', 'js/t-core.js', 'js/memo-bank.js', 'js/memo-cards.js', 'js/t-ai.js', 'js/gallery.js', 'js/t-boards.js', 'js/t-slot.js', 'js/t-score.js', 'js/t-att.js', 'js/t-attdoc.js', 'js/t-roster.js', 'js/t-seats.js', 'js/t-bank.js', 'js/t-settings.js', 'js/t-portal.js', 'js/roulette.js', 'js/t-tools.js', 'js/t-work.js', 'js/t-menu.js', 'js/t-insight.js', 'js/t-home.js'];
   const tfb = db.client('teacherUID');
 
   console.log('① 교사: 처음 비밀번호 정하기');
@@ -3400,10 +3400,13 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     const pr = calls[0] || '';
     ok(draftN === 1 && /\[지난 알림장 1 — 가장 최근/.test(pr) && /우리 반 4원칙/.test(pr) && /리코더 가져오기/.test(pr) && /5교시 단축/.test(pr) && /종업식 연습/.test(pr) && /과제 "독서록 내기"/.test(pr), 'AI 에 보냄: 지난 알림장(예시)·전할 말·고친 시간표·학사일정·열린 과제');
     ok(pr.indexOf(nm1) < 0 && /○○ 생일 축하/.test(pr) && /○○ 친구가 사회/.test(pr), '학생 이름은 ○○ 로 가려서 보냄(전할 말·지난 알림장 모두)');
-    ok(/· \[고정 안내\] 독감 유행 주의|· 🌟 \[고정 안내\] 독감 유행 주의/.test(pr) && !/· 줄넘기 대회 예고/.test(pr) && /안전 교육 칸은 이번에는 넣지 않는다/.test(pr) && /고마움 전하기/.test((pr.split('[요즘 다룬 주제 —')[1] || '').split('[지난 알림장 1')[0]), '고른 안내만 이어 가고·끈 칸은 빼라고 하고·요즘 다룬 주제를 알려 줌');
+    ok(/· \[고정 안내\] 독감 유행 주의|· 🌟 \[고정 안내\] 독감 유행 주의/.test(pr) && !/· 줄넘기 대회 예고/.test(pr) && /학교폭력 예방 교육 칸과 안전 교육 칸은 쓰지 않는다/.test(pr) && !/요즘 다룬 주제/.test(pr) && /꼭 알릴 학사일정[^\n]*\n  · [^\n]*종업식 연습 — /.test(pr), '고른 안내만 이어 가고 · 📚 예방·안전 두 칸은 AI 가 쓰지 않게 하고 · 다음 등교일 일정은 꼭 알리라고 함');
     const body = gm.querySelector('#bmL').value;
     ok(body.split('\n')[1] === MD(0) + ' ' + '일월화수목금토'[new tw.Date().getDay()] + '요일' && !/1월 1일 목요일/.test(body) && /🌟 리코더 가져오기/.test(body), '초안이 내용 칸에 들어가고 첫머리 날짜는 오늘로 바로잡음');
-    ok(!/4️⃣|5️⃣/.test(body) && /친구 탓하지 않기\.$/.test(body), 'AI 가 붙인 빈 번호 칸은 잘라 냄');
+    ok(!/4️⃣|5️⃣/.test(body) && !/친구 탓하지 않기|\[체육 연계\] 배려/.test(body), 'AI 가 붙인 빈 번호 칸·AI 가 그래도 써 온 예방 교육 칸은 걷어 냄');
+    const cardNow = [...g('gCards').querySelectorAll('.gen-card')];
+    ok(cardNow.length === 1 && cardNow[0].dataset.part === 'sv' && /2️⃣ 학교폭력 예방 교육 : \[[^\]]+\] .+ 🙅‍♂️\n▬ .+\.\n▬ .+\.\n▬ .+\.( ✨)?$/.test(body) && !/안전 교육/.test(body) && body.indexOf(cardNow[0].querySelector('.gc-b u').textContent) > 0, '📚 화면에 보이던 예방 카드가 2️⃣ 칸으로 붙음(지난 알림장의 제목 모양·줄 머리표·마침표 그대로) · 끈 안전 교육은 안 붙음');
+    ok(/▬ 📅 [^\n]*종업식 연습 \(/.test(body) && body.indexOf('종업식 연습') < body.indexOf('2️⃣'), '📅 AI 가 빠뜨린 다음 등교일 일정은 코드가 1️⃣ 칸 끝에 한 줄 넣음');
     ok(gm.querySelector('#bt').value === MD(0) + ' 알림장' && gm.querySelector('#bd').value === today && !g('genBox').open, '제목·검사 날짜가 따라오고 초안 칸은 접힘');
     await tick(1600);
     ok(calls.length === 2 && gm.querySelector('.qz-item .qq').value === '내일 리코더를 가져온다.', '이어서 새 글로 확인 퀴즈를 한 번 만듦');
@@ -3412,7 +3415,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(g('genBox').classList.contains('hidden'), '알림장이 아닌 방식에서는 초안 칸이 안 보임');
     click(tw, '.modal [data-close]'); await tick(60);
     const withBlank = await A.memoDraft({ date: today, tt: '', note: '', blanks: true, use: { sv: true, safe: true }, carry: [] });
-    ok(/친구 탓하지 않기\.\n\n4️⃣\n▬\n▬\n\n5️⃣\n▬\n▬\n\n6️⃣\n▬\n▬$/.test(withBlank) && /시간표 줄과 과목 준비 안내를 쓰지 않는다/.test(calls[calls.length - 1]) && /이어 쓰지 않는다/.test(calls[calls.length - 1]), '빈칸 4️⃣~6️⃣ 은 코드가 늘 같은 모양으로 붙임 · 시간표를 모르면 쓰지 말라고 함');
+    ok(/2️⃣ 학교폭력 예방 교육 : [^\n]+\n(▬ [^\n]+\n){3}\n3️⃣ 안전 교육 : \[[^\]]+\] [^\n]+ · [^\n]+ · [^\n]+ ⚠️\n(▬ [^\n]+\.\n){3}\n4️⃣\n▬\n▬\n\n5️⃣\n▬\n▬\n\n6️⃣\n▬\n▬$/.test(withBlank) && /시간표 줄과 과목 준비 안내를 쓰지 않는다/.test(calls[calls.length - 1]) && /이어 쓰지 않는다/.test(calls[calls.length - 1]), '빈칸 4️⃣~6️⃣ 은 코드가 늘 같은 모양으로 붙임 · 시간표를 모르면 쓰지 말라고 함');
     const none = A.draftPrompt(A.memoFacts(today, { meta: {}, portal: {}, boards: {} }), { use: { sv: true, safe: true } });
     ok(/\[기본 틀\]/.test(none) && !/\[지난 알림장 1/.test(none), '올린 알림장이 없는 반은 기본 틀로');
     const key0 = db.data.tsecret.gemini; await tw.T.FB.set('tsecret/gemini', null); let nk = '';
@@ -3420,6 +3423,84 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     ok(nk === 'NOKEY', 'Gemini 키가 없으면 부르지 않음');
     if (process.env.DUMP) { tw.T.memoPost(); await tick(80); fs.writeFileSync(path.join(process.env.DUMP, 'tp-gen.html'), '<!doctype html>' + tw.document.documentElement.outerHTML); click(tw, '.modal [data-close]'); await tick(40); }
     await tw.T.FB.update('', { 'boards/genOld': null, 'boards/genHw': null, 'boards/genShut': null, 'boards/genToday': null, 'portal/events/genEv': null, ['portal/tt/day/' + f0.next]: null }); await tick(80);
+  }
+
+  // ㊾ 📚 알림장 문구 카드: 은행에서 코드가 뽑고 → 올리면 쓴 카드로 기록 → 다음 알림장은 그 카드를 안 뽑는다 · 다른 카드 · 고치기·지우기 뒤 · 옛 알림장 · 내 문구 · 행사 맞춤 · 예고 시점
+  console.log('㊾ 알림장 문구 카드');
+  {
+    tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove());
+    const T = tw.T, CK = T.ai.cards, MC = CK.MC, today = YMD(0), d = tw.document;
+    const rowText = (gm, p) => { const r = gm.querySelector('.gen-card[data-part="' + p + '"] .gc-b'); return r ? r.innerHTML.replace(/<u>|<\/u>/g, '').split('<br>').map((x) => x.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')) : null; };
+    const st0 = CK.stats(null);
+    ok(MC.PARTS.every((p) => st0[p].total >= 230) && st0.sv.used === 0, '은행: 부분마다 230장 이상 · 아직 쓴 카드 없음');
+    T.memoPost(); await tick(80);
+    let gm = d.querySelector('.modal'); const g = (id) => gm.querySelector('#' + id);
+    g('gSafe').checked = true; g('gSafe').onchange(); g('gSafe').dispatchEvent(new tw.Event('change')); await tick(20);
+    ok(gm.querySelectorAll('.gen-card').length === 4 && /남은 카드: 학교폭력 예방 \d+장 · 안전 \d+\/\d+\/\d+줄/.test(g('gCardN').textContent), '알림장 올리기 창: 📚 오늘의 문구 카드 4줄(예방 1장 + 안전 3줄)·남은 수');
+    const sv0 = rowText(gm, 'sv');
+    gm.querySelector('[data-swap="sv"]').click(); await tick(20);
+    const sv1 = rowText(gm, 'sv');
+    ok(sv1 && sv1.join() !== sv0.join() && gm.querySelector('#bmL').value === '', '[🔄 다른 카드] = 그 줄만 다른 카드로(내용 칸이 비어 있으면 건드리지 않음)');
+    g('gCardPut').click(); await tick(30);
+    let body = gm.querySelector('#bmL').value; const s2a = rowText(gm, 's2')[0];
+    ok(new RegExp('^2️⃣ 학교폭력 예방 교육 : \\[[^\\]]+\\] ').test(body) && sv1.slice(1).every((l) => body.indexOf('▬ ' + l + '.') > 0) && /\n\n3️⃣ 안전 교육 : /.test(body) && ['s1', 's2', 's3'].every((p) => body.indexOf('▬ ' + rowText(gm, p)[0] + '.') > 0), '[📚 카드만 내용 칸에 넣기]: AI 없이 2️⃣·3️⃣ 칸이 들어감');
+    gm.querySelector('[data-swap="s2"]').click(); await tick(20);
+    const s2b = rowText(gm, 's2')[0]; body = gm.querySelector('#bmL').value;
+    ok(s2b !== s2a && body.indexOf(s2a) < 0 && body.indexOf('▬ ' + s2b + '.') > 0 && sv1.slice(1).every((l) => body.indexOf(l) > 0) && (body.match(/3️⃣/g) || []).length === 1, '내용 칸에 들어간 뒤 [다른 카드]: 그 줄만 바뀌고(번호 그대로) 예방 칸은 그대로');
+    gm.querySelector('#bmL').value = MD(0) + ' 알림장\n\n1️⃣ 내일 안내\n▬ 내일 시간표 : 국어, 수학\n\n' + body; gm.querySelector('#bmL').dispatchEvent(new tw.Event('input'));
+    fire(gm.querySelector('#bt'), '카드 시험 알림장'); if (gm.querySelector('#schOn')) gm.querySelector('#schOn').checked = false;
+    const want = MC.detect(gm.querySelector('#bmL').value).join(',');
+    gm.querySelector('#ok').click(); await tick(400);
+    const bid1 = Object.keys(db.data.boards).find((k) => db.data.boards[k].title === '카드 시험 알림장');
+    ok(bid1 && want.split(',').length === 4 && db.data.boards[bid1].cards === want, '알림장을 올리면 쓴 카드 번호 4개가 보드에 남음(boards/…/cards)');
+    const used1 = MC.usedMap(T.d.boards, null), f1 = T.ai.memoFacts(today);
+    let again = 0; for (let i = 0; i < 60; i++) MC.PARTS.forEach((p) => { const r = CK.pick(p, f1, '국어, 체육', null); if (used1[r.card.id] || r.reused) again++; });
+    ok(want.split(',').every((id) => used1[id]) && again === 0 && CK.stats(null).sv.used === 1, '다음 알림장: 쓴 카드는 다시 안 뽑음(240번 뽑아 0번) · 남은 수가 줄어듦');
+    // 고치기 창: 글에 든 카드를 그대로 보여 주고, 자기가 쓴 카드는 '쓴 것'에서 뺀다
+    T.boardEditor(Object.assign({ bid: bid1 }, db.data.boards[bid1])); await tick(80);
+    gm = d.querySelector('.modal');
+    ok(rowText(gm, 'sv').join() === sv1.join() && rowText(gm, 's2')[0] === s2b && /학교폭력 예방 \d+장/.test(gm.querySelector('#gCardN').textContent) && +gm.querySelector('#gCardN').textContent.match(/예방 (\d+)장/)[1] === st0.sv.total, '고치기 창: 글에 든 카드를 그대로 보여 줌(자기 카드는 쓴 것으로 세지 않음)');
+    // 선생님이 한 줄을 조금 고쳐서 저장 → 그래도 쓴 카드로 남는다 / 한 줄을 통째로 새로 쓰면 그 카드는 풀린다
+    const s3x = rowText(gm, 's3')[0], s1x = rowText(gm, 's1')[0];
+    gm.querySelector('#bmL').value = gm.querySelector('#bmL').value.replace('▬ ' + s3x + '.', '▬ 꼭! ' + s3x + '.').replace('▬ ' + s1x + '.', '▬ 내일은 우리 반 사진 찍는 날.');
+    gm.querySelector('#ok').click(); await tick(400);
+    const idOf = (line) => MC.lib().idx.find((x) => !x.title && x.n === MC.norm(line)).id;
+    const c2 = db.data.boards[bid1].cards.split(',');
+    ok(c2.length === 3 && c2.indexOf(idOf(s3x)) >= 0 && c2.indexOf(idOf(s1x)) < 0 && db.data.boards[bid1].title === '카드 시험 알림장', '고쳐 저장: 조금 고친 줄은 쓴 카드로 남고 · 새로 쓴 줄의 카드는 풀림');
+    // 옛 알림장(cards 칸 없음)은 글에서 찾는다
+    const oldCard = MC.lib().sv.find((c) => !c.ev && !c.m.length && !MC.usedMap(T.d.boards, null)[c.id]);
+    await T.FB.update('', { 'boards/cardOld': { title: '옛 알림장', kind: 'memo', date: YMD(-3), month: YMD(-3).slice(0, 7), created: 3, archived: true, memo: '1️⃣ 안내\n▬ 시간표 : 국어\n\n2️⃣ 학교폭력 예방 교육 : [연계] 다른 제목 🙅‍♂️\n▬ ' + oldCard.lines[0] + '!!\n▬ 전혀 다른 문장을 선생님이 썼어요.' } }); await tick(80);
+    ok(MC.usedMap(T.d.boards, null)[oldCard.id] === YMD(-3), '옛 알림장(쓴 카드 기록이 없는 것)은 글에서 찾아 쓴 카드로 침');
+    await T.FB.update('', { 'boards/cardOld': null, ['boards/' + bid1]: null, ['quizKey/' + bid1]: null }); await tick(80);
+    ok(Object.keys(MC.usedMap(T.d.boards, null)).length === 0, '알림장을 지우면 그 알림장의 카드는 다시 쓸 수 있음');
+    // 🗓️ 행사 맞춤 + 📅 예고 시점
+    const f0 = T.ai.memoFacts(today), wk = MC.addDays(f0.date, 7);
+    await T.FB.update('', { 'portal/events/cardEv1': { date: f0.next, title: '통영 현장체험학습', icon: '🚌' }, 'portal/events/cardEv2': { date: wk, title: '학부모 공개 수업', icon: '📅' }, 'portal/events/cardEv3': { date: MC.addDays(f0.date, 5), title: '도서관 행사', icon: '📚' } }); await tick(80);
+    const fe = T.ai.memoFacts(today), pe = MC.PARTS.map((p) => CK.pick(p, fe, '국어, 체육', null).card);
+    ok(fe.evKeys['체험'] && pe.every((c) => c.ev === '체험') && /\[현장체험학습 연계\]/.test(MC.block('sv', { sv: pe[0] }, fe.fmt, 2)), '현장체험학습 전날: 네 줄 모두 체험학습 카드 · 제목에 [현장체험학습 연계]');
+    ok(fe.must.length === 2 && fe.must[0].when === 'next' && fe.must[1].when === 'week' && fe.must[1].days === 7 && !fe.must.some((e) => /도서관/.test(e.title)), '꼭 알릴 일정 = 다음 등교일 것 + 일주일 전 것(그 사이 일정은 AI 가 고름)');
+    const pr2 = T.ai.draftPrompt(fe, { use: { ev: true, sv: true, safe: true }, bank: true });
+    ok(/꼭 알릴 학사일정[\s\S]*통영 현장체험학습 — [\s\S]*학부모 공개 수업 — 7일 뒤/.test(pr2), '지시문에 꼭 알릴 일정과 며칠 뒤인지 적어 보냄');
+    const en = MC.ensureEvents('12월 1일\n\n1️⃣ 내일 안내\n▬ 시간표 : 국어\n▬ 🌟 통영 현장체험학습 준비물 챙기기.\n\n2️⃣ 다른 칸\n▬ 줄', fe.must, '▬', (e) => CK.mustLine(fe, e));
+    ok(en.added.length === 1 && /▬ 시간표 : 국어\n▬ 🌟 통영 현장체험학습 준비물 챙기기\.\n▬ 📅 [^\n]*학부모 공개 수업 \(7일 뒤\)\n\n2️⃣ 다른 칸/.test(en.text), '이미 알린 일정은 두고, 빠진 일정만 1️⃣ 칸 끝에 한 줄');
+    await T.FB.update('', { 'portal/events/cardEv1': null, 'portal/events/cardEv2': null, 'portal/events/cardEv3': null }); await tick(60);
+    // ＋ 내 문구
+    T.memoPost(); await tick(80); gm = d.querySelector('.modal');
+    gm.querySelector('#gBank').click(); await tick(40);
+    const bm = [...d.querySelectorAll('.modal')].pop(), bq = (id) => bm.querySelector('#' + id);
+    ok(bm.querySelectorAll('.bk-tbl tr').length === 5 && /아직 없어요/.test(bq('mbOwn').textContent), '📊 남은 카드 창: 부분마다 전체·쓴 것·남은 것');
+    bq('mbP').value = 's3'; bq('mbP').onchange(); fire(bq('mbK'), '횡단보도'); fire(bq('mbL1'), '횡단보도 앞에서는 차도에서 한 걸음 물러서서 기다리기');
+    bq('mbAdd').click(); await tick(60);
+    ok(/비슷한 문구가 이미 있어요/.test(bq('mbMsg').textContent) && !((db.data.portal.cfg || {}).mbank), '내 문구: 은행에 이미 닮은 문구가 있으면 넣지 않음');
+    fire(bq('mbK'), '통영 다리'); fire(bq('mbL1'), '충무교와 통영대교 인도에서는 난간 쪽으로 붙지 않기.');
+    bq('mbAdd').click(); await tick(120);
+    const ownId = Object.keys((db.data.portal.cfg || {}).mbank || {})[0];
+    ok(ownId && db.data.portal.cfg.mbank[ownId].l1 === '충무교와 통영대교 인도에서는 난간 쪽으로 붙지 않기' && /통영 다리/.test(bq('mbOwn').textContent) && MC.lib(db.data.portal.cfg.mbank).s3.length === st0.s3.total + 1, '내 문구 넣기: portal/cfg/mbank 에 저장(끝 마침표는 뺌) · 뽑기 은행에 함께 들어감');
+    ok(MC.detect('▬ 충무교와 통영대교 인도에서는 난간 쪽으로 붙지 않기.', MC.lib(db.data.portal.cfg.mbank)).join() === ownId, '내 문구도 쓰면 쓴 카드로 기록됨');
+    if (process.env.DUMP) fs.writeFileSync(path.join(process.env.DUMP, 'tp-cards.html'), '<!doctype html>' + d.documentElement.outerHTML);
+    bm.querySelector('[data-del]').click(); await tick(40); d.querySelector('.modal-bg [data-v="1"]').click(); await tick(120);
+    ok(!((db.data.portal.cfg || {}).mbank), '내 문구 빼기');
+    d.querySelectorAll('.modal-bg').forEach((x) => x.remove()); await tick(40);
   }
 
   // ㊽ 📬 회신서 수납함: 걷기 시작 → 칠판에서 아이가 누름(하나면 바로·여럿이면 창) → 빈칸·장수 맞추기·내용 나누기 → 수정/끝/지우기

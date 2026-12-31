@@ -110,7 +110,11 @@ ${text}`;
    *     → 형식·말투·머리 부분(우리 반 4원칙)·고정 안내를 그대로 따라 쓰고, 알림장이 쌓일수록 더 닮는다(따로 저장하는 것 없음).
    *   - 날짜·요일·다음 등교일·학사일정·열려 있는 보드는 코드가 계산해 '재료'로 준다(AI 가 요일을 틀리지 않게).
    *   - 보내는 것: 지난 알림장 글, 재료, 선생님이 적은 말. 명단의 학생 이름은 ○○ 로 가린다.
+   *   - 📚 2026-12-31: 2️⃣ 학교폭력 예방·3️⃣ 안전 교육은 AI 가 쓰지 않는다 → 문구 은행(js/memo-bank.js)에서 **코드가** 뽑아 붙인다
+   *     (한 해 191일을 겹치지 않게 — 쓴 카드는 알림장 보드의 cards 칸에 번호로 남는다. 계산은 js/memo-cards.js = MC).
+   *     학사일정 예고도 다음 등교일 것·일주일 전 것은 코드가 '꼭 알릴 일정'으로 정하고, AI 가 빠뜨리면 한 줄 넣는다.
    * ============================================================ */
+  const MC = window.MEMOCARDS || null;   // 못 불러왔으면(옛 html 캐시) 예전처럼 AI 가 두 칸을 쓴다
   const KEYCAP = /^\s*([1-9])\uFE0F?\u20E3/;            // 1️⃣ 2️⃣ … 로 시작하는 줄
   const BULLET = /^\s*(?:▬|[-–•·▪■□◆▶]|\d+[.)])\s*/;      // ▬ 같은 줄 머리표
   const md = (ds) => { const d = PORTAL.toDate(ds); return (d.getMonth() + 1) + '.' + d.getDate() + '.'; };
@@ -154,14 +158,37 @@ ${text}`;
       .sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 8)
       .map((b) => b.slot ? '회신서 "' + String(b.title).trim() + '"' + (b.date > date ? ' — ' + mdw(b.date) + '까지' : ' — 기한이 지남. 아직 안 낸 사람은 내기') : (b.kind === 'notice' ? '통신문' : '과제') + ' "' + String(b.title).trim() + '"' + (b.closeAt ? ' — ' + mdw(ymdOf(b.closeAt)) + ' ' + pad2(new Date(b.closeAt).getHours()) + ':' + pad2(new Date(b.closeAt).getMinutes()) + '까지' : b.date ? ' — ' + mdw(b.date) + ' 검사' : ''));
     const past = memoPast(src.boards, date);
-    return { date, today: PORTAL.dayLabel(date), next, gap, word, nextLabel: word + '(' + md(next) + ' ' + wd + ')', tt: PORTAL.ttOf(P.tt, next).map((x) => x || '(빈 교시)').join(', '),
-      cal, events, open, past, carry: past.length ? memoParts(past[0].memo).carry : [] };
+    // 📚 문구 카드 재료: 꼭 알릴 일정(다음 등교일·일주일 전) · 그날 걸리는 행사 · 카드의 '달' · 지난 알림장의 꾸밈 · 선생님이 더한 내 문구
+    const evAll = PORTAL.eventList(P.events).filter((e) => String(e.title || '').trim());
+    const card = MC ? { must: MC.mustEvents(date, next, evAll), evKeys: MC.eventsFor({ date, next, events: evAll, offWhy: (ds) => offDay(ds, meta) }), cmonth: MC.monthOf(date, next), fmt: MC.format(past.length ? past[0].memo : ''), own: (P.cfg || {}).mbank || null }
+      : { must: [], evKeys: {}, cmonth: 0, fmt: null, own: null };
+    return Object.assign({ date, today: PORTAL.dayLabel(date), next, gap, word, nextLabel: word + '(' + md(next) + ' ' + wd + ')', tt: PORTAL.ttOf(P.tt, next).map((x) => x || '(빈 교시)').join(', '),
+      cal, events, open, past, carry: past.length ? memoParts(past[0].memo).carry : [] }, card);
   }
   // 📬 회신서는 기한이 지나도 덜 걷혔으면 계속 알린다
   const k0 = (src, b) => Object.keys(src.boards).find((k) => src.boards[k] === b);
   const slipLeft = (b, bid) => T.students().some((s) => !isSkip(T.d.skip, bid, s.sid) && (((T.d.checks || {})[bid] || {})[s.sid] || {}).d !== true);
   const dueDay = (b) => (b.closeAt ? ymdOf(b.closeAt) : /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '9999');   // 마감 시각이 있으면 그 날, 없으면 검사 날짜
   function ymdOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+
+  /* ---------- 📚 문구 카드: 뽑기 재료 · 한 장 뽑기 · 글에 넣기 · 쓴 번호 ---------- */
+  const mustLine = (f, e) => '📅 ' + mdw(e.date) + ' ' + e.title + (e.when === 'next' ? ' (' + f.word + ')' : ' (' + e.days + '일 뒤)');
+  /** f = memoFacts 결과, tt = 다음 등교일 시간표 글, exceptBid = 지금 고치는 알림장(자기가 쓴 카드는 '쓴 것'에서 뺀다), skip = 방금 넘긴 카드 */
+  function cardCtx(f, tt, exceptBid, skip) {
+    const L = MC.lib(f.own);
+    return { L, ctx: { month: f.cmonth, evs: f.evKeys, subjects: MC.subjectsOf(tt), used: MC.usedMap((T.d || {}).boards, exceptBid, L), skip: skip || {} } };
+  }
+  function cardPick(part, f, tt, exceptBid, skip) { const c = cardCtx(f, tt, exceptBid, skip); return MC.pick(part, c.ctx, c.L); }
+  /** picks = {sv, s1, s2, s3: 카드} 중 use 에 켜진 칸을 글에 넣는다(있던 칸은 그 자리에서 바꿈) */
+  function cardPut(text, picks, f, use) {
+    use = use || { sv: true, safe: true };
+    if (use.sv && picks.sv) text = MC.putBlock(text, 'sv', (n) => MC.block('sv', picks, f.fmt, n, f.cmonth));
+    if (use.safe && (picks.s1 || picks.s2 || picks.s3)) text = MC.putBlock(text, 'safe', (n) => MC.block('safe', picks, f.fmt, n, f.cmonth));
+    return text;
+  }
+  /** 저장할 때: 이 글에 쓰인 카드 번호들('v012,a033,…'). 선생님이 고쳐 쓴 줄도 60% 넘게 닮았으면 쓴 것 */
+  const cardIds = (text) => (MC ? MC.detect(text, MC.lib((((T.d || {}).portal || {}).cfg || {}).mbank || null)).join(',') : null);
+  const cardStats = (exceptBid) => { const L = MC.lib((((T.d || {}).portal || {}).cfg || {}).mbank || null); return MC.stats(MC.usedMap((T.d || {}).boards, exceptBid, L), L); };
 
   /** 보내기 전: 명단의 학생 이름(긴 이름부터) → ○○ */
   function hideNames(text) {
@@ -196,39 +223,48 @@ ${text}`;
     L.push('- [선생님이 전한 말]은 1️⃣ 칸에 🌟 로 강조해 가장 먼저 반영한다. 시간표를 바꾸는 말이면 시간표 줄에도 반영한다.');
     L.push('- 초등학생이 읽기 쉬운 말, 한 줄에 한 가지. 학생 이름·개인 정보는 쓰지 않는다(○○ 는 가려 둔 이름이니 쓰지 않는다).');
     L.push('- 전체 1,800자 안. 인사말·설명 없이 알림장 본문만.');
-    if (use.sv || use.safe) {
+    if (o.bank) {   // 📚 두 칸은 문구 은행에서 코드가 붙인다 → AI 는 쓰지 않는다
+      L.push('- 학교폭력 예방 교육 칸과 안전 교육 칸은 쓰지 않는다(지난 알림장에 있어도 쓰지 않는다 — 따로 붙인다). 그 앞 칸까지만 쓰고 끝낸다.');
+    } else if (use.sv || use.safe) {
       L.push('', '[날마다 새로 쓰는 교육]');
       if (use.sv) L.push('- 학교폭력 예방 교육 칸: 실천할 일 3줄. 첫 줄은 되풀이되는 머리 부분의 학급 원칙(있다면)과 이어지게 쓴다.');
       if (use.safe) L.push('- 안전 교육 칸: 수칙 3줄(① 계절·건강/방역 ② 다음 등교일 수업·이동 ③ 등하교·생활 안전).');
       L.push('- 두 칸 모두 다음 등교일의 시간표(체육·미술·과학·실과 등), 지금 계절·날씨(' + (PORTAL.toDate(f.next).getMonth() + 1) + '월), 연휴·방학·행사 앞뒤인지, 선생님이 전한 말과 자연스럽게 이어지는 주제를 골라 제목 줄에 [연계 주제] 핵심 제목 모양으로 쓴다.');
       L.push('- 아래 [요즘 다룬 주제]와 같은 제목·같은 문장을 되풀이하지 않는다. 구체적인 장면과 행동으로 쓴다.');
     }
-    if (!use.sv) L.push('- 학교폭력 예방 교육 칸은 이번에는 넣지 않는다(뒤 번호를 당긴다).');
-    if (!use.safe) L.push('- 안전 교육 칸은 이번에는 넣지 않는다.');
+    if (!o.bank && !use.sv) L.push('- 학교폭력 예방 교육 칸은 이번에는 넣지 않는다(뒤 번호를 당긴다).');
+    if (!o.bank && !use.safe) L.push('- 안전 교육 칸은 이번에는 넣지 않는다.');
     L.push('- 지난 알림장에 내용 없이 비워 둔 번호 칸(4️⃣ 5️⃣ 6️⃣ 등)이 있어도 쓰지 않는다.');
     L.push('', '[재료]', '- 오늘(알림장 날짜): ' + f.today, '- 다음 등교일: ' + mdw(f.next) + ' → "' + f.nextLabel + '"',
       '- 다음 등교일 시간표: ' + (String(o.tt || '').trim() || '(모름 — 시간표 줄과 과목 준비 안내를 쓰지 않는다)'), '- 달력(오늘 다음 날부터 열흘):');
     f.cal.forEach((c) => L.push('  · ' + c));
-    if (use.ev) { L.push('- 다가오는 학사일정(가까운 것·중요한 것만 골라 예고 한 줄로 묶는다. 없으면 예고 줄을 쓰지 않는다):'); (f.events.length ? f.events : ['(없음)']).forEach((e) => L.push('  · ' + e)); }
+    if (use.ev) {
+      const must = f.must || [];   // 📅 예고 시점은 코드가 정한다: 다음 등교일의 일정 · 일주일 전
+      if (must.length) { L.push('- 꼭 알릴 학사일정(하나도 빠뜨리지 않고 1️⃣ 칸에 일정마다 한 줄씩 예고한다. 일정 이름은 그대로 쓴다):'); must.forEach((e) => L.push('  · ' + mdw(e.date) + ' ' + e.title + (e.when === 'next' ? ' — ' + f.word : ' — ' + e.days + '일 뒤'))); }
+      L.push('- 다가오는 학사일정(' + (must.length ? '위에 없는 것은 ' : '') + '가까운 것·중요한 것만 골라 예고 한 줄로 묶는다. 없으면 예고 줄을 쓰지 않는다):'); (f.events.length ? f.events : ['(없음)']).forEach((e) => L.push('  · ' + e));
+    }
     else L.push('- 학사일정 예고는 쓰지 않는다(선생님이 전한 말에 있으면 그것만).');
     if (use.hw && f.open.length) { L.push('- 아직 열려 있는 과제·통신문(1️⃣ 칸에 "잊지 말고 내기" 한 줄로 묶어 알린다):'); f.open.forEach((e) => L.push('  · ' + e)); }
     const carry = (o.carry || []).filter(Boolean);
     if (carry.length) { L.push('- 어제 알림장에서 이어 가는 안내(1️⃣ 칸에 넣는다. 뜻과 문구는 지키되 \'내일·이번 주 금요일\' 같은 말은 오늘 날짜에 맞게 고치고, 이미 지난 날짜의 일은 뺀다):'); carry.forEach((c) => L.push('  · ' + c)); }
     else if (ex.length) L.push('- 지난 알림장 1️⃣ 칸에 있던 다른 안내(고정 안내·예고 등)는 이어 쓰지 않는다. 위 재료에 있는 것만 쓴다.');
     L.push('', '[선생님이 전한 말]', hideNames(String(o.note || '').trim().slice(0, 1500)) || '(없음)');
-    if (topics.length) L.push('', '[요즘 다룬 주제 — 겹치지 않게]', topics.slice(0, 16).join('\n'));
+    if (topics.length && !o.bank) L.push('', '[요즘 다룬 주제 — 겹치지 않게]', topics.slice(0, 16).join('\n'));
     if (ex.length) ex.forEach((b, i) => L.push('', '[지난 알림장 ' + (i + 1) + (i === 0 ? ' — 가장 최근' : '') + ' · ' + memoDay(b) + ']', hideNames(String(b.memo).trim().slice(0, 1800))));
     else L.push('', '[기본 틀]', BASE_FORM);
     L.push('', 'JSON 으로만 답한다(줄바꿈은 \\n): {"memo":"알림장 전체 글"}');
     return L.join('\n');
   }
 
-  /** 초안 만들기 → 알림장 글. o = {date, tt, note, use, carry, blanks} */
+  /** 초안 만들기 → 알림장 글. o = {date, tt, note, use, carry, blanks, picks: 📚 붙일 카드 {sv, s1, s2, s3}(없으면 여기서 뽑는다), bid: 고치는 알림장} */
   async function memoDraft(o) {
     const key = await getKey();
     if (!key) throw new Error('NOKEY');
-    const f = memoFacts(o.date), grade = +((T.d.meta || {}).grade) || 0;
-    const raw = await callGemini(key, draftPrompt(f, Object.assign({ grade }, o)), null, { temp: 0.8 });
+    const f = memoFacts(o.date), grade = +((T.d.meta || {}).grade) || 0, use = o.use || {};
+    const bank = !!MC && (use.sv || use.safe);
+    let picks = o.picks || null;
+    if (bank && !picks) { picks = {}; MC.PARTS.forEach((p) => { if (p === 'sv' ? use.sv : use.safe) picks[p] = cardPick(p, f, o.tt, o.bid).card; }); }
+    const raw = await callGemini(key, draftPrompt(f, Object.assign({ grade, bank: !!MC }, o)), null, { temp: 0.8 });
     let text = String((raw && raw.memo) || '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     if (text.length < 40) throw new Error('초안을 만들지 못했어요. 한 번 더 눌러 주세요.');
     // 빈 번호 칸은 AI 가 아니라 여기서 붙인다(늘 같은 모양)
@@ -240,10 +276,16 @@ ${text}`;
       if (i >= 0) ls[i] = f.today; else ls.splice(/^#/.test(ls[0] || '') ? 1 : 0, 0, f.today);
       text = ls.join('\n');
     }
+    if (MC) {
+      text = MC.dropBlocks(text);   // AI 가 그래도 써 온 두 칸은 걷어 낸다(겹치지 않는 것은 은행이 지킨다)
+      if (use.ev) text = MC.ensureEvents(text, f.must, f.fmt.bul, (e) => mustLine(f, e)).text;   // 꼭 알릴 일정을 빠뜨렸으면 1️⃣ 칸 끝에 한 줄
+      if (bank) text = cardPut(text, picks, f, use);
+    }
     if (o.blanks) text += BLANKS;
     if (text.length > 3000) { text = text.slice(0, 3000); text = text.slice(0, Math.max(text.lastIndexOf('\n'), 2000)); }
     return text;
   }
 
-  T.ai = { quizFromMemo, memoDate, getKey, testKey, callGemini, OX, memoParts, memoFacts, draftPrompt, memoDraft };
+  T.ai = { quizFromMemo, memoDate, getKey, testKey, callGemini, OX, memoParts, memoFacts, draftPrompt, memoDraft,
+    cards: MC ? { MC, ctx: cardCtx, pick: cardPick, put: cardPut, ids: cardIds, stats: cardStats, mustLine } : null };
 })();

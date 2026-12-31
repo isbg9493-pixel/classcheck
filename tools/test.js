@@ -420,6 +420,87 @@ console.log('🎡 순서 뽑기 엔진');
   });
 }
 
+console.log('📚 문구 은행 (알림장 학교폭력 예방·안전 교육)');
+{
+  const B = require('../js/memo-bank.js'), MC = require('../js/memo-cards.js');
+  const all = []; MC.PARTS.forEach((p) => B[p].forEach((c) => all.push(c)));
+  t('부분마다 230장 이상 · 번호가 겹치지 않고 모양이 맞음(예방 3줄·안전 1줄, 끝 마침표 없음, 60자 안)', () => {
+    const seen = {}, evKeys = MC.EV.map((e) => e.key);
+    MC.PARTS.forEach((p) => assert(B[p].length >= 230, p + ' ' + B[p].length));
+    all.forEach((c) => {
+      assert(/^[vabc]\d{3}$/.test(c.id) && c.id[0] === { sv: 'v', s1: 'a', s2: 'b', s3: 'c' }[c.part], '번호 ' + c.id); assert(!seen[c.id], '겹친 번호 ' + c.id); seen[c.id] = 1;
+      assert(c.k && c.tag && c.lines.length === (c.part === 'sv' ? 3 : 1), '모양 ' + c.id);
+      c.lines.forEach((l) => assert(l && l.length <= 60 && !/[.。|]\s*$/.test(l) && l.indexOf('|') < 0, '줄 ' + c.id + ' ' + l));
+      assert(!c.ev || evKeys.indexOf(c.ev) >= 0, '모르는 행사 ' + c.id + ' ' + c.ev); c.m.forEach((m) => assert(m >= 1 && m <= 12, '달 ' + c.id));
+    });
+    assert.strictEqual(Object.keys(B.byId).length, all.length);
+  });
+  t('언제나 쓸 수 있는 카드(달·행사 조건 없음)가 예방·등하교 줄은 191장 이상', () => {
+    ['sv', 's3'].forEach((p) => { const n = B[p].filter((c) => !c.ev && !c.m.length).length; assert(n >= 191, p + ' ' + n); });
+  });
+  t('은행 안에 서로 닮은 문장이 없음(다른 카드끼리 50% 미만) · 같은 부분에 같은 제목 없음', () => {
+    const L = MC.lib().idx.filter((x) => !x.title), bad = [];
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (L[i].id !== L[j].id && MC.sim(L[i].g, L[j].g) >= 0.5) bad.push(L[i].id + '~' + L[j].id);
+    assert.deepStrictEqual(bad, []);
+    const ks = {}; all.forEach((c) => { const k = c.part + ':' + c.k; assert(!ks[k], '같은 제목 ' + ks[k] + ' ' + c.id); ks[k] = c.id; });
+  });
+  // 한 해 돌려 보기: 2027학년도 달력(주말·공휴일·방학 빼고)으로 날마다 4줄을 뽑아 알림장을 '올린다' → 쓴 카드는 글에서 다시 찾는다
+  const OFF = '2027-07-22~2027-08-24 여름방학\n2027-12-31~2028-02-01 겨울방학\n2028-02-12~2028-02-29 봄방학', meta = { off: OFF };
+  const TT = { 1: '국어,수학,사회,체육,영어,창체', 2: '과학,과학,국어,수학,음악,미술', 3: '국어,체육,수학,사회,영어', 4: '수학,국어,실과,실과,과학,도덕', 5: '체육,국어,수학,사회,미술' };
+  const events = [{ date: '2027-04-08', title: '화재 대피 훈련' }, { date: '2027-04-23', title: '현장체험학습' }, { date: '2027-05-07', title: '체육대회' }, { date: '2027-06-10', title: '생존수영' }, { date: '2027-10-14', title: '수학여행' }, { date: '2027-11-12', title: '학예회' }];
+  const year = (seed, noTT) => {
+    let x = seed; const rnd = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; };
+    const days = []; for (let d = '2027-03-02'; d <= '2028-02-11'; d = MC.addDays(d, 1)) if (!C.offDay(d, meta)) days.push(d);
+    const boards = {}, seen = {}, evDays = {}; let dup = 0, reused = 0, miss = 0, wrong = 0;
+    days.forEach((D, i) => {
+      let N = MC.addDays(D, 1); while (C.offDay(N, meta)) N = MC.addDays(N, 1);
+      const evs = MC.eventsFor({ date: D, next: N, events, offWhy: (ds) => C.offDay(ds, meta) }); Object.keys(evs).forEach((k) => { evDays[k] = (evDays[k] || 0) + 1; });
+      const ctx = { month: MC.monthOf(D, N), evs, subjects: noTT ? null : MC.subjectsOf(TT[new Date(N).getDay()]), used: MC.usedMap(boards, null), rnd }, c = {};
+      MC.PARTS.forEach((p) => { const r = MC.pick(p, ctx); if (!r.card) { miss++; return; } if (r.reused) reused++; if (seen[r.card.id]) dup++; seen[r.card.id] = 1; c[p] = r.card; if (r.card.ev && !evs[r.card.ev]) wrong++; if (r.card.m.length && r.card.m.indexOf(ctx.month) < 0) wrong++; if (p === 's2' && !noTT && MC.SUBJ.indexOf(r.card.tag) >= 0 && ctx.subjects.indexOf(r.card.tag) < 0) wrong++; });
+      const f = MC.format(''); let text = '1️⃣ 안내\n▬ 내일 시간표 : ' + TT[new Date(N).getDay()];
+      text = MC.putBlock(text, 'sv', (n) => MC.block('sv', c, f, n)); text = MC.putBlock(text, 'safe', (n) => MC.block('safe', c, f, n, ctx.month));
+      const ids = MC.detect(text); if (ids.join() !== MC.PARTS.map((p) => c[p].id).sort().join()) wrong++;
+      boards['b' + i] = Object.assign({ kind: 'memo', memo: text, date: D }, i % 2 ? { cards: ids.join(',') } : {});   // 절반은 옛 알림장처럼 기록 없이(글에서 찾기)
+    });
+    return { n: days.length, dup, reused, miss, wrong, evDays };
+  };
+  t('한 해(2027학년도 등교일 모두) 돌려도 같은 문구가 한 번도 다시 안 나옴 — 시간표가 있을 때 3번 · 시간표를 모를 때 1번', () => {
+    [[11, false], [23, false], [37, false], [41, true]].forEach(([seed, noTT]) => {
+      const r = year(seed, noTT);
+      assert(r.n >= 185 && r.n <= 200, '등교일 ' + r.n);
+      assert.deepStrictEqual([r.dup, r.reused, r.miss, r.wrong], [0, 0, 0, 0], '씨앗 ' + seed + ' 겹침·다시 씀·못 뽑음·조건 어김 ' + JSON.stringify(r));
+      ['훈련', '체험', '운동회', '수영', '수련', '학예', '방학', '개학', '명절'].forEach((k) => assert(r.evDays[k] >= 1, '행사 안 걸림 ' + k));
+    });
+  });
+  t('다 쓴 뒤에는 가장 오래전에 쓴 카드부터 다시(♻️) · 방금 넘긴 카드는 빼고', () => {
+    const used = {}; B.sv.forEach((c, i) => { used[c.id] = '2027-' + String(3 + (i % 9)).padStart(2, '0') + '-' + String(1 + (i % 27)).padStart(2, '0'); });
+    const oldest = B.sv.filter((c) => !c.ev && !c.m.length).sort((a, b) => (used[a.id] < used[b.id] ? -1 : 1))[0];
+    const r = MC.pick('sv', { month: 6, evs: {}, used });
+    assert(r.reused && used[r.card.id] === used[oldest.id]);
+    const r2 = MC.pick('sv', { month: 6, evs: {}, used, skip: { [r.card.id]: true } }); assert(r2.card && r2.card.id !== r.card.id);
+  });
+  t('지난 알림장의 꾸밈을 따름(줄 머리표·제목 앞말·그림·마침표) · 칸 넣기/바꾸기/빼기 · 빈 번호 칸 앞에 넣기', () => {
+    const past = '12월 1일\n\n1️⃣ 내일 안내 📋\n- 시간표 : 국어\n\n2️⃣ 친구 사랑 교육 (학교폭력 예방) : [연계] 제목 💛\n- 첫째 줄\n- 둘째 줄 🌈\n\n3️⃣ 안전 : [연계] 제목\n- 안전 줄';
+    const f = MC.format(past);
+    assert.deepStrictEqual([f.bul, f.svHead, f.svEmo, f.safeHead, f.safeEmo, f.dot, f.svTail], ['-', '친구 사랑 교육 (학교폭력 예방) :', '💛', '안전 :', '', false, '🌈']);
+    const c = { sv: B.sv[0], s1: B.s1[0], s2: B.s2[0], s3: B.s3[0] };
+    assert.strictEqual(MC.block('sv', c, f, 2).split('\n')[0], '2️⃣ 친구 사랑 교육 (학교폭력 예방) : [언어 예절] 별명 대신 이름 부르기 💛');
+    assert(/^- .+[^.] 🌈$/.test(MC.block('sv', c, f, 2).split('\n')[3]));
+    let x = MC.putBlock(past, 'sv', (n) => MC.block('sv', c, f, n));
+    assert(x.indexOf('첫째 줄') < 0 && x.indexOf('별명 대신 이름 부르기') > 0 && /\n\n3️⃣ 안전 : \[연계\] 제목\n- 안전 줄$/.test(x), '있던 칸은 그 자리에서 바뀌고 뒤 칸은 그대로');
+    x = MC.dropBlocks(x); assert(!/2️⃣|3️⃣/.test(x) && /시간표 : 국어$/.test(x));
+    const blank = '1️⃣ 안내\n▬ 줄\n\n4️⃣\n▬\n▬\n\n5️⃣\n▬';
+    x = MC.putBlock(blank, 'safe', (n) => MC.block('safe', c, MC.format(''), n, 12)); x = MC.putBlock(x, 'sv', (n) => MC.block('sv', c, MC.format(''), n));
+    assert(/^1️⃣ 안내\n▬ 줄\n\n2️⃣ 학교폭력 예방 교육 : [^\n]+\n(▬ [^\n]+\n){3}\n3️⃣ 안전 교육 : \[체육 수업 연계\] [^\n]+\n(▬ [^\n]+\n){3}\n4️⃣\n▬\n▬\n\n5️⃣\n▬$/.test(x), '예방은 안전 앞에(안전 번호가 하나 밀림) · 빈 번호 칸은 뒤에 그대로\n' + x);
+  });
+  t('예고 시점: 다음 등교일의 일정 · 일주일 전(그날이 쉬는 날이면 그 앞 등교일) · 그 밖은 꼭은 아님', () => {
+    const ev = [{ date: '2027-04-23', title: '현장체험학습' }, { date: '2027-04-25', title: '일요일 행사' }, { date: '2027-05-03', title: '멀리 있는 일' }];
+    assert.deepStrictEqual(MC.mustEvents('2027-04-22', '2027-04-23', ev).map((e) => e.title + e.when), ['현장체험학습next']);
+    assert.deepStrictEqual(MC.mustEvents('2027-04-16', '2027-04-19', ev).map((e) => e.title + e.when + (e.days || '')), ['현장체험학습week7', '일요일 행사week9'], '금요일 알림장: 주말에 일주일 전이 되는 일정을 미리');
+    assert.deepStrictEqual(MC.mustEvents('2027-04-20', '2027-04-21', ev), []);
+  });
+}
+
 Promise.all(pend).then(() => console.log('  ✓ 만든 한글 파일 속 확인'), (e) => { fails++; console.log('  ✗ 만든 한글 파일 속 확인\n    ', e.message); }).then(() => {
 console.log(fails ? '\n실패 ' + fails + '개' : '\n모두 통과 ✅');
 process.exit(fails ? 1 : 0);
