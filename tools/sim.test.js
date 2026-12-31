@@ -1195,6 +1195,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(/1장/.test(tw.document.querySelector('.modal #adOk').textContent), '📄 줄 단추: 그 결석 한 장이 골라져 있음');
       const dt = tw.document.querySelector('.modal [data-dt]').value;
       ok(dt > want[want.length - 1] && !tw.offDay(dt, {}), '📄 제출 날짜: 결석 뒤 처음 등교하는 날 ' + dt);
+      ok(tw.document.querySelector('.modal [data-how]').value === '전화통화', '📄 확인 방법 기본값: 전화통화');
       click(tw, '.modal [data-close]'); await tick();
       ok(JSON.stringify(db.data) === snap, '📄 신고서 창은 읽기만 함');
     }

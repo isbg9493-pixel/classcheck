@@ -235,6 +235,21 @@ t('양식 채우기: 두 장 · 빈칸 표시가 안 남음 · 특수문자 · �
   }));
 });
 
+t('담임확인서 확인 방법: 기본 전화통화 · 출석인정결석 + 법정감염병은 진료확인서 · 고친 값 · 줄이 안 밀림(26칸)', () => {
+  const g = (r, why) => ({ sid: 's01', r, why, days: ['2026-12-07'] }), v = (gg, how) => D.values({ g: gg, s: { no: 1, name: '가나다' }, date: '', how });
+  const w = (x) => Array.from(x).reduce((n, c) => n + (/[\u0000-\u00ff]/.test(c) ? 1 : 2), 0);
+  assert.strictEqual(v(g('sick', '감기')).확인구분, ' 전화통화 ');
+  assert.strictEqual(v(g('sick', '독감')).확인구분, ' 전화통화 ');             // 질병결석은 병 이름이 있어도 전화통화
+  assert.strictEqual(v(g('unexc', '')).확인구분, ' 전화통화 ');
+  assert.strictEqual(v(g('ok', '가족 경조사')).확인구분, ' 전화통화 ');
+  ['법정감염병(A형 독감)', '코로나19 확진', '수두', '인플루엔자'].forEach((why) => assert.strictEqual(v(g('ok', why)).확인구분, ' 진료확인서 ', why));
+  assert.strictEqual(v(g('ok', '독감'), '문자').확인구분, ' 문자 ');
+  assert.strictEqual(v(g('sick', '감기'), '').확인구분.trim(), '');             // 지우면 빈칸
+  [['sick', '감기'], ['ok', '법정감염병(A형 독감)'], ['ok', '수두'], ['etc', '아주 아주 긴 가정 사정으로 인한 결석']].forEach(([r, why]) => ['', '문자', '전화통화', '진료확인서', '가나다라마바'].forEach((how) => {
+    const x = v(g(r, why), how || undefined); assert(w(x.확인사유) + w(x.확인구분) <= 27, r + why + how + ' 줄 밀림 ' + (w(x.확인사유) + w(x.확인구분)));
+  }));
+});
+
 // 📨 텔레그램 알림 중계기(gas/notify.gs): 구글 도구를 가짜로 끼워 진짜 파일을 그대로 돌린다 — 계산(무엇을 보낼지)과 10분마다 도는 흐름
 {
   const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, '..', 'gas', 'notify.gs'), 'utf8');
