@@ -222,22 +222,72 @@
   }
   const SUM_COLS = [['abs_sick', '질병결석'], ['abs_unexc', '미인정결석'], ['abs_etc', '기타결석'], ['abs_ok', '출석인정결석'], ['late', '지각'], ['early', '조퇴'], ['out', '결과']];
 
+  /** 그 날이 속한 주의 월요일 (주 묶음의 열쇠) */
+  const monOf = (d) => addDay(d, -((new Date(d + 'T00:00:00').getDay() + 6) % 7));
+  /** 날짜들을 주(월~금)마다 묶는다 → [{mon, ds:[…]}] — 쉬는 날이 낀 주는 칸이 5개보다 적다 */
+  function weeksOf(ds) {
+    const out = [];
+    ds.forEach((d) => { const m = monOf(d), last = out[out.length - 1]; if (last && last.mon === m) last.ds.push(d); else out.push({ mon: m, ds: [d] }); });
+    return out;
+  }
+  /** '12/1~5' (달이 같으면 뒤쪽은 날만) */
+  const wkRange = (a) => { const f = a[0], l = a[a.length - 1], md = (d) => Number(d.slice(5, 7)) + '/' + Number(d.slice(8)); return f === l ? md(f) : md(f) + '~' + (f.slice(5, 7) === l.slice(5, 7) ? Number(l.slice(8)) : md(l)); };
+
+  /* 🖱️ 월별 표 말풍선: 칸에 마우스를 올리면 '3번 김○○ · 12월 15일(화)'가 바로 뜬다.
+     body 바로 아래에 하나만 둔다(.t-main 의 통째 배율 zoom 밖 — 마우스 좌표 그대로 쓰려고). 손가락 화면에서는 안 뜬다. */
+  let tipEl = null, tipCell = null, tipCol = null;
+  function tipHide() {
+    if (tipEl) tipEl.hidden = true;
+    if (tipCol) tipCol.classList.remove('hc');
+    tipCell = tipCol = null;
+  }
+  function tipShow(td, e) {
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'att-tip'; tipEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(tipEl); }
+    if (td !== tipCell) {
+      const p = td.dataset.tip.split('|');
+      tipEl.innerHTML = '<b>' + esc(p[0]) + '</b><span>' + esc(p[1]) + '</span>' + (p[2] ? '<em>' + esc(p.slice(2).join('|')) + '</em>' : '');
+      if (tipCol) tipCol.classList.remove('hc');
+      tipCol = td.closest('table').querySelector('th[data-d="' + td.dataset.c.split('|')[1] + '"]');
+      if (tipCol) tipCol.classList.add('hc');
+      tipCell = td; tipEl.hidden = false;
+    }
+    // 마우스 오른쪽 위에, 화면 밖으로 나가면 안쪽으로
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, W = window.innerWidth;
+    let x = e.clientX + 14, y = e.clientY - h - 12;
+    if (x + w > W - 8) x = e.clientX - w - 14;
+    if (y < 8) y = e.clientY + 18;
+    tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = y + 'px';
+  }
+  function wireTip(tbl) {
+    tipHide();
+    if (!tbl) return;
+    tbl.addEventListener('mousemove', (e) => { const td = e.target.closest && e.target.closest('td[data-tip]'); if (td) tipShow(td, e); else tipHide(); });
+    tbl.addEventListener('mouseleave', tipHide);
+    tbl.addEventListener('click', tipHide);   // 칸을 누르면 창이 뜨니 말풍선은 치운다
+  }
+
   function monthView(el, head) {
     const M = day.slice(0, 7), ds = monthDays(M), st = T.students();
+    const wks = weeksOf(ds), wkCls = {};
+    wks.forEach((w, i) => w.ds.forEach((d, j) => { wkCls[d] = (j ? '' : ' wk') + (i % 2 ? ' wk2' : ''); }));
     const recs = [];
     ds.forEach((d) => st.forEach((s) => { const x = attOf(att(), s.sid, d); if (x) recs.push({ d, s, x }); }));
     el.innerHTML = '<div class="card">' + head +
       '<p class="muted small">' + esc(monthLabel(M)) + ' · 학교 가는 날 ' + ds.filter((d) => !offOf(d)).length + '일 · 칸을 누르면 그날 기록을 고쳐요 · 기호: 사유 한 글자(질병·미인정·기타·출석<b>인</b>정) + 종류 한 글자(<b>결</b>석·<b>지</b>각·<b>조</b>퇴·결<b>과</b>)</p>' +
       '<div class="row tools noprint"><span class="grow"></span><button class="btn sm primary" id="aDoc">📄 결석신고서 뽑기</button><button class="btn sm" id="aPrint">🖨 인쇄</button><button class="btn sm ghost" id="aCsv">📥 CSV</button></div>' +
-      '<div class="tbl-wrap att-wrap"><table class="tbl att-tbl"><thead><tr><th class="sticky">번호</th><th class="sticky n">이름</th>' +
-      ds.map((d) => '<th class="dcol' + (offOf(d) ? ' offd' : '') + (d === todayStr() ? ' today' : '') + '">' + Number(d.slice(8)) + '<br><small>' + WD[new Date(d + 'T00:00:00').getDay()] + '</small></th>').join('') +
-      SUM_COLS.map(([, n]) => '<th class="sum">' + n.replace('결석', '<br>결석') + '</th>').join('') + '</tr></thead><tbody>' +
+      // 머리 두 줄: 윗줄 = 주 묶음(1주 · 12/1~5), 아랫줄 = 날짜·요일. 주가 바뀌는 칸(wk)에 굵은 세로줄
+      '<div class="tbl-wrap att-wrap"><table class="tbl att-tbl"><thead><tr><th class="sticky" rowspan="2">번호</th><th class="sticky n" rowspan="2">이름</th>' +
+      wks.map((w, i) => '<th class="wkh wk' + (i % 2 ? ' wk2' : '') + '" colspan="' + w.ds.length + '" title="' + esc(wkRange(w.ds)) + '">' + (i + 1) + '주' + (w.ds.length > 2 ? '<small> · ' + esc(wkRange(w.ds)) + '</small>' : '') + '</th>').join('') +
+      SUM_COLS.map(([, n], i) => '<th class="sum' + (i ? '' : ' wk') + '" rowspan="2">' + n.replace('결석', '<br>결석') + '</th>').join('') + '</tr><tr>' +
+      ds.map((d) => '<th class="dcol' + wkCls[d] + (offOf(d) ? ' offd' : '') + (d === todayStr() ? ' today' : '') + '" data-d="' + d + '">' + Number(d.slice(8)) + '<br><small>' + WD[new Date(d + 'T00:00:00').getDay()] + '</small></th>').join('') +
+      '</tr></thead><tbody>' +
       st.map((s) => {
         const c = tally(s.sid, ds);
         return '<tr><td class="sticky">' + s.no + '</td><td class="sticky n">' + esc(s.name) + '</td>' +
           ds.map((d) => { const x = attOf(att(), s.sid, d);
-            return '<td class="ac' + (x ? ' att-' + x.t + (x.r === 'ok' ? ' r-ok' : '') : '') + (offOf(d) ? ' offd' : '') + '" data-c="' + s.sid + '|' + d + '"' + (x ? ' title="' + esc(attLabel(x) + (x.why ? ' · ' + x.why : '')) + '"' : '') + '>' + (x ? attShort(x) : '') + '</td>'; }).join('') +
-          SUM_COLS.map(([k]) => '<td class="sum">' + (c[k] || '') + '</td>').join('') + '</tr>';
+            // data-tip = 마우스를 올리면 바로 뜨는 말풍선 글(몇 번 누구 · 날짜 · 기록). 브라우저 기본 title 은 1초쯤 늦게 떠서 안 쓴다
+            return '<td class="ac' + wkCls[d] + (x ? ' att-' + x.t + (x.r === 'ok' ? ' r-ok' : '') : '') + (offOf(d) ? ' offd' : '') + '" data-c="' + s.sid + '|' + d + '" data-tip="' + esc(s.no + '번 ' + s.name + '|' + dLabel(d) + '|' + (x ? attLabel(x) + (x.why ? ' · ' + x.why : '') : '')) + '">' + (x ? attShort(x) : '') + '</td>'; }).join('') +
+          SUM_COLS.map(([k], i) => '<td class="sum' + (i ? '' : ' wk') + '">' + (c[k] || '') + '</td>').join('') + '</tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3 class="sub">사유 목록 (' + recs.length + '건)</h3>' +
       (recs.length ? '<table class="tbl"><thead><tr><th>날짜</th><th>번호</th><th>이름</th><th>구분</th><th>사유</th><th class="noprint"></th></tr></thead><tbody>' +
@@ -247,6 +297,7 @@
     wireHead();
     el.querySelectorAll('[data-c]').forEach((c) => { c.onclick = () => { const [sid, d] = c.dataset.c.split('|'); attModal(sid, d); }; });
     wireDel(el);
+    wireTip(el.querySelector('.att-tbl'));
     $('aDoc').onclick = () => T.attDoc({ M });
     $('aPrint').onclick = () => window.print();
     $('aCsv').onclick = () => {

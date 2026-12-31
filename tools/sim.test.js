@@ -1200,6 +1200,18 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
       ok(JSON.stringify(db.data) === snap, '📄 신고서 창은 읽기만 함');
     }
     ok(tw.document.querySelectorAll('#p-att .att-tbl tbody tr').length === 11 && tw.document.querySelector('#p-att .att-tbl td.att-abs'), '월별 표: 11줄 + 결석 칸 색');
+    {
+      // 주(월~금) 묶음: 윗줄 colspan 합 = 날짜 칸 수, 주마다 5칸 이하, 주 첫 칸에만 굵은 줄 · 말풍선: 칸에 마우스를 올리면 몇 번 누구·날짜
+      const tb = tw.document.querySelector('#p-att .att-tbl'), wk = [...tb.querySelectorAll('thead th.wkh')], dc = [...tb.querySelectorAll('thead th.dcol')];
+      ok(wk.length && wk.reduce((n, h) => n + h.colSpan, 0) === dc.length && wk.every((h) => h.colSpan <= 5 || dc.some((h2) => h2.classList.contains('offd'))) && dc.filter((h) => h.classList.contains('wk')).length === wk.length, '월별 표: 주 묶음 ' + wk.length + '개(칸 수 맞음·주 첫 칸 굵은 줄)');
+      const r1 = tb.querySelector('tbody tr'), c1 = r1.querySelector('td.ac');
+      ok(r1.querySelectorAll('td.ac.wk').length === wk.length && r1.children.length === 2 + dc.length + 7, '월별 표: 학생 줄 칸 수·주 첫 칸');
+      c1.dispatchEvent(new tw.MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 300 }));
+      const tip = tw.document.querySelector('body > .att-tip'), nm = r1.querySelector('td.sticky.n').textContent;
+      ok(tip && !tip.hidden && tip.textContent.includes(r1.querySelector('td.sticky').textContent + '번 ' + nm) && /\d+월 \d+일\(.\)/.test(tip.textContent) && tb.querySelector('th.dcol.hc') === dc[0], '월별 표: 마우스를 올리면 말풍선(번호·이름·날짜) + 그 날짜 머리 칸 강조');
+      tb.dispatchEvent(new tw.MouseEvent('mouseleave'));
+      ok(tip.hidden && !tb.querySelector('th.hc'), '월별 표: 표 밖으로 나가면 말풍선 사라짐');
+    }
     // 묶음 한 번에 지우기
     if (want.length > 1) {
       tw.T.attModal(sid, today); await tick();
@@ -1664,6 +1676,7 @@ const click = (w, sel) => { const e = typeof sel === 'string' ? findTab(w, sel) 
     if (typeof hw !== 'undefined') { tw.T.go('boards'); tw.T.openBoard(hw); await tick(60); const sb0 = tw.document.getElementById('skipB'); if (sb0) { sb0.click(); await tick(40); save(tw, 't-skip-modal'); tw.document.querySelectorAll('.modal-bg').forEach((x) => x.remove()); } }
     tw.T.go('att'); await tick(60); const dv = tw.document.querySelector('#p-att .seg [data-v="day"]'); if (dv) { dv.click(); await tick(80); } save(tw, 't-att-day');
     const st0 = tw.document.querySelector('#p-att .att-stu'); if (st0) { st0.click(); await tick(40); save(tw, 't-att-modal'); const bgm = tw.document.querySelector('.modal-bg'); if (bgm) bgm.remove(); }
+    { const mv = tw.document.querySelector('#p-att .seg [data-v="month"]'); if (mv) { mv.click(); await tick(80); save(tw, 't-att-month'); } }   // 🗓️ 월별 표(주 묶음)
     tw.T.go('boards'); await tick(60);
     const b0 = tw.document.querySelector('.tabs .tab:not(.add)'); if (b0) { b0.click(); await tick(60); } save(tw, 't-boards2');
     save(sw, 's-main');

@@ -295,8 +295,25 @@ textarea#bmL{min-height:140px}
 .att-tbl .dcol small{font-weight:400}
 .att-tbl .offd{background:#f4f1ea;color:#b7b2a6}
 .att-tbl th.today{background:var(--pri-soft);color:#1d45b8}
+/* 🗓️ 주(월~금) 묶음 (2026-12-31): 주가 바뀌는 칸에 굵은 세로줄 + 한 주 걸러 옅은 바탕 + 윗줄에 '1주 · 12/1~5' */
+.att-tbl .wk{border-left:2px solid #8d95a8}
+.att-tbl .wk2{background:#f6f8fd}
+.att-tbl th.wkh{font-size:13px;font-weight:800;color:#3b4253;background:#eef1f8;border-bottom:1px solid var(--line);padding:3px 5px}
+.att-tbl th.wkh.wk2{background:#e4e9f5}
+.att-tbl th.wkh small{font-size:12px;font-weight:600;color:#5b6272}
 .att-tbl td.ac{cursor:pointer;min-width:30px;font-weight:800}
 .att-tbl td.ac:hover{outline:2px solid var(--pri);outline-offset:-2px}
+/* 🖱️ 마우스가 있는 줄·날짜를 바로 알아보게: 그 줄의 번호·이름 칸과 그 날짜 머리 칸을 진하게 */
+@media (any-hover:hover){
+  .att-tbl tbody tr:hover td.sticky{background:var(--pri-soft);color:#1d45b8;font-weight:800}
+  .att-tbl tbody tr:hover td.ac:not([class*="att-"]):not(.offd){background:#f0f4ff}
+  .att-tbl th.dcol.hc{background:var(--pri);color:#fff}
+}
+.att-tip{position:fixed;z-index:1600;pointer-events:none;display:flex;flex-direction:column;gap:1px;padding:7px 11px;border-radius:10px;background:#1f2430;color:#fff;font-size:13px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap;max-width:min(320px,90vw)}
+.att-tip[hidden]{display:none}
+.att-tip b{font-size:15px}
+.att-tip span{color:#cfd6e6}
+.att-tip em{font-style:normal;color:#ffd98a;font-weight:700;white-space:normal}
 .att-tbl td.att-abs{background:#ffe4e4;color:#a01d22}
 .att-tbl td.att-late{background:#fff0d6;color:#8a5200}
 .att-tbl td.att-early{background:#fff7c2;color:#6b5a00}
@@ -314,6 +331,7 @@ textarea#bmL{min-height:140px}
   .att-wrap{overflow:visible}
   .att-tbl{font-size:12px}
   .att-tbl .sticky{position:static}
+  .att-tip{display:none}
   #p-att .seg,#p-att #aday{display:none}
 }
 /* 📋 출석부 기간·지우기 (2026-12-09 오후) */
